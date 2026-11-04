@@ -3,7 +3,7 @@
 
 #include "perimortem/serialization/encodings/base64.hpp"
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 #include <immintrin.h>
 #endif
 
@@ -83,7 +83,7 @@ static auto validate_decode(View::Bytes source) -> Bool {
 
 // Extra bytes needed after the true output size for vectorized working space.
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
 constexpr Count decode_extra_bytes = sizeof(__m256i) / 4;
 
@@ -97,7 +97,7 @@ constexpr Count decode_extra_bytes = 2;
 
 auto vectorized_decode(U8* text, View::Bytes source) -> Count {
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   // AMD processors without AVX512 can still use their additional AVX2 ports.
   // Unrolling three independent buffers also lets other modern processors
@@ -136,7 +136,7 @@ auto vectorized_decode(U8* text, View::Bytes source) -> Count {
     source_bytes--;
   }
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   // Keep a padded final quartet in the scalar tail. Including it in a full
   // vector batch would consume more bytes than remain after removing '='.
@@ -277,7 +277,7 @@ auto vectorized_decode(U8* text, View::Bytes source) -> Count {
 
 auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   // AMD processors without AVX512 can still use their additional AVX2 ports.
   // Unrolling two independent buffers also lets other modern processors overlap
@@ -301,7 +301,7 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
   const Count left_over = source_bytes % 3;
   auto output_stream = output.get_data();
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   // Two scalar groups establish four readable bytes before the remaining View.
   // The vector loop can then load from that prefix without reading before the

@@ -147,7 +147,7 @@ VALIDATION_TEST(DiagnosticsLog, info_record) {
   ASSERT(entry.get_size() > 0);
   EXPECT(has_valid_header(entry));
   EXPECT_EQ(entry[entry.get_size() - 1], U8('\n'));
-  EXPECT(contains(entry, "validation/tests/core/log.cpp:"_view));
+  EXPECT(contains(entry, __FILE__ ":"_view));
   EXPECT(contains(entry, "[main]"_view));
   EXPECT(contains(entry, "unique message string"_view));
 }
@@ -281,7 +281,7 @@ VALIDATION_TEST(DiagnosticsLog, attribution) {
   attributing_function();
 
   auto logged = last_entry();
-  EXPECT(contains(logged, "[main] validation/tests/core/log.cpp:"_view));
+  EXPECT(contains(logged, "[main] " __FILE__ ":"_view));
   EXPECT(contains(logged, "Test Attribution"_view));
   EXPECT(has_valid_header(last_entry()));
 }

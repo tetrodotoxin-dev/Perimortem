@@ -2,3 +2,5 @@
 .vscode/
 MODULE.bazel.lock
 .bazelrc.local
+bazel-*
+/.bazelrc

@@ -1,78 +1,76 @@
 # Copyright (c) 2023-present Matt Kaes and contributors
 
-load(
-    "@tetro_toolchain//:defs.bzl",
-    "format",
-    "package",
-    "snapshot",
-    "validation",
-    "vscode",
-)
+load("@tetro_toolchain//:defs.bzl", "component", "project")
 
 # ============                Useful commands                 ============
 # Build source using the local machines configuration:
 #
-#  bazel build //source/...
+#  bazel build :perimortem
 #
-# Check formatting and source policy:
+# Format sources and enforce source policy:
 #
-#   bazel run :format -- --check
+#   bazel run :format
 #
 # Build and run all tests using the local machines configuration:
 #
 #   bazel run :tests
+#   bazel run :tests -c opt
 #
 # Build and run all benchmarks locally:
 #
-#   bazel run :benchmarks
+#   bazel run :benchmarks -c opt
 #
-# One shot command to fully package SDK for all supported platforms:
+# Format, validate and package SDKs for all supported platforms:
 #
-#   bazel build :sdk --config=release
+#   bazel run :sdk
 #
-# Archive the clean Git commit used to reproduce a release:
+# The SDK command snapshots the clean Git commit after packaging succeeds.
 #
-#   bazel run :snapshot
+# Run validation as a standalone WebAssembly program:
+#
+#   bazel run :tests_web
+#
+# Format one file without reviewing its comments:
+#
+#   bazel run :format -- --no_comment_checks source/perimortem/core/access/matrix.hpp
+#
+# Install the shared Bazel and VS Code configuration:
+#
+#   bazel run :setup
 #
 
-# The component interfaces share Perimortem's runtime. Keeping that dependency
-# private makes each component expose only its declared header dependencies.
-package(
-    components = {
-        "compression": [
-            "core",
-            "memory",
-        ],
-        "core": [],
-        "memory": [
-            "core",
-        ],
-        "serialization": [
-            "core",
-            "memory",
-        ],
-        "system": [
-            "core",
-            "memory",
-        ],
-    },
-    module = "perimortem",
-    shared = "//source:perimortem_shared",
-    static = "//source:perimortem",
+component(
+    name = "core",
 )
 
-format()
-
-snapshot()
-
-# Native validation links the shared runtime so a missing public export fails
-# before SDK publication. Web validation links the static runtime because the
-# hosted shared module requires an embedding application. The same suite
-# therefore exercises both supported linkage boundaries.
-validation(
-    web_deps = ["//source:perimortem"],
-    deps = ["//source:perimortem_shared"],
+component(
+    name = "memory",
+    deps = [":core"],
 )
 
-# Run `bazel run :vscode` to create a VSCode setup for the repository.
-vscode()
+component(
+    name = "compression",
+    deps = [":core", ":memory"],
+)
+
+component(
+    name = "serialization",
+    deps = [":core", ":memory"],
+    implementation_deps = [":compression"],
+)
+
+component(
+    name = "system",
+    deps = [":core", ":memory"],
+)
+
+project(
+    name = "perimortem",
+    components = [
+        ":compression",
+        ":core",
+        ":memory",
+        ":serialization",
+        ":system",
+    ],
+)

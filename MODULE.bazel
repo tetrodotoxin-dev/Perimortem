@@ -3,14 +3,9 @@ module(
     version = "0.5.0",
 )
 
-bazel_dep(name = "rules_cc", version = "0.2.17")
-bazel_dep(name = "platforms", version = "1.0.0")
-bazel_dep(name = "rules_pkg", version = "1.3.0")
-bazel_dep(name = "tetro_toolchain", version = "0.5.0")
+bazel_dep(name = "tetro_toolchain", version = "0.7.1")
 archive_override(
     module_name = "tetro_toolchain",
-    sha256 = "7ac4907656d23993b1912982e25741277e79f42ddc0a2792052f9acaa9a5b57b",
-    urls = ["https://github.com/tetrodotoxin-dev/Toolchain/releases/download/v0.5.0/tetro_toolchain-0.5.0-source.tar.gz"],
+    sha256 = "4e37c58acbb16cd4b64e6f9a3b1a55c5724fb6feadfe1c5045184588208ed8d1",
+    urls = ["https://github.com/tetrodotoxin-dev/Toolchain/releases/download/v0.7.1/tetro_toolchain-0.7.1-source.tar.gz"],
 )
-
-register_toolchains("@tetro_toolchain//:cc_toolchain_for_linux_x86_64", "@tetro_toolchain//:cc_toolchain_for_wasm32", "@tetro_toolchain//:cc_toolchain_for_wasm32_runner", "@tetro_toolchain//:cc_toolchain_for_windows_x64")

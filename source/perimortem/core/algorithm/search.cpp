@@ -7,7 +7,7 @@
 
 using namespace Perimortem::Core;
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 #include <immintrin.h>
 #endif
 
@@ -33,7 +33,7 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
   Count i = 0;
   const Count tail_offset = value.get_size() - 1;
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   // Pad the query and its active byte mask to one AVX2 register. Requiring two
   // source registers keeps every candidate verification load inside the view,
@@ -119,7 +119,7 @@ auto Algorithm::Search::match(View::Bytes src, U8 value) -> Count {
   Count i = 0;
   auto source_data = src.get_data();
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   constexpr auto vectorize_limit = sizeof(__m256i);
   if (src.get_size() >= vectorize_limit) [[likely]] {

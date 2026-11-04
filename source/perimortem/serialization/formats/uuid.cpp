@@ -8,7 +8,7 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::Serialization;
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
 #include <immintrin.h>
 
@@ -128,7 +128,7 @@ auto Formats::Uuid::parse(const Storage::Bytes<36>& uuid_string)
     -> Identity::Uuid {
   perimortem_uuid result{};
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   const auto* source = uuid_string.get_data();
   if (source[8] != '-' || source[13] != '-' || source[18] != '-' ||
@@ -175,7 +175,7 @@ auto Formats::Uuid::parse(const Storage::Bytes<36>& uuid_string)
 
 auto Formats::Uuid::validate(View::Bytes source) -> Bool {
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   if (source.get_size() == 32) {
     const auto ascii =
@@ -233,7 +233,7 @@ auto Formats::Uuid::parse(const Storage::Bytes<32>& uuid_string)
     -> Identity::Uuid {
   perimortem_uuid result{};
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   const auto ascii_buffer =
       _mm256_loadu_si256(Data::cast<const __m256i_u>(uuid_string.get_data()));
@@ -269,7 +269,7 @@ auto Formats::Uuid::serialize(Identity::Uuid source) -> Storage::Bytes<36> {
   Storage::Bytes<36> uuid_string;
   auto byte_buffer = uuid_string.get_access().get_data();
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   const __m128i packed = _mm_loadu_si128(Data::cast<const __m128i>(&value));
 

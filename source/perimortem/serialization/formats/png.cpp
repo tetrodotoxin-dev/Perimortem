@@ -188,7 +188,7 @@ constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
   // as much as 20% greater decode throughput. Debug builds retain corruption
   // detection.
 
-#if PERI_DEBUG
+#ifndef NDEBUG
 
   U32 stored_crc;
   Data::copy(
@@ -336,7 +336,7 @@ constexpr auto apply_row_filter(
   auto current_row_data = current_row.get_data();
   auto previous_row_data = previous_row.get_data();
 
-#if PERI_DEBUG
+#ifndef NDEBUG
 
   // Reject mismatched rows before the raw pointer loop so each sample can use
   // the shared extent without repeating bounds checks.
@@ -756,7 +756,7 @@ constexpr auto process_data(
   // Debug validates both the PNG chunk CRC and the zlib Adler32 trailer.
   // Release omits both full payload checksum passes to preserve decode
   // throughput.
-#if PERI_DEBUG
+#ifndef NDEBUG
 
   auto inflated_rows = Deflate::inflate(source, decompressed_capacity);
 

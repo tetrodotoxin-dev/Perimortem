@@ -3,7 +3,7 @@
 
 #include "perimortem/system/random.hpp"
 
-#if defined(PERI_AVX2) || defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
+#if defined(__AVX2__) || defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 #include <immintrin.h>
 #endif
 #ifdef TOOLCHAIN_WINDOWS
@@ -77,7 +77,7 @@ static auto unix_milliseconds() -> U64 {
 struct PhiloxState {
   static constexpr Count round_count = 10;
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   // Philox4x32 uses two multiplication constants and advances its key with two
   // Weyl constants after each round. Duplicating those pairs across the AVX2
@@ -105,7 +105,7 @@ struct PhiloxState {
 
   alignas(32) U64 output[max_index];
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   __m256i dual_channel_key;
   __m256i dual_channel_counter;
@@ -280,7 +280,7 @@ static auto create_seed() -> PhiloxSeed {
 // uniqueness while destroying the statistical meaning of the generator.
 static constexpr auto bump_counter(PhiloxState& state) -> void {
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   __m256i philox_keys = state.dual_channel_key;
   __m256i philox_channels[channel_depth];
@@ -362,7 +362,7 @@ static auto create_prng() -> PhiloxState {
   PhiloxState state;
   const PhiloxSeed seed = create_seed();
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   state.dual_channel_key = _mm256_set_epi32(
       U32(seed.values[0] >> 32), 0, U32(seed.values[0]), 0,
@@ -396,7 +396,7 @@ auto Random::generate() -> U64 {
 
 auto Random::generate_uuid_v4() -> Identity::Uuid {
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   const auto value = _mm_set_epi64x(generate(), generate());
   const auto v4_mask =
@@ -423,7 +423,7 @@ auto Random::generate_uuid_v4() -> Identity::Uuid {
 auto Random::generate_uuid_v7() -> Identity::Uuid {
   const U64 timestamp = unix_milliseconds();
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   const U64 time_and_random =
       ((timestamp & 0xFFFFFFFFFFFF) << 16) | (generate() & 0xFFFF);

@@ -59,6 +59,7 @@ class alignas(64) Slab {
     // `Slab::release` later returns as a complete unit.
     size = Data::align<64>(
         block_size > allocator_size ? block_size : allocator_size);
+
     // Count remains a 64 bit quantity on Wasm32. The allocator boundary accepts
     // a CppSize so every Slab records the exact size passed to aligned_alloc.
     if (size > Count(CppSize(-1))) [[unlikely]] {
@@ -74,8 +75,12 @@ class alignas(64) Slab {
 
 #elifdef TOOLCHAIN_WINDOWS
 
-    size =
-        Data::align<megabytes_2>(Math::Scalar::max(block_size, allocator_size));
+    // Windows slabs retain allocator_size as their minimum. Larger requests
+    // round up to a 2 MiB boundary so the allocation covers the complete block.
+    if (size < block_size) {
+      size = Data::align<megabytes_2>(block_size);
+    }
+
     mapped_memory = VirtualAlloc(
         nullptr, CppSize(size), MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     if (!mapped_memory) [[unlikely]] {
@@ -222,7 +227,7 @@ class Preface {
   // The archive index is an invariant of the block so store it in the header.
   U64 archive_index;
 
-#if PERI_DEBUG
+#ifndef NDEBUG
 
   U64 block_stamp;
   [[maybe_unused]] U64 reserved[3];
@@ -382,7 +387,7 @@ auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
     Preface* entry = dave.order_inventory(actual_bytes);
     secret_archive.collections[archive_index].reserved_blocks += 1;
 
-#ifdef PERI_DEBUG
+#ifndef NDEBUG
 
     if (entry == nullptr) [[unlikely]] {
       Diagnostics::Log::fatal(
@@ -436,7 +441,7 @@ auto Allocator::Bibliotheca::remit(U8* data) -> Count {
   auto entry = corpus_to_preface(data);
   entry->reservations--;
 
-#ifdef PERI_DEBUG
+#ifndef NDEBUG
 
   // The debug stamp proves this pointer resolves to a Preface created by
   // Bibliotheca before its metadata is trusted.

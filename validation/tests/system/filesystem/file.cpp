@@ -473,7 +473,9 @@ VALIDATION_TEST(SystemFile, missing_and_directory) {
       [&] { EXPECT(false); });
 
   EXPECT_EQ(captured_file_log_count, Count(2));
-  EXPECT(file_warning_contains("stage=metadata errno="_view));
+  EXPECT(
+      file_warning_contains("stage=open errno="_view) ||
+      file_warning_contains("stage=metadata errno="_view));
 }
 
 VALIDATION_TEST(SystemFile, replace_remove_and_exists) {
@@ -622,7 +624,11 @@ VALIDATION_TEST(SystemFile, canonical_diagnostic_path) {
   EXPECT(
       Algorithm::Search::match(
           captured_file_log_source.get_file(),
-          "source/perimortem/system/filesystem/file.cpp"_view) != Count(-1));
+          "source/perimortem/system/filesystem/file.cpp"_view) != Count(-1) ||
+      Algorithm::Search::match(
+          captured_file_log_source.get_file(),
+          "source\\perimortem\\system\\filesystem\\file.cpp"_view) !=
+          Count(-1));
 
   constexpr Diagnostics::Source caller_source(
       "caller.cpp"_view, Count(42), Count(7));

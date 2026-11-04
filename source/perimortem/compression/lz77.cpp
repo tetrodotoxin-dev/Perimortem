@@ -3,7 +3,7 @@
 
 #include "perimortem/compression/lz77.hpp"
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 #include <immintrin.h>
 #endif
 
@@ -41,7 +41,7 @@ constexpr auto extend_match(
     Count scan_limit) -> Count {
   Count match_length = 0;
 
-#ifdef PERI_AVX2
+#ifdef __AVX2__
 
   // Two AVX2 comparisons fill one 64 bit mismatch mask. Further unrolling hurt
   // short matches in local benchmarks, so each iteration scans 64 bytes.

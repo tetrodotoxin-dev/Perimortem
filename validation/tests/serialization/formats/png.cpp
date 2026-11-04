@@ -391,7 +391,7 @@ VALIDATION_TEST(SerializationPng, roundtrip_icon) {
   }
 }
 
-#if PERI_DEBUG
+#ifndef NDEBUG
 
 VALIDATION_TEST(SerializationPng, crc_mismatch) {
   // PNG with corrupted chunk CRC should log the chunk type and offset so the
