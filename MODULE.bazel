@@ -1,6 +1,6 @@
 module(
     name = "perimortem",
-    version = "0.5.0",
+    version = "0.6.0",
 )
 
 bazel_dep(name = "tetro_toolchain", version = "0.7.1")

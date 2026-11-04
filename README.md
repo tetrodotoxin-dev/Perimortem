@@ -20,32 +20,50 @@ the runtime grows.
 
 ## Building and testing
 
-Python 3 and Bazel are required. The Bazel version is specified in
-[.bazelversion](.bazelversion), and [MODULE.bazel](MODULE.bazel) declares the
-Toolchain dependency that supplies the compilers and shared build rules.
-
-Run these commands from the repository root:
+Perimortem uses Tetrodotoxin's Bazel Toolchain extension. After the Git repository
+is pulled you can finish setup by running the following Bazel command:
 
 ```sh
-bazel run :format -- --check
-bazel build //source/...
+bazel run :setup
+```
+
+The toolchain creates a VSCode setup and Bazel settings local to the repository that
+allows for easy cross platform C/C++ development. The VSCode project contains all of
+the launch commands to build and debug the project.
+
+If you prefer command line development then you can use the following `bazel` commands
+directly:
+
+```sh
+bazel build ...
+bazel run :format
 bazel run :tests
-bazel run :benchmarks --config=release
-bazel build :sdk --config=release
-bazel run :snapshot
+bazel run :tests -c opt
+bazel run :benchmarks -c opt
 ```
 
-Tests and benchmarks are standalone executables. Run them from the repository
-root so their test data is available. The SDK packages the component headers
-and static and shared libraries for independently built consumers. A snapshot
-archives the clean Git commit that reproduces the source and validation state.
+Tests and benchmarks are standalone executables and must be run from the repository
+root to access test data. Tests are only run for the current host OS, but both Linux
+and Windows can run the web tests in their own WebAssembly harness using Node.
 
-Run the same tests as a standalone WebAssembly program with:
+To run the targeted web tests with Node a special test command is provided:
 
 ```sh
-bazel run :tests --config=web
+bazel run :tests_web
 ```
 
-For VS Code tasks, debugging and header navigation, run `bazel run :vscode`.
+## Creating a release
+
+The SDK packages the component headers and static and shared libraries for independently
+built consumers. SDK packaging runs all release gates including optimized tests and format checks.
+If everything passes then optimized distributable binaries and a source snapshot are created
+for a GitHub release.
+
+The entire workflow is run with a single command. Running it requires a completely clean Git
+work tree:
+
+```sh
+bazel run :sdk
+```
 
 Perimortem is available under the [MIT license](LICENSE).
