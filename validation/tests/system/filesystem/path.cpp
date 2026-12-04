@@ -5,267 +5,361 @@
 
 #include "toolchain/validation/test.hpp"
 
-#include "perimortem/core/storage/bytes.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
+#include "perimortem/serialization/encodings/utf8.hpp"
 
 using namespace Perimortem::Core;
+using namespace Perimortem::Memory;
 using namespace Perimortem::System;
+using namespace Perimortem::Serialization;
 using namespace Toolchain::Validation;
-
 using Path = Filesystem::Path;
 
-static_assert(__is_trivially_copyable(Path));
 static_assert(!__is_constructible(Path));
-static_assert(!__is_constructible(Path::Native, const Path::Native&));
+static_assert(!__is_trivially_copyable(Path));
+static Harness SystemPath = {.name = "System::Filesystem::Path"};
 
-constexpr Path literal_path = "[work]:/source/main.ttx"_path;
-static_assert(literal_path.get_anchor() == Path::Anchor::Work);
-static_assert(literal_path.get_components() == "source/main.ttx"_view);
-static_assert(literal_path.get_name() == "main.ttx"_view);
-static_assert(literal_path.get_extension() == "ttx"_view);
-static_assert(Path::create(Path::Anchor::Work, "source/main.ttx"_view));
-static_assert(!Path::create(Path::Anchor::Work, "source/../main.ttx"_view));
-
-static Harness SystemPath = {
-  .name = "System::Filesystem::Path",
-};
+#if defined(TOOLCHAIN_WINDOWS) || defined(TOOLCHAIN_LINUX)
 
 VALIDATION_TEST(SystemPath, anchors) {
-  constexpr Path root = "[root]:/"_path;
-  constexpr Path temp = "[temp]:/cache"_path;
-  constexpr Path home = "[home]:/settings"_path;
-  constexpr Path work = "[work]:/source"_path;
-  constexpr Path exec = "[exec]:/resources"_path;
+  const View::Bytes inputs[] = {
+    "[root]:/"_view, "[temp]:/cache"_view, "[home]:/settings"_view,
+    "[work]:/source"_view, "[exec]:/resources"_view};
 
-  EXPECT(root.get_anchor() == Path::Anchor::Root);
-  EXPECT(temp.get_anchor() == Path::Anchor::Temp);
-  EXPECT(home.get_anchor() == Path::Anchor::Home);
-  EXPECT(work.get_anchor() == Path::Anchor::Work);
-  EXPECT(exec.get_anchor() == Path::Anchor::Exec);
-  EXPECT(root.get_components().is_empty());
-}
-
-VALIDATION_TEST(SystemPath, create) {
-  auto selected = Path::create(Path::Anchor::Temp, "folder/file"_view);
-  selected.visit(
-      [&](const Path& path) {
-        EXPECT(path.get_anchor() == Path::Anchor::Temp);
-        EXPECT_EQ(path.get_components(), "folder/file"_view);
-      },
-
-      [&] { EXPECT(false); });
-
-  const auto invalid_anchor = Path::Anchor(U8(-1));
-  EXPECT_NOT(Path::create(invalid_anchor, "file"_view));
-}
-
-VALIDATION_TEST(SystemPath, parse_and_serialize) {
-  auto parsed = Path::parse("[home]:/project/data.bin"_view);
-  parsed.visit(
-      [&](const Path& path) {
-        Storage::Bytes<64> output;
-        auto serialized = path.serialize(output);
-        serialized.visit(
-            [&](View::Bytes text) {
-              EXPECT_EQ(text, "[home]:/project/data.bin"_view);
-            },
-
-            [&] { EXPECT(false); });
-      },
-
-      [&](Path::Failure) { EXPECT(false); });
-}
-
-VALIDATION_TEST(SystemPath, serialization_capacity) {
-  constexpr Path path = "[exec]:/data"_path;
-  Storage::Bytes<9> output;
-  output = "unchanged"_view;
-
-  EXPECT_NOT(path.serialize(output));
-  EXPECT_EQ(output, "unchanged"_view);
-}
-
-VALIDATION_TEST(SystemPath, invalid_anchor) {
-  auto missing = Path::parse("work/source"_view);
-  auto unsupported = Path::parse("[data]:/source"_view);
-
-  const auto expects_invalid_anchor = [&](const auto& result_value) {
-    return result_value.visit(
-        [](const Path&) { return False; },
-        [](Path::Failure failure) {
-          return Bool(failure == Path::Failure::InvalidAnchor);
-        });
+  const auto inspect = [&](const Path& path) {
+    const auto native = path.get_native().get_view();
+    EXPECT_NOT(native.is_empty());
+    EXPECT(Encodings::Utf8::decode(native));
+    EXPECT_EQ(native.get_data()[native.get_size()], U8(0));
   };
 
-  EXPECT(expects_invalid_anchor(missing));
-  EXPECT(expects_invalid_anchor(unsupported));
+  const auto invalid = [&] { EXPECT(False); };
+  for (const auto input : inputs) {
+    Path::decode(input).visit(inspect, invalid);
+  }
 }
 
-VALIDATION_TEST(SystemPath, invalid_components) {
-  constexpr View::Bytes invalid[] = {
-    "/file"_view,
-    "file/"_view,
-    "folder//file"_view,
-    "."_view,
-    ".."_view,
-    "folder/./file"_view,
-    "folder/../file"_view,
-    "folder\\file"_view,
-  };
+VALIDATION_TEST(SystemPath, invalid) {
+  const View::Bytes inputs[] = {
+    {},
+    "work/source"_view,
+    "[data]:/file"_view,
+    "[work]:file"_view,
+    "[work]:/a//b"_view,
+    "[work]:/."_view,
+    "[work]:/.."_view,
+    "[work]:/a/../b"_view,
+    "[work]:/a\0b"_view,
+    "[work]:/\xC0\xAF"_view,
+    "[work]:/\xED\xA0\x80"_view,
+    "[work]:/\xF0\x9F\x90"_view};
 
-  for (View::Bytes components : invalid) {
-    EXPECT_NOT(Path::create(Path::Anchor::Work, components));
+  for (const auto input : inputs) {
+    EXPECT_NOT(Path::decode(input));
   }
 
-  U8 embedded_null[] = {'f', 'i', 'l', 'e', 0, 'x'};
-  EXPECT_NOT(
-      Path::create(
-          Path::Anchor::Work,
-          View::Bytes(embedded_null[0], sizeof(embedded_null))));
-}
+#ifdef TOOLCHAIN_WINDOWS
 
-VALIDATION_TEST(SystemPath, utf8) {
-  const U8 valid_text[] = {'c', 'a', 'f', 0xC3, 0xA9};
-  const U8 overlong[] = {0xC0, 0xAF};
-  const U8 surrogate[] = {0xED, 0xA0, 0x80};
-  const U8 truncated[] = {0xF0, 0x9F, 0x92};
-
-  EXPECT(
-      Path::create(
-          Path::Anchor::Home, View::Bytes(valid_text[0], sizeof(valid_text))));
-  EXPECT_NOT(
-      Path::create(
-          Path::Anchor::Home, View::Bytes(overlong[0], sizeof(overlong))));
-  EXPECT_NOT(
-      Path::create(
-          Path::Anchor::Home, View::Bytes(surrogate[0], sizeof(surrogate))));
-  EXPECT_NOT(
-      Path::create(
-          Path::Anchor::Home, View::Bytes(truncated[0], sizeof(truncated))));
-
-  auto parsed = Path::parse(View::Bytes(overlong[0], sizeof(overlong)));
-  parsed.visit(
-      [&](const Path&) { EXPECT(false); },
-      [&](Path::Failure failure) {
-        EXPECT(failure == Path::Failure::InvalidAnchor);
-      });
-
-  U8 canonical[] = {'[', 'w', 'o', 'r', 'k', ']', ':', '/', 0xC0, 0xAF};
-  auto invalid = Path::parse(View::Bytes(canonical[0], sizeof(canonical)));
-  invalid.visit(
-      [&](const Path&) { EXPECT(false); },
-      [&](Path::Failure failure) {
-        EXPECT(failure == Path::Failure::InvalidEncoding);
-      });
-}
-
-VALIDATION_TEST(SystemPath, parent_and_name) {
-  constexpr Path path = "[root]:/unit/source/main.ttx"_path;
-  EXPECT_EQ(path.get_name(), "main.ttx"_view);
-  EXPECT_EQ(path.get_extension(), "ttx"_view);
-
-  auto parent = path.try_parent();
-  parent.visit(
-      [&](const Path& selected) {
-        EXPECT(selected.get_anchor() == Path::Anchor::Root);
-        EXPECT_EQ(selected.get_components(), "unit/source"_view);
-      },
-
-      [&] { EXPECT(false); });
-
-  constexpr Path hidden = "[root]:/unit/.main"_path;
-  EXPECT(hidden.get_extension().is_empty());
-
-  constexpr Path compound = "[root]:/unit/archive.tar.gz"_path;
-  EXPECT_EQ(compound.get_extension(), "gz"_view);
-
-  constexpr Path trailing = "[root]:/unit/main."_path;
-  EXPECT(trailing.get_extension().is_empty());
-
-  constexpr Path plain = "[root]:/unit/main"_path;
-  EXPECT(plain.get_extension().is_empty());
-
-  constexpr Path root = "[root]:/"_path;
-  EXPECT_NOT(root.try_parent());
-}
-
-// Canonical Path validation is platform independent. Native emission resolves
-// host anchors and therefore runs only where Perimortem supplies a native
-// filesystem implementation.
-#if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
-
-VALIDATION_TEST(SystemPath, native_emission) {
-  constexpr Path path = "[work]:/validation"_path;
-  auto emitted = path.emit();
-  emitted.visit(
-      [&](const Path::Native& native) {
-        ASSERT(native.get_data());
-        EXPECT(native.get_data()[native.get_size()] == Path::NativeUnit());
-
-#ifdef TOOLCHAIN_LINUX
-
-        EXPECT(native.get_size() > 0);
-        EXPECT(native.get_data()[0] == '/');
-
-#elifdef TOOLCHAIN_WINDOWS
-
-        ASSERT(native.get_size() >= 4);
-        EXPECT(native.get_data()[0] == L'\\');
-        EXPECT(native.get_data()[1] == L'\\');
-        EXPECT(native.get_data()[2] == L'?');
-        EXPECT(native.get_data()[3] == L'\\');
+  EXPECT_NOT(Path::decode("C:relative"_view));
+  EXPECT_NOT(Path::decode("//server"_view));
+  EXPECT_NOT(Path::decode("//server/"_view));
 
 #endif
-      },
-
-      [&](Path::EmissionFailure) { EXPECT(false); });
 }
 
-VALIDATION_TEST(SystemPath, native_anchors) {
-  constexpr Path::Anchor anchors[] = {
-    Path::Anchor::Root, Path::Anchor::Temp, Path::Anchor::Home,
-    Path::Anchor::Work, Path::Anchor::Exec,
+VALIDATION_TEST(SystemPath, native) {
+  const auto inspect = [&](const Path& path) {
+    const auto native = path.get_native().get_view();
+    EXPECT_EQ(path.get_native().get_view().get_data(), native.get_data());
+    EXPECT_EQ(path.get_name(), "\xCE\xBB-\xF0\x9F\x90\xA1"_view);
+
+    const auto round_trip = [&](const Path& decoded) {
+      EXPECT_EQ(decoded, path);
+    };
+
+    const auto invalid = [&] { EXPECT(False); };
+    Path::decode(native).visit(round_trip, invalid);
+
+#ifdef TOOLCHAIN_WINDOWS
+
+    EXPECT(native.slice(0, 4) != "\\\\?\\"_view);
+    for (Count index = 0; index < native.get_size(); ++index) {
+      EXPECT(native[index] != '/');
+    }
+
+#else
+
+    EXPECT_EQ(native[0], U8('/'));
+
+#endif
   };
 
-  for (Path::Anchor anchor : anchors) {
-    auto path = Path::create(anchor, {});
-    path.visit(
-        [&](const Path& selected) {
-          auto emitted = selected.emit();
-          emitted.visit(
-              [&](const Path::Native& native) {
-                EXPECT(native.get_size() > 0);
-                EXPECT(
-                    native.get_data()[native.get_size()] == Path::NativeUnit());
-              },
+  const auto invalid = [&] { EXPECT(False); };
+  Path::decode("[work]:/validation/\xCE\xBB-\xF0\x9F\x90\xA1"_view)
+      .visit(inspect, invalid);
+}
 
-              [&](Path::EmissionFailure) { EXPECT(false); });
-        },
+VALIDATION_TEST(SystemPath, ownership) {
+  Storage::Option<Path> retained;
+  {
+    Thread::Bytes input("[work]:/source/main.cpp"_view);
+    retained = Path::decode(input.get_view());
+    input.set('!');
+  }
 
-        [&] { EXPECT(false); });
+  const auto inspect = [&](const Path& path) {
+    Path copied(path);
+    EXPECT(
+        copied.get_native().get_view().get_data() !=
+        path.get_native().get_view().get_data());
+
+    Path moved(Data::take(copied));
+    EXPECT_EQ(moved.get_name(), "main.cpp"_view);
+    EXPECT_EQ(moved, path);
+  };
+
+  const auto invalid = [&] { EXPECT(False); };
+  retained.visit(inspect, invalid);
+}
+
+VALIDATION_TEST(SystemPath, parent) {
+  const auto inspect = [&](const Path& path) {
+    EXPECT_EQ(path.get_name(), "main.ttx"_view);
+    EXPECT_EQ(path.get_extension(), "ttx"_view);
+
+    const auto parent = path.get_parent();
+    const auto grandparent = parent.get_parent();
+    EXPECT_EQ(parent.get_name(), "source"_view);
+    EXPECT_EQ(grandparent.get_name(), "unit"_view);
+  };
+
+  const auto invalid = [&] { EXPECT(False); };
+  Path::decode("[work]:/unit/source/main.ttx"_view).visit(inspect, invalid);
+}
+
+VALIDATION_TEST(SystemPath, name) {
+  const View::Bytes inputs[] = {
+    "[work]:/folder/my_dir/"_view, "[work]:/folder/my_dir///"_view,
+
+#ifdef TOOLCHAIN_WINDOWS
+
+    "C:\\folder\\my_dir\\"_view,   "C:/folder/my_dir///"_view,
+    "//server/share/my_dir/"_view,
+
+#else
+
+    "/folder/my_dir/"_view,
+
+#endif
+  };
+
+  const auto inspect = [&](const Path& path) {
+    EXPECT_EQ(path.get_name(), "my_dir"_view);
+  };
+
+  const auto invalid = [&] { EXPECT(False); };
+  for (const auto input : inputs) {
+    Path::decode(input).visit(inspect, invalid);
   }
 }
 
-VALIDATION_TEST(SystemPath, unbounded_native_emission) {
-  Storage::Bytes<1024> components;
-  for (Count index = 0; index < components.get_size(); index++) {
-    components[index] = 'a';
+VALIDATION_TEST(SystemPath, append) {
+  const View::Bytes inputs[] = {
+    "one/\xCE\xBB-\xF0\x9F\x90\xA1/"_view,
+    "/one/\xCE\xBB-\xF0\x9F\x90\xA1/"_view,
+    "//one/\xCE\xBB-\xF0\x9F\x90\xA1///"_view,
+
+#ifdef TOOLCHAIN_WINDOWS
+
+    "\\one\\\xCE\xBB-\xF0\x9F\x90\xA1\\"_view,
+
+#endif
+  };
+
+  const auto inspect = [&](Path& path) {
+    const auto original = path;
+    for (const auto input : inputs) {
+      auto copy = path;
+      ASSERT(copy.append(input));
+
+      const auto parent = copy.get_parent();
+      EXPECT_EQ(copy.get_name(), "\xCE\xBB-\xF0\x9F\x90\xA1"_view);
+      EXPECT_EQ(parent.get_name(), "one"_view);
+      EXPECT_EQ(parent.get_parent(), path);
+      EXPECT_EQ(path, original);
+    }
+
+    const auto* storage = path.get_native().get_view().get_data();
+    EXPECT(path.append({}));
+    EXPECT(path.append("///"_view));
+    EXPECT_EQ(path, original);
+    EXPECT_EQ(path.get_native().get_view().get_data(), storage);
+  };
+
+  const auto invalid = [&] { EXPECT(False); };
+  Path::decode("[work]:/source"_view).visit(inspect, invalid);
+  Path::decode("[root]:/"_view).visit(inspect, invalid);
+}
+
+VALIDATION_TEST(SystemPath, rejected) {
+  const View::Bytes inputs[] = {"."_view,           ".."_view,
+                                "one/../two"_view,  "one//two"_view,
+                                "/../escape/"_view, "one\0two"_view,
+                                "\xFF"_view,        "\xED\xA0\x80"_view};
+
+  const auto inspect = [&](Path& path) {
+    const auto original = path;
+    const auto* storage = path.get_native().get_view().get_data();
+    for (const auto input : inputs) {
+      EXPECT_NOT(path.append(input));
+      EXPECT_EQ(path, original);
+      EXPECT_EQ(path.get_native().get_view().get_data(), storage);
+    }
+
+#ifdef TOOLCHAIN_WINDOWS
+
+    EXPECT_NOT(path.append("C:/absolute"_view));
+    EXPECT_EQ(path, original);
+
+#endif
+  };
+
+  const auto invalid = [&] { EXPECT(False); };
+  Path::decode("[work]:/source"_view).visit(inspect, invalid);
+}
+
+VALIDATION_TEST(SystemPath, alias) {
+  Thread::Bytes input("[root]:/"_view);
+  input.append('a', 80);
+
+  const auto inspect = [&](Path& path) {
+    Thread::Bytes name(path.get_name());
+    ASSERT(path.append(path.get_name()));
+
+    const auto parent = path.get_parent();
+    EXPECT_EQ(path.get_name(), name.get_view());
+    EXPECT_EQ(parent.get_name(), name.get_view());
+  };
+
+  const auto invalid = [&] { EXPECT(False); };
+  Path::decode(input.get_view()).visit(inspect, invalid);
+}
+
+VALIDATION_TEST(SystemPath, capacity) {
+  const auto inspect = [&](Path& path) {
+    const auto* storage = path.get_native().get_view().get_data();
+    ASSERT(path.append("b"_view));
+    EXPECT_EQ(path.get_name(), "b"_view);
+    EXPECT_EQ(path.get_native().get_view().get_data(), storage);
+  };
+
+  const auto invalid = [&] { EXPECT(False); };
+
+#ifdef TOOLCHAIN_WINDOWS
+
+  Path::decode("C:/a"_view).visit(inspect, invalid);
+
+#else
+
+  Path::decode("/a"_view).visit(inspect, invalid);
+
+#endif
+}
+
+#ifdef TOOLCHAIN_WINDOWS
+
+VALIDATION_TEST(SystemPath, long_paths) {
+  const View::Bytes roots[] = {"C:/"_view, "//server/share/"_view};
+  const auto invalid = [&] { EXPECT(False); };
+  for (const auto root : roots) {
+    Thread::Bytes input(root);
+    input.append('a', 247 - input.get_size());
+
+    const auto inspect = [&](Path& path) {
+      const auto original = path;
+      EXPECT(path.get_native().get_view().slice(0, 4) != "\\\\?\\"_view);
+      ASSERT(path.append("b"_view));
+      EXPECT_EQ(path.get_native().get_view().slice(0, 4), "\\\\?\\"_view);
+      EXPECT_EQ(path.get_parent(), original);
+
+      const auto round_trip = [&](const Path& decoded) {
+        EXPECT_EQ(decoded, path);
+      };
+
+      Path::decode(path.get_native().get_view()).visit(round_trip, invalid);
+    };
+
+    Path::decode(input.get_view()).visit(inspect, invalid);
   }
 
-  auto path = Path::create(Path::Anchor::Temp, components);
-  path.visit(
-      [&](const Path& selected) {
-        auto emitted = selected.emit();
-        emitted.visit(
-            [&](const Path::Native& native) {
-              EXPECT(native.get_size() > components.get_size());
-              EXPECT(
-                  native.get_data()[native.get_size()] == Path::NativeUnit());
-            },
+  Thread::Bytes unicode("C:/"_view);
+  for (Count index = 0; index < 100; ++index) {
+    unicode.concat("\xF0\x9F\x90\xA1"_view);
+  }
 
-            [&](Path::EmissionFailure) { EXPECT(false); });
-      },
+  const auto inspect_unicode = [&](const Path& path) {
+    EXPECT(path.get_native().get_view().slice(0, 4) != "\\\\?\\"_view);
+  };
 
-      [&] { EXPECT(false); });
+  Path::decode(unicode.get_view()).visit(inspect_unicode, invalid);
+}
+
+#endif
+
+VALIDATION_TEST(SystemPath, root) {
+  const auto inspect = [&](const Path& path) {
+    auto current = path;
+    Bool reached = False;
+    for (Count step = 0; step < path.get_native().get_view().get_size();
+         ++step) {
+      auto parent = current.get_parent();
+      if (parent == current) {
+        reached = True;
+        break;
+      }
+
+      current = Data::take(parent);
+    }
+
+    EXPECT(reached);
+    EXPECT(current.get_name().is_empty());
+    EXPECT_EQ(current.get_parent(), current);
+  };
+
+  const auto invalid = [&] { EXPECT(False); };
+  Path::decode("[work]:/one/two"_view).visit(inspect, invalid);
+
+#ifdef TOOLCHAIN_WINDOWS
+
+  Path::decode("Z:/one/two"_view).visit(inspect, invalid);
+  Path::decode("//server/share/one/two"_view).visit(inspect, invalid);
+
+#else
+
+  Path::decode("/one/two"_view).visit(inspect, invalid);
+
+#endif
+}
+
+VALIDATION_TEST(SystemPath, extensions) {
+  const View::Bytes inputs[] = {
+    "[work]:/.main"_view, "[work]:/main."_view, "[work]:/archive.tar.gz"_view};
+
+  const View::Bytes expected[] = {{}, {}, "gz"_view};
+  const auto invalid = [&] { EXPECT(False); };
+  for (Count index = 0; index < 3; ++index) {
+    const auto inspect = [&](const Path& path) {
+      EXPECT_EQ(path.get_extension(), expected[index]);
+    };
+
+    Path::decode(inputs[index]).visit(inspect, invalid);
+  }
+}
+
+#else
+
+VALIDATION_TEST(SystemPath, unsupported) {
+  EXPECT_NOT(Path::decode("[work]:/"_view));
 }
 
 #endif
