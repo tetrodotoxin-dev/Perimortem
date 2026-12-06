@@ -156,7 +156,6 @@ static thread_local Diagnostics::Log::Sink message_sink =
     Diagnostics::Log::default_sink;
 static thread_local Diagnostics::Log::Level thread_log_level =
     Diagnostics::Log::Level::Info;
-static thread_local Diagnostics::Source attribution_override;
 static thread_local ThreadWriter thread_writer;
 
 static auto flush_builtin_outputs() -> void {
@@ -174,9 +173,7 @@ static auto send_to_sink(
     return;
   }
 
-  const Diagnostics::Source& target_source =
-      attribution_override.is_set() ? attribution_override : location;
-  message_sink(level, normalize_message(message), target_source);
+  message_sink(level, normalize_message(message), location);
 }
 
 // `log` publishes the Fatal message before entering this terminal path. Linux
@@ -270,17 +267,6 @@ static auto write_source_path(Writer::Textual& writer, View::Bytes path)
   writer << path.slice(path.get_size() - source_path_suffix_size);
 }
 
-Diagnostics::Log::Attribution::Attribution(Attribution&& rhs) {
-  primary_guard = rhs.primary_guard;
-  rhs.primary_guard = False;
-}
-
-Diagnostics::Log::Attribution::~Attribution() {
-  if (primary_guard) {
-    attribution_override = Source();
-  }
-}
-
 auto Diagnostics::Log::file_sink(
     Level level,
     View::Bytes message,
@@ -359,18 +345,6 @@ auto Diagnostics::Log::set_level(Level level) -> void {
 
 auto Diagnostics::Log::get_level() -> Diagnostics::Log::Level {
   return thread_log_level;
-}
-
-auto Diagnostics::Log::set_attribution(const Source& location) -> Attribution {
-  // Preserve the outermost override so nested helpers cannot replace the source
-  // location selected by their caller.
-  Attribution scope_guard;
-  scope_guard.primary_guard = !attribution_override.is_set();
-  if (scope_guard.primary_guard) {
-    attribution_override = location;
-  }
-
-  return scope_guard;
 }
 
 auto Diagnostics::Log::log(

@@ -273,7 +273,6 @@ static auto logging_function() -> void {
 }
 
 static auto attributing_function() -> void {
-  auto scope_attribution = Diagnostics::Log::set_attribution();
   logging_function();
 }
 

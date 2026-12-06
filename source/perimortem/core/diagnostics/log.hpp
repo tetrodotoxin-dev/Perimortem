@@ -34,25 +34,6 @@ class Log {
     Fatal,
   };
 
-  // Attribution applies one caller-selected Source to every nested diagnostic
-  // on the current thread. Only the outermost live guard installs a Source, so
-  // helper scopes cannot replace the original context. Moving the guard
-  // transfers responsibility for ending that override. The code that authors a
-  // Source keeps its file and function Views accessible until that outermost
-  // guard ends.
-  class Attribution {
-    friend Log;
-
-   public:
-    EXPORTED(PERIMORTEM) Attribution(Attribution&&);
-    EXPORTED(PERIMORTEM) ~Attribution();
-
-   private:
-    Attribution() = default;
-
-    Bool primary_guard = False;
-  };
-
   // Receives one unformatted message and its resolved Source synchronously. A
   // custom Sink completes any required persistence before returning because Log
   // has no separate callback for flushing external state.
@@ -127,11 +108,6 @@ class Log {
   // Messages below this level are dropped before formatting.
   static EXPORTED(PERIMORTEM) auto set_level(Level level) -> void;
   static EXPORTED(PERIMORTEM) auto get_level() -> Diagnostics::Log::Level;
-
-  // Establishes Source attribution until the returned guard leaves scope.
-  // Nested calls retain the outermost attributed location.
-  static EXPORTED(PERIMORTEM) auto set_attribution(
-      const Source& location = Source::current()) -> Attribution;
 
   // Names `file_sink` as the stable callback used to restore default routing
   // after a caller temporarily installs another Sink.
