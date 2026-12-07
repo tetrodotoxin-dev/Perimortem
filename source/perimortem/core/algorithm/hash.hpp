@@ -3,8 +3,7 @@
 
 #pragma once
 
-#include <string.h>
-
+#include "perimortem/core/data.hpp"
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Algorithm {
@@ -37,7 +36,7 @@ class Hash {
         data += sizeof(U64);
       }
     } else {
-      memcpy(&result, data, sizeof(U64) * chunks);
+      Data::copy(Data::cast<U8>(result), data, sizeof(U64) * chunks);
     }
   }
 
