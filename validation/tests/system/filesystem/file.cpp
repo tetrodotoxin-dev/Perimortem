@@ -8,8 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "toolchain/validation/test.hpp"
-
 #ifdef TOOLCHAIN_LINUX
 #include <dirent.h>
 #include <signal.h>
@@ -20,8 +18,16 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #elifdef TOOLCHAIN_WINDOWS
-#include <windows.h>
+#include <errhandlingapi.h>
+#include <fileapi.h>
+#include <handleapi.h>
+#include <processenv.h>
+#include <processthreadsapi.h>
+#include <winerror.h>
+
 #endif
+
+#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/algorithm/search.hpp"
 #include "perimortem/core/data.hpp"
@@ -29,26 +35,22 @@
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/filesystem/directory.hpp"
+#include "perimortem/system/filesystem/entry.hpp"
 #include "perimortem/system/filesystem/path.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Perimortem::System;
+
 using namespace Toolchain::Validation;
 
-using Directory = Filesystem::Directory;
-using Path = Filesystem::Path;
-
-static_assert(__is_constructible(Directory, const Directory&));
 static_assert(
-    __is_same(decltype(Directory::current()), Storage::Option<Directory>));
+    __is_constructible(Filesystem::Directory, const Filesystem::Directory&));
 static_assert(__is_same(
-    decltype(Filesystem::File::read("[work]:/file"_path)),
-    Storage::Option<Global::Bytes>));
-static_assert(__is_same(
-    decltype(Filesystem::File::fingerprint("[work]:/file"_path)),
-    Storage::Option<Filesystem::File::Fingerprint>));
+    decltype(Filesystem::Directory::current()),
+    Storage::Option<Filesystem::Directory>));
 
 // File and Directory integration changes the process working directory and
 // inspects native streams. Web builds retain the API checks above without
@@ -147,8 +149,9 @@ static auto native_change_directory(const char* path) -> Bool {
   return SetCurrentDirectoryA(path) != 0;
 }
 
-static auto native_change_directory(const Path::Native& path) -> Bool {
-  return SetCurrentDirectoryW(path.get_data()) != 0;
+static auto native_change_directory(const Filesystem::Path& path) -> Bool {
+  const auto native = path.get_native().get_view();
+  return SetCurrentDirectoryA(Data::cast<const char>(native.get_data())) != 0;
 }
 
 static auto native_is_directory(const char* path) -> Bool {
@@ -215,8 +218,9 @@ static auto native_resize_file(const char* path, U64 size) -> Bool {
   LARGE_INTEGER offset;
   offset.QuadPart = size;
 
+  // Zero selects FILE_BEGIN for SetFilePointerEx.
   const Bool resized =
-      SetFilePointerEx(file, offset, nullptr, FILE_BEGIN) && SetEndOfFile(file);
+      SetFilePointerEx(file, offset, nullptr, 0) && SetEndOfFile(file);
   CloseHandle(file);
   return resized;
 }
@@ -231,8 +235,10 @@ static auto native_change_directory(const char* path) -> Bool {
   return chdir(path) == 0;
 }
 
-static auto native_change_directory(const Path::Native& path) -> Bool {
-  return chdir(path.get_data()) == 0;
+static auto native_change_directory(const Filesystem::Path& path) -> Bool {
+  return chdir(
+             Data::cast<const char>(path.get_native().get_view().get_data())) ==
+         0;
 }
 
 static auto native_remove_tree(const char* path) -> Bool {
@@ -346,7 +352,7 @@ class TemporaryRoot {
   operator bool() const { return bool(valid); }
 
   auto path(const char* member, char* storage, CppSize capacity) const
-      -> Storage::Option<Path> {
+      -> Storage::Option<Filesystem::Path> {
     const S32 written =
         member && member[0]
             ? snprintf(storage, capacity, "%s/%s", component, member)
@@ -355,8 +361,9 @@ class TemporaryRoot {
       return {};
     }
 
-    return Path::create(
-        Path::Anchor::Temp, View::Bytes(storage[0], Count(written)));
+    Thread::Bytes location("[temp]:/"_view);
+    location.concat(View::Bytes(storage[0], Count(written)));
+    return Filesystem::Path::decode(location.get_view());
   }
 
   auto native_member(const char* member, char* storage, CppSize capacity) const
@@ -368,7 +375,10 @@ class TemporaryRoot {
     char storage[temporary_path_capacity];
     auto selected = path(member, storage, sizeof(storage));
     return selected.visit(
-        [&](const Path& value) { return Filesystem::File::write(data, value); },
+        [&](const Filesystem::Path& value) {
+          return Filesystem::File::write(data, value);
+        },
+
         [] { return False; });
   }
 
@@ -376,7 +386,10 @@ class TemporaryRoot {
     char storage[temporary_path_capacity];
     auto selected = path(member, storage, sizeof(storage));
     return selected.visit(
-        [](const Path& value) { return Filesystem::File::read(value); },
+        [](const Filesystem::Path& value) {
+          return Filesystem::File::read(value);
+        },
+
         [] { return Storage::Option<Global::Bytes>(); });
   }
 
@@ -413,7 +426,7 @@ VALIDATION_TEST(SystemFile, read_and_write) {
   auto path = temporary.path("file", storage, sizeof(storage));
   ASSERT(path);
   path.visit(
-      [&](const Path& selected) {
+      [&](const Filesystem::Path& selected) {
         Allocator::Arena arena;
         auto arena_source = Filesystem::File::read(arena, selected);
         ASSERT(arena_source);
@@ -458,115 +471,45 @@ VALIDATION_TEST(SystemFile, missing_and_directory) {
   ASSERT(directory);
 
   missing.visit(
-      [&](const Path& selected) {
+      [&](const Filesystem::Path& selected) {
         EXPECT_NOT(Filesystem::File::read(selected));
-        EXPECT_NOT(Filesystem::File::exists(selected));
       },
 
       [&] { EXPECT(false); });
   directory.visit(
-      [&](const Path& selected) {
+      [&](const Filesystem::Path& selected) {
         EXPECT_NOT(Filesystem::File::read(selected));
-        EXPECT_NOT(Filesystem::File::exists(selected));
       },
 
       [&] { EXPECT(false); });
 
   EXPECT_EQ(captured_file_log_count, Count(2));
-  EXPECT(
-      file_warning_contains("stage=open errno="_view) ||
-      file_warning_contains("stage=metadata errno="_view));
+  EXPECT(file_warning_contains("stage=open errno="_view));
 }
 
-VALIDATION_TEST(SystemFile, replace_remove_and_exists) {
-  TemporaryRoot temporary;
-  ASSERT(temporary);
-  ASSERT(temporary.write("source", test_contents));
-  ASSERT(temporary.write("destination", replacement_contents));
-
-  char source_storage[temporary_path_capacity];
-  char destination_storage[temporary_path_capacity];
-  auto source =
-      temporary.path("source", source_storage, sizeof(source_storage));
-  auto destination = temporary.path(
-      "destination", destination_storage, sizeof(destination_storage));
-  ASSERT(source);
-  ASSERT(destination);
-
-  source.visit(
-      [&](const Path& selected_source) {
-        destination.visit(
-            [&](const Path& selected_destination) {
-              ASSERT(Filesystem::File::exists(selected_source));
-              ASSERT(
-                  Filesystem::File::replace(
-                      selected_source, selected_destination));
-              EXPECT_NOT(Filesystem::File::exists(selected_source));
-
-              auto contents = Filesystem::File::read(selected_destination);
-              ASSERT(contents);
-              expect_contents(contents, test_contents, result);
-
-              ASSERT(Filesystem::File::remove(selected_destination));
-              EXPECT_NOT(Filesystem::File::exists(selected_destination));
-            },
-
-            [&] { EXPECT(false); });
-      },
-
-      [&] { EXPECT(false); });
-
-  EXPECT_EQ(captured_file_log_count, Count(0));
-}
-
-VALIDATION_TEST(SystemFile, fingerprint_cache_validation) {
+VALIDATION_TEST(SystemFile, remove) {
   TemporaryRoot temporary;
   ASSERT(temporary);
   ASSERT(temporary.write("file", test_contents));
-  ASSERT(temporary.write("replacement", replacement_contents));
 
-  char file_storage[temporary_path_capacity];
-  char replacement_storage[temporary_path_capacity];
-  auto file = temporary.path("file", file_storage, sizeof(file_storage));
-  auto replacement = temporary.path(
-      "replacement", replacement_storage, sizeof(replacement_storage));
-  ASSERT(file);
-  ASSERT(replacement);
+  char storage[temporary_path_capacity];
+  const auto remove = [&](const Filesystem::Path& path) {
+    EXPECT_EQ(
+        Filesystem::Entry::inspect(path).get_kind(),
+        Filesystem::Entry::Kind::File);
+    EXPECT(Filesystem::File::remove(path));
+    EXPECT_EQ(
+        Filesystem::Entry::inspect(path).get_kind(),
+        Filesystem::Entry::Kind::Unknown);
+    EXPECT_NOT(Filesystem::File::remove(path));
+  };
 
-  file.visit(
-      [&](const Path& selected_file) {
-        auto before = Filesystem::File::fingerprint(selected_file);
-        ASSERT(before);
-        replacement.visit(
-            [&](const Path& selected_replacement) {
-              ASSERT(
-                  Filesystem::File::replace(
-                      selected_replacement, selected_file));
-            },
-
-            [&] { EXPECT(false); });
-
-        auto after = Filesystem::File::fingerprint(selected_file);
-        ASSERT(after);
-        before.visit(
-            [&](const Filesystem::File::Fingerprint& old_fingerprint) {
-              after.visit(
-                  [&](const Filesystem::File::Fingerprint& new_fingerprint) {
-                    EXPECT_NOT(old_fingerprint == new_fingerprint);
-                  },
-
-                  [&] { EXPECT(false); });
-            },
-
-            [&] { EXPECT(false); });
-      },
-
-      [&] { EXPECT(false); });
-
+  const auto missing = [&] { EXPECT(False); };
+  temporary.path("file", storage, sizeof(storage)).visit(remove, missing);
   EXPECT_EQ(captured_file_log_count, Count(0));
 }
 
-VALIDATION_TEST(SystemFile, fingerprint_exceeds_read_limit) {
+VALIDATION_TEST(SystemFile, read_size_limit) {
   TemporaryRoot temporary;
   ASSERT(temporary);
   ASSERT(temporary.write("large", {}));
@@ -583,15 +526,7 @@ VALIDATION_TEST(SystemFile, fingerprint_exceeds_read_limit) {
   auto path = temporary.path("large", storage, sizeof(storage));
   ASSERT(path);
   path.visit(
-      [&](const Path& selected) {
-        auto fingerprint = Filesystem::File::fingerprint(selected);
-        ASSERT(fingerprint);
-        fingerprint.visit(
-            [&](const Filesystem::File::Fingerprint& value) {
-              EXPECT_EQ(value.get_size(), Count(oversized));
-            },
-
-            [&] { EXPECT(false); });
+      [&](const Filesystem::Path& selected) {
         EXPECT_NOT(Filesystem::File::read(selected));
       },
 
@@ -599,9 +534,10 @@ VALIDATION_TEST(SystemFile, fingerprint_exceeds_read_limit) {
 
   EXPECT_EQ(captured_file_log_count, Count(1));
   EXPECT(file_warning_contains("stage=size value="_view));
+  EXPECT(file_warning_contains("limit=68719476736"_view));
 }
 
-VALIDATION_TEST(SystemFile, canonical_diagnostic_path) {
+VALIDATION_TEST(SystemFile, diagnostic_path) {
   TemporaryRoot temporary;
   ASSERT(temporary);
 
@@ -610,13 +546,18 @@ VALIDATION_TEST(SystemFile, canonical_diagnostic_path) {
   ASSERT(missing);
   reset_file_logs();
   missing.visit(
-      [&](const Path& selected) {
+      [&](const Filesystem::Path& selected) {
         EXPECT_NOT(Filesystem::File::read(selected));
       },
 
       [&] { EXPECT(false); });
 
-  EXPECT(file_warning_contains("path=[temp]:/"_view));
+  const auto inspect_path = [&](const Filesystem::Path& path) {
+    EXPECT(file_warning_contains(path.get_native().get_view()));
+  };
+
+  const auto invalid_path = [&] { EXPECT(False); };
+  missing.visit(inspect_path, invalid_path);
   EXPECT(file_warning_contains("stage=open errno="_view));
   EXPECT_EQ(captured_file_log_count, Count(1));
   EXPECT(captured_file_log_source.is_set());
@@ -629,58 +570,37 @@ VALIDATION_TEST(SystemFile, canonical_diagnostic_path) {
           captured_file_log_source.get_file(),
           "source\\perimortem\\system\\filesystem\\file.cpp"_view) !=
           Count(-1));
-
-  constexpr Diagnostics::Source caller_source(
-      "caller.cpp"_view, Count(42), Count(7));
-  reset_file_logs();
-  {
-    auto caller_attribution = Diagnostics::Log::set_attribution(caller_source);
-    missing.visit(
-        [&](const Path& selected) {
-          EXPECT_NOT(Filesystem::File::read(selected));
-        },
-
-        [&] { EXPECT(false); });
-  }
-
-  EXPECT_EQ(captured_file_log_source.get_file(), "caller.cpp"_view);
-  EXPECT_EQ(captured_file_log_source.get_line(), Count(42));
-  EXPECT_EQ(captured_file_log_source.get_column(), Count(7));
-  EXPECT_EQ(captured_file_log_count, Count(1));
 }
 
 #ifdef TOOLCHAIN_LINUX
 
 VALIDATION_TEST(SystemFile, close_failure) {
-  constexpr Path full = "[root]:/dev/full"_path;
-  reset_file_logs();
-  EXPECT_NOT(Filesystem::File::write(test_contents, full));
-  EXPECT(file_warning_contains(
-      "System::Filesystem::File write failed. path=[root]:/dev/full "
-      "stage=close errno="_view));
-  EXPECT_EQ(captured_file_log_count, Count(1));
+  const auto exercise = [&](const Filesystem::Path& full) {
+    reset_file_logs();
+    EXPECT_NOT(Filesystem::File::write(test_contents, full));
+    EXPECT(file_warning_contains(full.get_native().get_view()));
+    EXPECT(file_warning_contains("stage=close errno="_view));
+    EXPECT_EQ(captured_file_log_count, Count(1));
+  };
+
+  const auto invalid = [&] { EXPECT(False); };
+  Filesystem::Path::decode("[root]:/dev/full"_view).visit(exercise, invalid);
 }
 
 enum class TraceMutation {
   ReplacePath,
-  TruncateAfterMetadata,
+  TruncateAfterSizing,
 };
-
-static auto is_open_call(S64 call) -> Bool {
-  return call == SYS_open || call == SYS_openat || call == SYS_openat2;
-}
-
-static auto is_metadata_call(S64 call) -> Bool {
-  return call == SYS_stat || call == SYS_fstat || call == SYS_newfstatat;
-}
 
 static auto traced_child(
     const char* components,
     View::Bytes expected,
     Bool expected_present) -> void {
-  auto path = Path::create(
-      Path::Anchor::Temp,
+  Thread::Bytes location("[temp]:/"_view);
+  location.concat(
       View::NullTerminated(components, temporary_path_capacity).get_view());
+
+  auto path = Filesystem::Path::decode(location.get_view());
   if (!path) {
     _exit(21);
   }
@@ -691,19 +611,24 @@ static auto traced_child(
 
   raise(SIGSTOP);
 
-  auto source = path.visit(
-      [](const Path& selected) { return Filesystem::File::read(selected); },
-      [] { return Storage::Option<Global::Bytes>(); });
+  const auto read = [](const Filesystem::Path& selected) {
+    return Filesystem::File::read(selected);
+  };
+
+  const auto missing = []() -> Storage::Option<Global::Bytes> { return {}; };
+  auto source = path.visit(read, missing);
   if (!expected_present) {
-    _exit(source ? 1 : 0);
+    const Bool short_read = file_warning_contains(
+        "stage=content transferred=0 expected=12 reason=eof"_view);
+    _exit(!source && short_read ? 0 : 1);
   }
 
-  const Bool matches = source.visit(
-      [&](const Global::Bytes& contents) {
-        return contents == expected ? True : False;
-      },
+  const auto match = [&](const Global::Bytes& contents) -> Bool {
+    return contents == expected;
+  };
 
-      [] { return False; });
+  const auto absent = []() -> Bool { return False; };
+  const Bool matches = source.visit(match, absent);
   _exit(matches ? 0 : 1);
 }
 
@@ -749,7 +674,6 @@ static auto trace_read(
   }
 
   Bool entering = True;
-  Bool opened = False;
   Bool mutated = False;
   while (true) {
     if (ptrace(PTRACE_SYSCALL, child, nullptr, nullptr) != 0) {
@@ -779,30 +703,17 @@ static auto trace_read(
     }
 
     const S64 call = S64(registers.orig_rax);
-    if (entering && mutation == TraceMutation::TruncateAfterMetadata &&
-        opened && call == SYS_read && !mutated) {
-      mutated = mutate_path(mutation, path, replacement);
-    }
-
     entering = !entering;
-    if (entering) {
+    if (entering && !mutated && call == SYS_lseek) {
       const S64 call_result = S64(registers.rax);
-      if (is_open_call(call) && call_result >= 0) {
-        opened = True;
-        if (mutation == TraceMutation::ReplacePath && !mutated) {
-          mutated = mutate_path(mutation, path, replacement);
-        }
-      } else if (
-          is_metadata_call(call) && call_result == 0 &&
-          mutation == TraceMutation::TruncateAfterMetadata && opened &&
-          !mutated) {
+      if (call_result == 0 && registers.rsi == 0 && registers.rdx == SEEK_SET) {
         mutated = mutate_path(mutation, path, replacement);
       }
     }
   }
 }
 
-VALIDATION_TEST(SystemFile, opened_stream_identity) {
+VALIDATION_TEST(SystemFile, path_replacement_after_sizing) {
   TemporaryRoot temporary;
   ASSERT(temporary);
   ASSERT(temporary.write("file", test_contents));
@@ -822,7 +733,7 @@ VALIDATION_TEST(SystemFile, opened_stream_identity) {
   EXPECT_EQ(captured_file_log_count, Count(0));
 }
 
-VALIDATION_TEST(SystemFile, changed_open_stream_size) {
+VALIDATION_TEST(SystemFile, changed_path_size) {
   TemporaryRoot temporary;
   ASSERT(temporary);
   ASSERT(temporary.write("file", test_contents));
@@ -833,7 +744,7 @@ VALIDATION_TEST(SystemFile, changed_open_stream_size) {
   ASSERT(temporary.path("file", components, sizeof(components)));
 
   EXPECT(trace_read(
-      path, components, {}, False, TraceMutation::TruncateAfterMetadata));
+      path, components, {}, False, TraceMutation::TruncateAfterSizing));
   EXPECT_EQ(captured_file_log_count, Count(0));
 }
 
@@ -844,12 +755,11 @@ static Harness SystemDirectory = {
 };
 
 VALIDATION_TEST(SystemDirectory, current) {
-  auto directory = Directory::current();
+  auto directory = Filesystem::Directory::current();
   ASSERT(directory);
   directory.visit(
-      [&](const Directory& selected) {
-        EXPECT(selected.get_anchor() == Path::Anchor::Work);
-        EXPECT(selected.get_components().is_empty());
+      [&](const Filesystem::Directory& selected) {
+        EXPECT_NOT(selected.get_path().get_native().get_view().is_empty());
       },
 
       [&] { EXPECT(false); });
@@ -859,29 +769,24 @@ VALIDATION_TEST(SystemDirectory, captured_work_anchor) {
   TemporaryRoot temporary;
   ASSERT(temporary);
 
-  constexpr Path work = "[work]:/"_path;
-  auto original = work.emit();
   Bool entered = False;
   Bool stable = False;
   Bool restored = False;
-  original.visit(
-      [&](const Path::Native& original_path) {
-        entered = native_change_directory(temporary.get_native_root());
-        if (entered) {
-          auto repeated = work.emit();
-          stable = repeated.visit(
-              [&](const Path::Native& repeated_path) {
-                return Bool(
-                    repeated_path.get_view() == original_path.get_view());
-              },
+  const auto inspect = [&](const Filesystem::Path& work) {
+    const auto original = work.get_native().get_view();
+    entered = native_change_directory(temporary.get_native_root());
 
-              [](Path::EmissionFailure) { return False; });
-        }
+    const auto compare = [&](const Filesystem::Path& repeated) -> Bool {
+      return repeated.get_native().get_view() == original;
+    };
 
-        restored = native_change_directory(original_path);
-      },
+    const auto invalid = []() -> Bool { return False; };
+    stable = Filesystem::Path::decode("[work]:/"_view).visit(compare, invalid);
+    restored = native_change_directory(work);
+  };
 
-      [&](Path::EmissionFailure) {});
+  const auto invalid = [&] { EXPECT(False); };
+  Filesystem::Path::decode("[work]:/"_view).visit(inspect, invalid);
 
   ASSERT(entered);
   ASSERT(restored);
@@ -892,16 +797,16 @@ VALIDATION_TEST(SystemDirectory, open_and_copy) {
   TemporaryRoot temporary;
   ASSERT(temporary);
 
-  Storage::Option<Directory> directory;
+  Storage::Option<Filesystem::Directory> directory;
   Global::Bytes expected_components;
   {
     char storage[temporary_path_capacity];
     auto path = temporary.path(nullptr, storage, sizeof(storage));
     ASSERT(path);
     path.visit(
-        [&](const Path& selected_path) {
-          expected_components = selected_path.get_components();
-          directory = Directory::open(selected_path);
+        [&](const Filesystem::Path& selected_path) {
+          expected_components = selected_path.get_native().get_view();
+          directory = Filesystem::Directory::open(selected_path);
         },
 
         [&] { EXPECT(false); });
@@ -909,16 +814,22 @@ VALIDATION_TEST(SystemDirectory, open_and_copy) {
 
   ASSERT(directory);
   directory.visit(
-      [&](Directory& selected) {
-        EXPECT_EQ(selected.get_components(), expected_components.get_view());
+      [&](Filesystem::Directory& selected) {
+        EXPECT_EQ(
+            selected.get_path().get_native().get_view(),
+            expected_components.get_view());
 
-        Directory copied(selected);
-        EXPECT(copied.get_anchor() == selected.get_anchor());
-        EXPECT_EQ(copied.get_components(), expected_components.get_view());
+        Filesystem::Directory copied(selected);
 
-        Directory moved(Data::take(copied));
-        EXPECT(moved.get_anchor() == selected.get_anchor());
-        EXPECT_EQ(moved.get_components(), expected_components.get_view());
+        EXPECT_EQ(
+            copied.get_path().get_native().get_view(),
+            expected_components.get_view());
+
+        Filesystem::Directory moved(Data::take(copied));
+
+        EXPECT_EQ(
+            moved.get_path().get_native().get_view(),
+            expected_components.get_view());
       },
 
       [&] { EXPECT(false); });
@@ -938,13 +849,51 @@ VALIDATION_TEST(SystemDirectory, rejects_file_and_missing_path) {
   ASSERT(missing);
 
   file.visit(
-      [&](const Path& selected) { EXPECT_NOT(Directory::open(selected)); },
+      [&](const Filesystem::Path& selected) {
+        EXPECT_NOT(Filesystem::Directory::open(selected));
+      },
 
       [&] { EXPECT(false); });
   missing.visit(
-      [&](const Path& selected) { EXPECT_NOT(Directory::open(selected)); },
+      [&](const Filesystem::Path& selected) {
+        EXPECT_NOT(Filesystem::Directory::open(selected));
+      },
 
       [&] { EXPECT(false); });
+}
+
+#endif
+
+#if defined(TOOLCHAIN_WINDOWS) || defined(TOOLCHAIN_LINUX)
+
+VALIDATION_TEST(SystemFile, utf8_file_operations) {
+  TemporaryRoot temporary;
+  ASSERT(temporary);
+
+  char storage[temporary_path_capacity];
+  const auto check = [&](const Filesystem::Path& path) {
+    ASSERT(Filesystem::File::write(test_contents, path));
+
+    const auto entry = Filesystem::Entry::inspect(path);
+    EXPECT_EQ(entry.get_kind(), Filesystem::Entry::Kind::File);
+    EXPECT_EQ(entry.get_size(), test_contents.get_size());
+
+    const auto missing = [&] { EXPECT(False); };
+
+    const auto inspect_content = [&](const Global::Bytes& data) {
+      EXPECT_EQ(data.get_view(), test_contents);
+    };
+
+    Filesystem::File::read(path).visit(inspect_content, missing);
+    EXPECT(Filesystem::File::remove(path));
+    EXPECT_EQ(
+        Filesystem::Entry::inspect(path).get_kind(),
+        Filesystem::Entry::Kind::Unknown);
+  };
+
+  const auto missing = [&] { EXPECT(False); };
+  temporary.path("utf8-\xCE\xBB-\xF0\x9F\x90\xA1", storage, sizeof(storage))
+      .visit(check, missing);
 }
 
 #endif

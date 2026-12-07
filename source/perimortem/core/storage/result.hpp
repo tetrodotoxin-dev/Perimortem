@@ -9,24 +9,23 @@
 
 namespace Perimortem::Core::Storage {
 
-// Result selects exactly one value or error. The missing default constructor
-// and private state leave no empty outcome for a caller to interpret.
+// Perimortem's error type that selects exactly one value or error. Results are
+// not meant to be stored in anyway and are only to be used as transiant return
+// types.
 //
-// Result stores the selected value directly and destroys it when the selection
-// changes or Result is destroyed. Error values are required to be trivially
-// destructible, so only the successful value needs active cleanup. Reference
-// values store one pointer and preserve the identity established by the caller.
-// The caller keeps that object alive while visiting the reference result.
+// Result stores either alternative directly and destroys the selected object
+// when the selection changes or Result is destroyed. Reference values store
+// one pointer and leave destruction of the referenced object to the caller.
 // Construction copies lvalue candidates and moves from rvalue candidates for
 // `value_type` or `error_type`.
 //
-// Two case visitation makes error handling visible at the call site without an
-// unchecked value shortcut that could discard the error branch.
+// Safe visitation is the only way to extract an actual value from Result so
+// returning a Result forces all callers to explicitly provide logic for both
+// states.
 template <typename value_type, typename error_type>
   requires(
       (!__is_lvalue_reference(error_type)) &&
       (!__is_rvalue_reference(error_type)) &&
-      __is_trivially_destructible(error_type) &&
       (!__is_rvalue_reference(value_type)) &&
       (!__is_same(__remove_cvref(value_type), __remove_cvref(error_type))))
 class Result {
@@ -44,6 +43,11 @@ class Result {
 
   static constexpr bool value_requires_destruction =
       !__is_trivially_destructible(ValueStorage);
+  static constexpr bool error_requires_destruction =
+      !__is_trivially_destructible(error_type);
+  static constexpr bool requires_destruction =
+      value_requires_destruction || error_requires_destruction;
+
   template <typename candidate_type>
   static consteval auto value_constructible() -> bool {
     return (!__is_lvalue_reference(value_type) ||
@@ -116,17 +120,18 @@ class Result {
   constexpr auto construct_value(candidate_type& candidate) -> void {
     if constexpr (__is_lvalue_reference(value_type)) {
       value_type reference = candidate;
-      Toolchain::Memory::Lifetime::construct<ValueStorage>(
-          &value, [&reference] { return ValueStorage(&reference); });
+      const auto create = [&reference] { return ValueStorage(&reference); };
+      Toolchain::Memory::Lifetime::construct<ValueStorage>(&value, create);
     } else {
-      Toolchain::Memory::Lifetime::construct<ValueStorage>(
-          &value, [&candidate] {
-            if constexpr (__is_lvalue_reference(candidate_type)) {
-              return ValueStorage(candidate);
-            } else {
-              return ValueStorage(Core::Data::take(candidate));
-            }
-          });
+      const auto create = [&candidate] {
+        if constexpr (__is_lvalue_reference(candidate_type)) {
+          return ValueStorage(candidate);
+        } else {
+          return ValueStorage(Core::Data::take(candidate));
+        }
+      };
+
+      Toolchain::Memory::Lifetime::construct<ValueStorage>(&value, create);
     }
 
     value_selected = True;
@@ -134,13 +139,15 @@ class Result {
 
   template <typename candidate_type>
   constexpr auto construct_error(candidate_type& candidate) -> void {
-    Toolchain::Memory::Lifetime::construct<error_type>(&error, [&candidate] {
+    const auto create = [&candidate] {
       if constexpr (__is_lvalue_reference(candidate_type)) {
         return error_type(candidate);
       } else {
         return error_type(Core::Data::take(candidate));
       }
-    });
+    };
+
+    Toolchain::Memory::Lifetime::construct<error_type>(&error, create);
 
     value_selected = False;
   }
@@ -165,10 +172,14 @@ class Result {
 
   constexpr auto get_error() const -> const error_type& { return error; }
 
-  constexpr auto destroy_value() -> void {
-    if constexpr (value_requires_destruction) {
-      if (value_selected) {
+  constexpr auto destroy_selected() -> void {
+    if (value_selected) {
+      if constexpr (value_requires_destruction) {
         get_value().~ValueAlternative();
+      }
+    } else {
+      if constexpr (error_requires_destruction) {
+        error.~ErrorAlternative();
       }
     }
   }
@@ -238,13 +249,13 @@ class Result {
   = delete;
 
   constexpr ~Result()
-    requires(!value_requires_destruction)
+    requires(!requires_destruction)
   = default;
 
   constexpr ~Result()
-    requires(value_requires_destruction)
+    requires(requires_destruction)
   {
-    destroy_value();
+    destroy_selected();
   }
 
   constexpr auto operator=(const Result& source) -> Result&
@@ -254,7 +265,7 @@ class Result {
       return *this;
     }
 
-    destroy_value();
+    destroy_selected();
     construct_copy(source);
     return *this;
   }
@@ -270,7 +281,7 @@ class Result {
       return *this;
     }
 
-    destroy_value();
+    destroy_selected();
     construct_move(source);
     return *this;
   }

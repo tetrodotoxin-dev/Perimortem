@@ -61,7 +61,7 @@ component(
 
 component(
     name = "system",
-    deps = [":core", ":memory"],
+    deps = [":core", ":memory", ":serialization"],
 )
 
 project(

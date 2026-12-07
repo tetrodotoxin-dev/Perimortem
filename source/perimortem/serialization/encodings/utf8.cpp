@@ -45,34 +45,24 @@ static auto utf16_size(View::Bytes source) -> Count {
   return size;
 }
 
-static auto decode_utf16(View::Vector<U16> source, Count& index, U32& value)
-    -> Bool {
-  const U16 first = source[index++];
-  if (first < 0xD800 || first > 0xDFFF) {
-    value = first;
-    return True;
-  }
-
-  if (first > 0xDBFF || index == source.get_size()) {
-    return False;
-  }
-
-  const U16 second = source[index++];
-  if (second < 0xDC00 || second > 0xDFFF) {
-    return False;
-  }
-
-  value = 0x10000 + ((U32(first) - 0xD800) << 10) + (U32(second) - 0xDC00);
-  return True;
-}
-
-static auto utf8_size(View::Vector<U16> source) -> Storage::Option<Count> {
+auto Encodings::Utf8::utf8_size(View::Vector<U16> source)
+    -> Storage::Option<Count> {
   Count size = 0;
   Count index = 0;
-  U32 value = 0;
   while (index < source.get_size()) {
-    const Bool decoded = decode_utf16(source, index, value);
-    if (!decoded) {
+    U32 value = source[index++];
+    if (value >= 0xD800 && value <= 0xDBFF) {
+      if (index == source.get_size()) {
+        return {};
+      }
+
+      const U32 second = source[index++];
+      if (second < 0xDC00 || second > 0xDFFF) {
+        return {};
+      }
+
+      value = 0x10000 + ((value - 0xD800) << 10) + (second - 0xDC00);
+    } else if (value >= 0xDC00 && value <= 0xDFFF) {
       return {};
     }
 
@@ -124,26 +114,29 @@ auto Encodings::Utf8::to_utf16(Allocator::Arena& arena) const
 }
 
 auto Encodings::Utf8::from_utf16(
-    Allocator::Arena& arena,
-    View::Vector<U16> source) -> Storage::Option<Utf8> {
-  const auto convert = [&](Count size) -> Storage::Option<Utf8> {
+    View::Vector<U16> source,
+    Access::Bytes destination) -> Storage::Result<Utf8, Failure> {
+  const auto convert = [&](Count size) -> Storage::Result<Utf8, Failure> {
     if (size == 0) {
-      return Utf8({}, 0);
+      return Utf8(View::Bytes());
     }
 
-    if (size == Count(-1)) {
-      return {};
+    if (size > destination.get_size()) {
+      return Failure::InsufficientCapacity;
     }
 
-    auto destination = arena.allocate(size + 1);
     Count input = 0;
     Count output = 0;
-    Count scalars = 0;
-    U32 value = 0;
     U8* data = destination.get_data();
     while (input < source.get_size()) {
-      decode_utf16(source, input, value);
-      ++scalars;
+      U32 value = source[input++];
+      // The size pass validated every surrogate pair before writing began, so
+      // this pass can consume the second half without another check.
+      if (value >= 0xD800 && value <= 0xDBFF) {
+        const U32 second = source[input++];
+        value = 0x10000 + ((value - 0xD800) << 10) + (second - 0xDC00);
+      }
+
       if (value <= 0x7F) {
         data[output++] = U8(value);
       } else if (value <= 0x7FF) {
@@ -161,10 +154,12 @@ auto Encodings::Utf8::from_utf16(
       }
     }
 
-    data[size] = 0;
-    return Utf8(destination.get_view().slice(0, size), scalars);
+    return Utf8(destination.get_view().slice(0, size));
   };
 
-  const auto failed = []() -> Storage::Option<Utf8> { return {}; };
+  const auto failed = []() -> Storage::Result<Utf8, Failure> {
+    return Failure::InvalidUtf16;
+  };
+
   return utf8_size(source).visit(convert, failed);
 }

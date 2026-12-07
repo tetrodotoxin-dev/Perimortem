@@ -68,68 +68,60 @@ static auto create_value(Count& live_values)
 
 VALIDATION_TEST(CoreStorageResult, visits_value) {
   Storage::Result<S32, ResultError> selected(S32(41));
+  const auto increment = [](S32& value) { value++; };
+  const auto ignore = [](ResultError) {};
+  selected.visit(increment, ignore);
 
-  selected.visit([](S32& value) -> void { value++; }, [](ResultError) {});
-
+  const auto read = [](S32 value) { return value; };
+  const auto rejected = [](ResultError) { return S32(0); };
   const auto& observed = selected;
-  S32 value = observed.visit(
-      [](S32 selected) { return selected; },
-      [](ResultError) { return S32(0); });
-  EXPECT_EQ(value, S32(42));
+  EXPECT_EQ(observed.visit(read, rejected), S32(42));
 }
 
 VALIDATION_TEST(CoreStorageResult, visits_error) {
   Storage::Result<S32, ResultError> selected(ResultError::Rejected);
   Storage::Result<S32, ResultError> copied(selected);
   Storage::Result<S32, ResultError> moved(Data::take(copied));
-
-  ResultError error = moved.visit(
-      [](S32) { return ResultError::Unknown; },
-      [](ResultError selected) { return selected; });
-
-  EXPECT(error == ResultError::Rejected);
+  const auto unexpected = [](S32) { return ResultError::Unknown; };
+  const auto read = [](ResultError error) { return error; };
+  EXPECT(moved.visit(unexpected, read) == ResultError::Rejected);
 }
 
 VALIDATION_TEST(CoreStorageResult, reference) {
   S32 value = 41;
   Storage::Result<S32&, ResultError> selected(value);
-
-  selected.visit([](S32& selected) -> void { selected++; }, [](ResultError) {});
-
+  const auto increment = [](S32& value) { value++; };
+  const auto ignore = [](ResultError) {};
+  selected.visit(increment, ignore);
   EXPECT_EQ(value, S32(42));
 }
 
 VALIDATION_TEST(CoreStorageResult, dynamic_value) {
   Storage::Result<Thread::Bytes, ResultError> selected(
       Thread::Bytes("owned"_view));
+  const auto extend = [](Thread::Bytes& value) { value.concat(" value"_view); };
+  const auto ignore = [](ResultError) {};
+  selected.visit(extend, ignore);
 
-  selected.visit(
-      [](Thread::Bytes& value) -> void { value.concat(" value"_view); },
-      [](ResultError) {});
-
+  const auto read = [](const Thread::Bytes& value) { return value.get_view(); };
+  const auto rejected = [](ResultError) { return View::Bytes(); };
   const auto& observed = selected;
-  View::Bytes value = observed.visit(
-      [](const Thread::Bytes& selected) { return selected.get_view(); },
-      [](ResultError) { return View::Bytes(); });
-  EXPECT_TEXT(value, "owned value"_view);
+  EXPECT_TEXT(observed.visit(read, rejected), "owned value"_view);
 }
 
 VALIDATION_TEST(CoreStorageResult, lifetime) {
   Count live_values = 0;
-
   {
     auto selected = create_value(live_values);
     EXPECT_EQ(live_values, Count(1));
+    const auto increment = [](ResultValue& value) { value.increment(); };
+    const auto ignore = [](ResultError) {};
+    selected.visit(increment, ignore);
 
-    selected.visit(
-        [](ResultValue& value) -> void { value.increment(); },
-        [](ResultError) {});
-
+    const auto read = [](const ResultValue& value) { return value.get(); };
+    const auto rejected = [](ResultError) { return S32(0); };
     const auto& observed = selected;
-    S32 value = observed.visit(
-        [](const ResultValue& selected) { return selected.get(); },
-        [](ResultError) { return S32(0); });
-    EXPECT_EQ(value, S32(42));
+    EXPECT_EQ(observed.visit(read, rejected), S32(42));
   }
 
   EXPECT_EQ(live_values, Count(0));
@@ -137,25 +129,20 @@ VALIDATION_TEST(CoreStorageResult, lifetime) {
 
 VALIDATION_TEST(CoreStorageResult, copies_and_moves) {
   Count live_values = 0;
-
   {
     auto first = create_value(live_values);
     Storage::Result<ResultValue, ResultError> copied(first);
     Storage::Result<ResultValue, ResultError> moved(Data::take(copied));
     EXPECT_EQ(live_values, Count(3));
 
-    moved.visit(
-        [](ResultValue& value) -> void { value.increment(); },
-        [](ResultError) {});
+    const auto increment = [](ResultValue& value) { value.increment(); };
+    const auto ignore = [](ResultError) {};
+    moved.visit(increment, ignore);
 
-    S32 first_value = first.visit(
-        [](const ResultValue& selected) { return selected.get(); },
-        [](ResultError) { return S32(0); });
-    S32 moved_value = moved.visit(
-        [](const ResultValue& selected) { return selected.get(); },
-        [](ResultError) { return S32(0); });
-    EXPECT_EQ(first_value, S32(41));
-    EXPECT_EQ(moved_value, S32(42));
+    const auto read = [](const ResultValue& value) { return value.get(); };
+    const auto rejected = [](ResultError) { return S32(0); };
+    EXPECT_EQ(first.visit(read, rejected), S32(41));
+    EXPECT_EQ(moved.visit(read, rejected), S32(42));
   }
 
   EXPECT_EQ(live_values, Count(0));
@@ -163,37 +150,32 @@ VALIDATION_TEST(CoreStorageResult, copies_and_moves) {
 
 VALIDATION_TEST(CoreStorageResult, switches_state) {
   Count live_values = 0;
-
   {
     auto selected = create_value(live_values);
     EXPECT_EQ(live_values, Count(1));
-
     selected = ResultError::Rejected;
     EXPECT_EQ(live_values, Count(0));
-    EXPECT(selected.visit(
-        [](const ResultValue&) { return False; },
-        [](ResultError error) {
-          return error == ResultError::Rejected ? True : False;
-        }));
 
+    const auto unexpected = [](const ResultValue&) { return False; };
+    const auto rejected = [](ResultError error) {
+      return Bool(error == ResultError::Rejected);
+    };
+
+    EXPECT(selected.visit(unexpected, rejected));
+
+    const auto valid = [](const ResultValue& value) {
+      return Bool(value.get() == S32(41));
+    };
+
+    const auto invalid = [](ResultError) { return False; };
     selected = create_value(live_values);
     EXPECT_EQ(live_values, Count(1));
-    EXPECT(selected.visit(
-        [](const ResultValue& value) {
-          return value.get() == S32(41) ? True : False;
-        },
-
-        [](ResultError) { return False; }));
+    EXPECT(selected.visit(valid, invalid));
 
     auto copied = create_value(live_values);
     selected = copied;
     EXPECT_EQ(live_values, Count(2));
-    EXPECT(selected.visit(
-        [](const ResultValue& value) {
-          return value.get() == S32(41) ? True : False;
-        },
-
-        [](ResultError) { return False; }));
+    EXPECT(selected.visit(valid, invalid));
   }
 
   EXPECT_EQ(live_values, Count(0));
@@ -215,4 +197,68 @@ static_assert(__is_constructible(
 static_assert(!__is_constructible(
     Storage::Result<MoveOnlyValue<U8>, ResultError>,
     const Storage::Result<MoveOnlyValue<U8>, ResultError>&));
-static_assert(!SupportedResultError<OwnedResultError>);
+static_assert(SupportedResultError<OwnedResultError>);
+static_assert(SupportedResultError<Thread::Bytes>);
+static_assert(
+    !__is_trivially_destructible(Storage::Result<S32, Thread::Bytes>));
+
+VALIDATION_TEST(CoreStorageResult, owned_error) {
+  Count live_errors = 0;
+
+  {
+    Storage::Result<S32, ResultValue> selected(ResultValue(41, live_errors));
+    Storage::Result<S32, ResultValue> copied(selected);
+    Storage::Result<S32, ResultValue> moved(Data::take(copied));
+    EXPECT_EQ(live_errors, Count(3));
+
+    const auto unexpected = [&](S32) { EXPECT(False); };
+    const auto inspect = [&](const ResultValue& error) {
+      EXPECT_EQ(error.get(), S32(41));
+    };
+
+    moved.visit(unexpected, inspect);
+    selected = S32(42);
+    EXPECT_EQ(live_errors, Count(2));
+    selected = moved;
+    EXPECT_EQ(live_errors, Count(3));
+    selected = Data::take(moved);
+    EXPECT_EQ(live_errors, Count(3));
+  }
+
+  EXPECT_EQ(live_errors, Count(0));
+}
+
+VALIDATION_TEST(CoreStorageResult, owned_alternatives) {
+  Count live_values = 0;
+  TrackedValue::Counts errors;
+
+  {
+    Storage::Result<ResultValue, TrackedValue> selected(
+        ResultValue(41, live_values));
+    selected = TrackedValue(7, errors);
+    EXPECT_EQ(live_values, Count(0));
+    EXPECT_EQ(errors.constructions - errors.destructions, Count(1));
+
+    selected = ResultValue(42, live_values);
+    EXPECT_EQ(live_values, Count(1));
+    EXPECT_EQ(errors.constructions, errors.destructions);
+    selected = TrackedValue(8, errors);
+    EXPECT_EQ(live_values, Count(0));
+  }
+
+  EXPECT_EQ(errors.constructions, errors.destructions);
+}
+
+VALIDATION_TEST(CoreStorageResult, error_bytes) {
+  Storage::Result<S32, Thread::Bytes> selected(Thread::Bytes("owned"_view));
+  const auto unexpected = [&](S32) { EXPECT(False); };
+  const auto extend = [](Thread::Bytes& error) { error.concat(" error"_view); };
+  selected.visit(unexpected, extend);
+
+  auto moved = Data::take(selected);
+  const auto inspect = [&](const Thread::Bytes& error) {
+    EXPECT_TEXT(error.get_view(), "owned error"_view);
+  };
+
+  moved.visit(unexpected, inspect);
+}

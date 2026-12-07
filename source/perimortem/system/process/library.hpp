@@ -5,7 +5,8 @@
 
 #include "perimortem/core/storage/result.hpp"
 #include "perimortem/core/view/bytes.hpp"
-#include "perimortem/memory/allocator/arena.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
+#include "perimortem/system/filesystem/path.hpp"
 
 namespace Perimortem::System::Process {
 
@@ -16,24 +17,22 @@ namespace Perimortem::System::Process {
 //
 // A symbol address remains valid while its Library lives. The caller converts
 // that address to the function or data type declared by the loaded interface.
-// Failure text is retained by the caller's Arena so it remains available after
-// the platform loader returns.
+// Failure text owns its bytes in the calling thread. The Result releases that
+// storage when it is replaced or destroyed.
 class Library {
  public:
-  static EXPORTED(PERIMORTEM) auto open(
-      Perimortem::Core::View::Bytes path,
-      Perimortem::Memory::Allocator::Arena& errors) -> Perimortem::Core::
-      Storage::Result<Library, Perimortem::Core::View::Bytes>;
+  // Loads this Path's host location and retains the module independently of
+  // the Path afterward. Missing or unloadable modules return owned error text.
+  static EXPORTED(PERIMORTEM) auto open(const Filesystem::Path& path)
+      -> Core::Storage::Result<Library, Memory::Thread::Bytes>;
 
   EXPORTED(PERIMORTEM) Library(Library&& source);
   Library(const Library&) = delete;
   auto operator=(const Library&) -> Library& = delete;
   EXPORTED(PERIMORTEM) ~Library();
 
-  EXPORTED(PERIMORTEM) auto symbol(
-      Perimortem::Core::View::Bytes name,
-      Perimortem::Memory::Allocator::Arena& errors) const -> Perimortem::Core::
-      Storage::Result<void*, Perimortem::Core::View::Bytes>;
+  EXPORTED(PERIMORTEM) auto symbol(Core::View::Bytes name) const
+      -> Core::Storage::Result<void*, Memory::Thread::Bytes>;
 
  private:
   // Only a successful `open()` can construct Library from a native handle.

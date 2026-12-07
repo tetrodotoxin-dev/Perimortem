@@ -1,11 +1,9 @@
-module(
-    name = "perimortem",
-    version = "0.6.0",
-)
-
-bazel_dep(name = "tetro_toolchain", version = "0.7.1")
+bazel_dep(name = "tetro_toolchain", version = "0.8.1")
 archive_override(
     module_name = "tetro_toolchain",
-    sha256 = "4e37c58acbb16cd4b64e6f9a3b1a55c5724fb6feadfe1c5045184588208ed8d1",
-    urls = ["https://github.com/tetrodotoxin-dev/Toolchain/releases/download/v0.7.1/tetro_toolchain-0.7.1-source.tar.gz"],
+    sha256 = "73ee720998f412f265347642fd6b0e43c65b0dc9f71ca27ffe748483e2f2ee36",
+    urls = ["https://github.com/tetrodotoxin-dev/Toolchain/releases/download/v0.8.1/toolchain-0.8.1-source.tar.gz"],
 )
+
+packages = use_extension("@tetro_toolchain//source/bazel:packages.bzl", "packages")
+use_repo(packages, "packages")

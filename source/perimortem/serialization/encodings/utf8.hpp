@@ -3,8 +3,11 @@
 
 #pragma once
 
+#include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/storage/option.hpp"
+#include "perimortem/core/storage/result.hpp"
 #include "perimortem/core/view/bytes.hpp"
+#include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/view/vector.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
 
@@ -20,6 +23,8 @@ namespace Perimortem::Serialization::Encodings {
 // serialization layer is provided to and from UTF-16.
 class Utf8 {
  public:
+  enum class Failure : U8 { InvalidUtf16, InsufficientCapacity };
+
   Utf8() = delete;
   constexpr Utf8(const Utf8&) = default;
   constexpr Utf8(Utf8&&) = default;
@@ -30,14 +35,7 @@ class Utf8 {
   static constexpr auto decode(Core::View::Bytes source)
       -> Core::Storage::Option<Utf8> {
     Count index = 0;
-    Count rune_count = 0;
     while (index < source.get_size()) {
-      // Since the actual number of rendered characters in a UTF-8 string are
-      // variable we need to keep track of each actual rune and use that as the
-      // actual size of the string. The get the actual underlying size in bytes
-      // callers can get the underlying view.
-      rune_count++;
-
       const U8 first = source[index++];
       if (first <= 0x7F) {
         continue;
@@ -85,11 +83,20 @@ class Utf8 {
       }
     }
 
-    return Utf8(source, rune_count);
+    return Utf8(source);
   }
 
   constexpr auto get_view() const -> Core::View::Bytes { return bytes; }
-  constexpr auto get_size() const -> Count { return size; }
+  // Counts Unicode scalars on demand without caching state in the View.
+  constexpr auto get_size() const -> Count {
+    Count size = 0;
+    for (Count index = 0; index < bytes.get_size(); ++index) {
+      size += (bytes[index] & 0xC0) != 0x80 ? Count(1) : Count(0);
+    }
+
+    return size;
+  }
+
   constexpr auto is_empty() const -> Bool { return bytes.is_empty(); }
 
   // Returns UTF-16 text stored in arena until it resets. Nonempty results have
@@ -97,19 +104,38 @@ class Utf8 {
   EXPORTED(PERIMORTEM) auto to_utf16(Memory::Allocator::Arena& arena) const
       -> Core::View::Vector<U16>;
 
-  // Converts UTF-16 into arena, rejecting unpaired surrogates with None.
-  // Nonempty results have a trailing zero outside their View and stay valid
-  // until arena resets. Empty text does not allocate.
+  // Measures the UTF-8 bytes needed for UTF-16 text, rejecting unpaired
+  // surrogates without allocating.
+  static EXPORTED(PERIMORTEM) auto utf8_size(Core::View::Vector<U16> source)
+      -> Core::Storage::Option<Count>;
+
+  // Writes UTF-16 text as UTF-8 into the supplied storage without allocating.
+  // The returned Utf8 views exactly the written bytes without a terminator.
+  // Source and destination must not overlap. Invalid text or insufficient
+  // capacity leaves the destination unchanged.
   static EXPORTED(PERIMORTEM) auto from_utf16(
-      Memory::Allocator::Arena& arena,
-      Core::View::Vector<U16> source) -> Core::Storage::Option<Utf8>;
+      Core::View::Vector<U16> source,
+      Core::Access::Bytes destination) -> Core::Storage::Result<Utf8, Failure>;
 
  private:
-  constexpr Utf8(Core::View::Bytes source, Count size)
-      : bytes(source), size(size) {}
+  constexpr Utf8(Core::View::Bytes source) : bytes(source) {}
 
   Core::View::Bytes bytes;
-  Count size;
 };
 
 }  // namespace Perimortem::Serialization::Encodings
+
+// Validates literal UTF-8 during compilation and keeps its bytes in static
+// storage. Malformed text is a compile error rather than a runtime result.
+template <Perimortem::Core::View::NullTerminated::Literal source>
+consteval auto operator""_utf8() -> Perimortem::Serialization::Encodings::Utf8 {
+  constexpr auto decoded =
+      Perimortem::Serialization::Encodings::Utf8::decode(source.get_view());
+  static_assert(bool(decoded), "The _utf8 literal requires valid UTF-8.");
+
+  const Perimortem::Serialization::Encodings::Utf8* selected = nullptr;
+  const auto found = [&](const auto& text) { selected = &text; };
+  const auto missing = [] {};
+  decoded.visit(found, missing);
+  return *selected;
+}
