@@ -73,6 +73,19 @@ VALIDATION_TEST(AlgoSort, simple_sort) {
   EXPECT_EQ(sorted_data[5], sorted_const[5]);
 }
 
+VALIDATION_TEST(AlgoSort, equal_values) {
+  S32 values[33] = {};
+  for (Count index = 0; index < Data::array_size(values); index++) {
+    values[index] = 7;
+  }
+
+  Algorithm::sort(values);
+
+  for (Count index = 0; index < Data::array_size(values); index++) {
+    EXPECT_EQ(values[index], 7);
+  }
+}
+
 VALIDATION_TEST(AlgoSort, empty_sort) {
   constexpr Count sorted_const_size = [] {
     S32 anchor = 0;

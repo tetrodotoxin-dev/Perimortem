@@ -11,11 +11,10 @@
 namespace Perimortem::Core::Algorithm {
 
 // Sort orders mutable contiguous values in place without allocating and returns
-// access to that same range. Runtime ordering requires only `operator>` and
-// uses Data::swap, so values without move operations remain sortable when their
-// representations satisfy its exchange contract. Constant evaluation instead
-// uses ordinary copying and assignment. The const array overload returns a
-// sorted Storage::Vector because const storage cannot be reordered in place.
+// access to that same range. Ordering requires `operator>`, move construction
+// and move assignment. Values exchange through a temporary, which leaves a
+// value unchanged when it is selected twice. The const array overload returns
+// a sorted Storage::Vector because const storage cannot be reordered in place.
 //
 // Introsort combines quick partitions with a heap fallback to preserve a worst
 // case O(n log n) bound, then completes deferred small partitions with one
@@ -35,6 +34,16 @@ class Sort {
     // percent slower for large arrays when the lambdas carried that specifier.
     auto data = access.get_data();
     auto size = access.get_size();
+
+    auto exchange = [](type& left, type& right) -> void {
+      if (&left == &right) {
+        return;
+      }
+
+      type temporary(Core::Data::take(left));
+      left = Core::Data::take(right);
+      right = Core::Data::take(temporary);
+    };
 
     // Median selection from three indexes reduces the chance of a poor pivot.
     // Passing three indexes individually produced better generated code than a
@@ -62,8 +71,8 @@ class Sort {
       return branchless_median_three(data, a, b, c);
     };
 
-    auto heapify_max = [](type* partition, Count size,
-                          Count root_index) -> void {
+    auto heapify_max = [&exchange](type* partition, Count size,
+                                  Count root_index) -> void {
       auto left = 2 * root_index + 1;
       while (left < size) {
         auto largest = left;
@@ -76,7 +85,7 @@ class Sort {
           return;
         }
 
-        Core::Data::swap(partition[root_index], partition[largest]);
+        exchange(partition[root_index], partition[largest]);
         root_index = largest;
         left = 2 * root_index + 1;
       }
@@ -85,13 +94,14 @@ class Sort {
     // Introsort switches a partition to heapsort when its depth budget is
     // exhausted. Heapsort is used since it guarantees O(n log n) work even
     // after pathological pivot choices and only requires stack memory.
-    auto heap_sort = [&heapify_max](type* partition, Count size) -> void {
+    auto heap_sort = [&heapify_max, &exchange](type* partition, Count size)
+        -> void {
       for (Count i = size / 2; i > 0; i--) {
         heapify_max(partition, size, i - 1);
       }
 
       for (Count i = size - 1; i > 0; i--) {
-        Core::Data::swap(partition[0], partition[i]);
+        exchange(partition[0], partition[i]);
         heapify_max(partition, i, 0);
       }
     };
@@ -99,7 +109,7 @@ class Sort {
     // Introsort stops partitioning ranges at `insertion_sort_cutoff` to avoid
     // more partition and recursive call overhead. A single insertion pass over
     // the complete, nearly ordered array finishes every deferred range.
-    auto insertion_sort = [](type* data, Count size) -> void {
+    auto insertion_sort = [&exchange](type* data, Count size) -> void {
       for (Count i = 1; i < size; i++) {
         if (!(data[i - 1] > data[i])) {
           continue;
@@ -109,25 +119,25 @@ class Sort {
         // swap keeps the index unsigned without allowing it to wrap below zero.
         Count j = i;
         do {
-          Core::Data::swap(data[j - 1], data[j]);
+          exchange(data[j - 1], data[j]);
           j--;
         } while (j > 0 && data[j - 1] > data[j]);
       }
     };
 
-    auto quick_partition = [](type* partition, Count partition_size,
-                              Count pivot_index) -> Count {
-      Core::Data::swap(partition[pivot_index], partition[partition_size - 1]);
+    auto quick_partition = [&exchange](type* partition, Count partition_size,
+                                      Count pivot_index) -> Count {
+      exchange(partition[pivot_index], partition[partition_size - 1]);
 
       Count new_pivot = 0;
       for (Count i = 0; i < partition_size - 1; i++) {
         if (!(partition[i] > partition[partition_size - 1])) {
-          Core::Data::swap(partition[new_pivot], partition[i]);
+          exchange(partition[new_pivot], partition[i]);
           new_pivot++;
         }
       }
 
-      Core::Data::swap(partition[new_pivot], partition[partition_size - 1]);
+      exchange(partition[new_pivot], partition[partition_size - 1]);
       return new_pivot;
     };
 
