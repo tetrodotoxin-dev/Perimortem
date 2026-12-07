@@ -16,7 +16,8 @@ namespace Perimortem::Core::Access {
 // following axis advances by the product of the preceding extents. Its value
 // count is always representable and exactly matches the supplied
 // Access::Vector. A valid Size with an empty axis retains its other extents
-// while referencing no values.
+// while referencing no values. Overflowing geometry or a range with the wrong
+// value count produces the zero initialized empty representation.
 //
 // Indexing never accesses values outside the supplied range with negative
 // coordinates or coordinates outside any axis returning None. Read only
@@ -30,25 +31,26 @@ class Matrix {
  public:
   using data_type = type;
 
-  Matrix() = delete;
-
-  // Returns None when the Size overflows Count or its value count differs from
-  // the supplied range. Every selected Matrix can therefore resolve a valid
-  // coordinate to exactly one writable value.
-  static constexpr auto create(
+  constexpr Matrix() = default;
+  constexpr Matrix(
       Math::Size<U32, dimensions> source_size,
-      Access::Vector<data_type> source) -> Storage::Option<Matrix> {
-    auto publish = [source_size,
-                    source](Count expected) -> Storage::Option<Matrix> {
-      if (expected != source.get_size()) {
-        return {};
+      Access::Vector<data_type> source) {
+    Count count = 1;
+    for (Count axis = 0; axis < dimensions; axis++) {
+      Count product;
+      if (__builtin_mul_overflow(count, Count(source_size[axis]), &product)) {
+        return;
       }
 
-      return Matrix(source_size, source);
-    };
+      count = product;
+    }
 
-    auto reject = []() -> Storage::Option<Matrix> { return {}; };
-    return calculate_value_count(source_size).visit(publish, reject);
+    if (count != source.get_size()) {
+      return;
+    }
+
+    size = source_size;
+    values = source;
   }
 
   constexpr auto operator[](Math::Point<S64, dimensions> point)
@@ -86,26 +88,6 @@ class Matrix {
   constexpr auto is_empty() const -> Bool { return size.is_empty(); }
 
  private:
-  static constexpr auto calculate_value_count(
-      Math::Size<U32, dimensions> source_size) -> Storage::Option<Count> {
-    Count count = 1;
-    for (Count axis = 0; axis < dimensions; axis++) {
-      Count product;
-      if (__builtin_mul_overflow(count, Count(source_size[axis]), &product)) {
-        return {};
-      }
-
-      count = product;
-    }
-
-    return count;
-  }
-
-  constexpr Matrix(
-      Math::Size<U32, dimensions> source_size,
-      Access::Vector<data_type> source)
-      : size(source_size), values(source) {}
-
   Math::Size<U32, dimensions> size;
   Access::Vector<data_type> values;
 };

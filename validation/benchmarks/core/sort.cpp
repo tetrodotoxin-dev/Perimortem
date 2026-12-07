@@ -63,7 +63,7 @@ static Storage::Vector<Count, 1 << 14> count_16k;
 // favoring an ordered or reverse ordered case.
 template <typename count_array>
 static auto fill_random(count_array& target) -> void {
-  Count* data = target.get_data();
+  Count* data = target.get_access().get_data();
   for (Count i = 0; i < target.get_size(); i++) {
     data[i] = Random::generate();
   }
@@ -141,7 +141,7 @@ static auto populate_words() -> void {
   for (Count i = 0; i < keyword_seeds.get_size(); i++) {
     View::Bytes seed_word = keyword_seeds[i];
     for (Count j = 0; j < permute_count; j++) {
-      auto slot = generated_strings.get_data() + generated_index;
+      auto slot = generated_strings.get_access().get_data() + generated_index;
       Data::copy(slot, seed_word.get_data(), seed_word.get_size());
 
       slot[seed_word.get_size()] = '_';

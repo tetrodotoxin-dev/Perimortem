@@ -620,7 +620,7 @@ constexpr auto convert_to_pixels(
   output.resize(pixel_count);
 
   auto data = raw_pixels.get_data();
-  auto output_data = output.get_data();
+  auto output_data = output.get_access().get_data();
   for (Count pixel_index = 0; pixel_index < pixel_count; pixel_index++) {
     Count source_offset = pixel_index * source_channels;
     switch (color_type) {
@@ -787,7 +787,7 @@ constexpr auto process_data(
     if (!reconstruct_filter(
             filtered_rows, info.get_width(), info.get_height(), bytes_per_pixel,
             Access::Bytes(
-                Data::cast<U8>(pixels.get_data())[0],
+                Data::cast<U8>(pixels.get_access().get_data())[0],
                 pixels.get_size() * sizeof(Formats::Rgba8)))) [[unlikely]] {
       Diagnostics::Log::error(
           "Png: Filter reconstruction failed. Decompressed data may be truncated"_view);
@@ -936,7 +936,8 @@ auto Formats::Png::encode(View::Matrix<Formats::Rgba8, 2> image)
   // order. The precomputed capacity includes framing for all three chunks.
   ImageInfo header(image);
   Data::copy(
-      data.get_data(), png_signature.get_data(), png_signature.get_size());
+      data.get_data(), png_signature.get_view().get_data(),
+      png_signature.get_size());
 
   Count write_position = png_signature.get_size();
   const auto header_bytes = Data::cast<U8>(&header);

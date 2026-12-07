@@ -144,7 +144,8 @@ class Table {
       return nullptr;
     }
 
-    const auto entry = byte_pack.buffer_coordinates.get_data()[range_step];
+    const auto entry =
+        byte_pack.buffer_coordinates.get_view().get_data()[range_step];
     const auto item_start = entry.item_index;
     const auto item_count = entry.item_count;
     const auto byte_start = entry.byte_index;
@@ -155,8 +156,8 @@ class Table {
       }
 
       if (Core::Data::compare(
-              byte_pack.buffer.get_data() + byte_index, key.get_data(),
-              range_step)) {
+              byte_pack.buffer.get_view().get_data() + byte_index,
+              key.get_data(), range_step)) {
         return &byte_pack.mappings[item_start + i];
       }
     }

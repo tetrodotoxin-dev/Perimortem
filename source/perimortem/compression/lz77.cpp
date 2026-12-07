@@ -116,9 +116,10 @@ Lz77::Lz77() {
 
 auto Lz77::reset() -> void {
   Data::set(
-      Data::cast<U8>(hash_table.get_data()), U8(0xFF), hash_size * sizeof(U32));
+      Data::cast<U8>(hash_table.get_access().get_data()), U8(0xFF),
+      hash_size * sizeof(U32));
   Data::set(
-      Data::cast<U8>(chain_table.get_data()), U8(0xFF),
+      Data::cast<U8>(chain_table.get_access().get_data()), U8(0xFF),
       window_size * sizeof(U32));
 }
 
@@ -129,8 +130,9 @@ auto Lz77::insert(View::Bytes source, Count position) -> void {
 
   const Count hash =
       compute_hash(Storage::Bytes<3>(source.get_data() + position));
-  chain_table.get_data()[position & window_mask] = hash_table.get_data()[hash];
-  hash_table.get_data()[hash] = U32(position);
+  chain_table.get_access().get_data()[position & window_mask] =
+      hash_table.get_access().get_data()[hash];
+  hash_table.get_access().get_data()[hash] = U32(position);
 }
 
 auto Lz77::find_match_and_insert(
@@ -148,9 +150,9 @@ auto Lz77::find_match_and_insert(
   // Insert position before searching so future calls can find it but start the
   // search at the old chain head so we never match position against itself.
   const Count hash = compute_hash(Storage::Bytes<3>(data + position));
-  U32 candidate = hash_table.get_data()[hash];
-  chain_table.get_data()[position & window_mask] = candidate;
-  hash_table.get_data()[hash] = U32(position);
+  U32 candidate = hash_table.get_access().get_data()[hash];
+  chain_table.get_access().get_data()[position & window_mask] = candidate;
+  hash_table.get_access().get_data()[hash] = U32(position);
 
   Count best_length = min_match - 1;
   Count best_distance = 0;
@@ -173,7 +175,7 @@ auto Lz77::find_match_and_insert(
 
     // Follow the hash chain to the preceding input position with the same hash.
     // Candidates are tested from newest to oldest until `depth` is exhausted.
-    candidate = chain_table.get_data()[candidate & window_mask];
+    candidate = chain_table.get_access().get_data()[candidate & window_mask];
   }
 
   if (best_distance == 0) {
@@ -196,7 +198,7 @@ auto Lz77::find_match(View::Bytes source, Count position, Count depth) const
   const Count hash = compute_hash(Storage::Bytes<3>(data + position));
   Count best_length = min_match - 1;
   Count best_distance = 0;
-  U32 candidate = hash_table.get_data()[hash];
+  U32 candidate = hash_table.get_view().get_data()[hash];
   const Count scan_limit = Math::Scalar::min(max_match, remaining);
   for (Count i = 0; i < depth && candidate != null_entry; i++) {
     const Count distance = position - candidate;
@@ -217,7 +219,7 @@ auto Lz77::find_match(View::Bytes source, Count position, Count depth) const
       }
     }
 
-    candidate = chain_table.get_data()[candidate & window_mask];
+    candidate = chain_table.get_view().get_data()[candidate & window_mask];
   }
 
   if (best_distance == 0) {

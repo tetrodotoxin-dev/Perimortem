@@ -614,7 +614,8 @@ auto Formats::Json::Node::parse(Allocator::Arena& arena, View::Bytes source)
 auto Formats::Json::Node::parse(Managed::Bytes&& source)
     -> Storage::Option<Node> {
   Allocator::Arena& arena = source.get_arena();
-  auto parsed = parse_json(arena, source.get_view(), source.get_data());
+  auto parsed =
+      parse_json(arena, source.get_view(), source.get_access().get_data());
   source.reset();
   return parsed;
 }

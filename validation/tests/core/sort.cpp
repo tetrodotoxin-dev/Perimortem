@@ -131,7 +131,8 @@ VALIDATION_TEST(AlgoSort, heap_fallback) {
       storage[i] = {i < size / 2 ? i : size - i, &comparisons};
     }
 
-    Algorithm::sort(Access::Vector<Counted>(storage.get_data()[0], size));
+    Algorithm::sort(
+        Access::Vector<Counted>(storage.get_access().get_data()[0], size));
     for (Count i = 0; i < size; ++i) {
       EXPECT_EQ(storage[i].value, (i + 1) / 2);
     }

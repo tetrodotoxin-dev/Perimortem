@@ -8,25 +8,25 @@
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/view/bytes.hpp"
+#include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Container {
 
-// Bytes represents contiguous mutable U8 values with independent size and
-// allocation capacity. It separates range and overlap behavior from
-// `policy_type` allocation, growth and release so storage policies can change
-// allocation and lifetime rules without reimplementing value operations.
+// Bytes stores contiguous mutable bytes with independent size and capacity.
+// Its allocator selects storage and growth while range and copying operations
+// share one compiled implementation.
 //
-// The empty representation is guaranteed to be allocation free. A wrapper that
-// exposes default construction produces it in constexpr O(1) time. `clear()`
-// retains storage for reuse while `reset()` detaches the current allocation.
-// The policy decides when detached storage can be reclaimed.
+// Default construction reserves no storage. Views and writable Access describe
+// the current bytes without allocating or changing size. An unreserved Bytes
+// supplies empty Access with a null pointer. Retained capacity can supply an
+// empty Access with its existing storage address.
 //
-// `get_view()` always observes the current values without changing capacity.
-// `get_access()` forces capacity to be nonzero while `try_access()` leaves
-// capacity unchanged and returns None when it is zero. Neither operation
-// changes size or adds a current value.
-template <typename policy_type>
-class Bytes {
+// `clear()` retains capacity for reuse. `reset()` detaches the allocation. Its
+// allocator determines when that storage is reclaimed. Thread, Heap and
+// Managed are explicitly instantiated in the CPP file so consumers reuse the
+// library's compiled byte operations.
+template <typename allocator_type>
+class Bytes : private allocator_type {
  public:
   auto operator==(const Bytes& rhs) const -> Bool {
     return get_view() == rhs.get_view();
@@ -59,12 +59,12 @@ class Bytes {
   // Changes size without preserving current values. The allocation is reused
   // only when the requested size is greater than half capacity and does not
   // exceed capacity. Every other nonzero size resets the Bytes object before
-  // asking its policy for replacement capacity, avoiding a copy and allowing
-  // the policy to select storage for the new size.
+  // asking its allocator for replacement capacity, avoiding a copy and allowing
+  // the allocator to select storage for the new size.
   //
   // A requested size of zero sets the Bytes object to its empty representation.
   // Repeating that request does not change its state. Reclaiming the underlying
-  // storage remains a policy decision. New values have unspecified state and
+  // storage remains a allocator decision. New values have unspecified state and
   // must be completely overwritten before they are read.
   EXPORTED(PERIMORTEM) auto forgetful_resize(Count new_size) -> void;
 
@@ -92,11 +92,6 @@ class Bytes {
 
   constexpr auto get_size() const -> Count { return size; }
   constexpr auto get_capacity() const -> Count { return capacity; }
-  // Exposes the allocation start for unchecked pointer access. The caller
-  // keeps every index below the current size and reacquires the pointer after
-  // an operation that can replace or reset storage.
-  constexpr auto get_data() -> U8* { return source_block; }
-  constexpr auto get_data() const -> const U8* { return source_block; }
   constexpr auto get_view() const -> Core::View::Bytes {
     if (is_empty()) {
       return Core::View::Bytes();
@@ -105,25 +100,11 @@ class Bytes {
     return Core::View::Bytes(source_block[0], size);
   }
 
-  // Getting access forces capacity to be nonzero so the returned Access always
-  // has a valid storage address. When the container has zero capacity it
-  // allocates enough capacity for at least one value.
-  //
-  // Calling `ensure_capacity` before `get_access` establishes a custom capacity
-  // floor and prevents `get_access` from allocating again.
-  auto get_access() -> Core::Access::Bytes {
-    if (source_block == nullptr) {
-      ensure_capacity(1);
-    }
-
-    return Core::Access::Bytes(source_block[0], size);
-  }
-
-  // Returns writable access without changing capacity. None means capacity is
-  // zero. A selected empty Access means capacity remains available while size
-  // is zero, such as after `clear()`.
-  constexpr auto try_access() -> Core::Storage::Option<Core::Access::Bytes> {
-    return Core::Access::Bytes::create({source_block, size});
+  // Observes writable values without allocating or changing capacity. Zero
+  // capacity supplies empty Access. Retained storage also supplies empty Access
+  // after clear() without constructing a value.
+  constexpr auto get_access() -> Core::Access::Bytes {
+    return Core::Access::Bytes(source_block, size);
   }
 
   auto hash() const -> U64 {
@@ -138,13 +119,14 @@ class Bytes {
 
  protected:
   constexpr Bytes() = default;
+  // Explicit construction keeps an allocator argument from silently creating
+  // an independent container with its own storage.
+  constexpr explicit Bytes(allocator_type allocator)
+      : allocator_type(Core::Data::take(allocator)) {}
 
-  // Allocation reaches the derived policy only after wrapper construction has
-  // established policy state. Release remains static because base destruction
-  // follows the end of that state.
   constexpr ~Bytes() {
     if (source_block) {
-      policy_type::release(source_block);
+      get_allocator().deallocate(Allocation<U8>(source_block, capacity));
     }
   }
 
@@ -157,11 +139,12 @@ class Bytes {
     rhs.capacity = 0;
   }
 
- private:
-  constexpr auto get_policy() -> policy_type& {
-    return *Core::Data::cast<policy_type>(this);
+  constexpr auto get_allocator() -> allocator_type& { return *this; }
+  constexpr auto get_allocator() const -> const allocator_type& {
+    return *this;
   }
 
+ private:
   U8* source_block = nullptr;
   Count size = 0;
   Count capacity = 0;

@@ -393,7 +393,7 @@ VALIDATION_TEST(SerializationJson, string_storage_lifetimes) {
   EXPECT(member.node.get_string().get_data() == object_view.get_data() + 9);
 
   Managed::Bytes managed(arena, escaped_source);
-  U8* managed_data = managed.get_data();
+  U8* managed_data = managed.get_access().get_data();
   Formats::Json::Node consumed;
   Bool parsed = False;
   const auto accept = [&](const Formats::Json::Node& value) {
@@ -695,8 +695,17 @@ VALIDATION_TEST(SerializationJson, construct_nested) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationJson, round_trip_init_rpc) {
-  auto source =
-      Filesystem::File::read("[work]:/validation/data/json/init_rpc.json"_path);
+  const auto read_source = [](const Filesystem::Path& path) {
+    return Filesystem::File::read(path);
+  };
+
+  const auto missing_path = []() -> Storage::Option<Global::Bytes> {
+    return {};
+  };
+
+  auto source = Filesystem::Path::decode(
+                    "[work]:/validation/data/json/init_rpc.json"_view)
+                    .visit(read_source, missing_path);
   ASSERT(source);
 
   View::Bytes source_view;
@@ -811,8 +820,17 @@ VALIDATION_TEST(SerializationJson, format_null) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationJson, rpc_from_parsed) {
-  auto source =
-      Filesystem::File::read("[work]:/validation/data/json/init_rpc.json"_path);
+  const auto read_source = [](const Filesystem::Path& path) {
+    return Filesystem::File::read(path);
+  };
+
+  const auto missing_path = []() -> Storage::Option<Global::Bytes> {
+    return {};
+  };
+
+  auto source = Filesystem::Path::decode(
+                    "[work]:/validation/data/json/init_rpc.json"_view)
+                    .visit(read_source, missing_path);
   ASSERT(source);
 
   View::Bytes source_view;

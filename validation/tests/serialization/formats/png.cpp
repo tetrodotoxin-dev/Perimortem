@@ -8,6 +8,7 @@
 #include "perimortem/core/algorithm/search.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "validation/tests/log.hpp"
 
@@ -27,19 +28,17 @@ static Harness SerializationPng = {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 static auto read_fixture(View::Bytes path) -> Global::Bytes {
-  auto canonical =
-      Filesystem::Path::create(Filesystem::Path::Anchor::Work, path);
-  Global::Bytes bytes;
-  canonical.visit(
-      [&](const Filesystem::Path& selected) {
-        auto result = Filesystem::File::read(selected);
-        result.visit(
-            [&](Global::Bytes& source) { bytes = Data::take(source); },
-            []() {});
-      },
+  Thread::Bytes text("[work]:/"_view);
+  text.concat(path);
 
-      []() {});
-  return bytes;
+  const auto missing = []() -> Global::Bytes { return {}; };
+  const auto read_path =
+      [&](const Filesystem::Path& selected) -> Global::Bytes {
+    const auto retain = [](Global::Bytes& bytes) { return Data::take(bytes); };
+    return Filesystem::File::read(selected).visit(retain, missing);
+  };
+
+  return Filesystem::Path::decode(text.get_view()).visit(read_path, missing);
 }
 
 VALIDATION_TEST(SerializationPng, red_1x1_dimensions) {
@@ -96,9 +95,11 @@ VALIDATION_TEST(SerializationPng, unaligned_input) {
   Thread::Vector<U8> storage;
   storage.resize(source.get_size() + 1);
   Data::copy(
-      storage.get_data() + 1, source.get_view().get_data(), source.get_size());
+      storage.get_access().get_data() + 1, source.get_access().get_data(),
+      source.get_size());
 
-  const View::Bytes shifted(storage.get_data()[1], source.get_size());
+  const View::Bytes shifted(
+      storage.get_access().get_data()[1], source.get_size());
   auto image = Formats::Png::decode(shifted);
   const auto pixels = image.get_view().get_values();
 
@@ -207,8 +208,9 @@ VALIDATION_TEST(SerializationPng, decoded_extent_overflow) {
   auto source = read_fixture("validation/data/pngs/red_1x1.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  auto bytes = source.get_access();
-  ASSERT(bytes.get_size() >= 33);
+  ASSERT(source.get_size() >= 33);
+
+  Access::Bytes bytes(source.get_access().get_data()[0], source.get_size());
   for (Count index = 16; index < 24; index++) {
     bytes.get_data()[index] = 0xFF;
   }
@@ -300,7 +302,7 @@ VALIDATION_TEST(SerializationPng, roundtrip_64x64) {
   source_pixels.resize(width * height);
   for (Count row = 0; row < height; row++) {
     for (Count col = 0; col < width; col++) {
-      source_pixels.get_data()[row * width + col] =
+      source_pixels.get_access().get_data()[row * width + col] =
           Formats::Rgba8::from_rgba(U8(col * 8), U8(row * 8), U8(128), U8(255));
     }
   }

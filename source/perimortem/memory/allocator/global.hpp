@@ -14,8 +14,8 @@ namespace Perimortem::Memory::Allocator {
 // still requires synchronization.
 class Global {
  public:
-  // The process heap supports every fundamental alignment. Typed containers
-  // reject values with a stronger requirement before requesting their bytes.
+  // The process heap supports every fundamental alignment. Heap reserves
+  // padding when typed values require a stronger alignment.
   static constexpr Count allocation_alignment = alignof(max_align_t);
 
   static EXPORTED(PERIMORTEM) auto allocate(Count requested_bytes)

@@ -8,6 +8,7 @@
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/writer/textual.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/serialization/formats/json/blueprint.hpp"
 #include "perimortem/serialization/formats/json/node.hpp"
 #include "perimortem/system/filesystem/file.hpp"
@@ -28,8 +29,10 @@ static auto reject_json() -> void {
 }
 
 static auto load_json(View::Bytes source_path) -> void {
-  auto path =
-      Filesystem::Path::create(Filesystem::Path::Anchor::Work, source_path);
+  Thread::Bytes location("[work]:/"_view);
+  location.concat(source_path);
+
+  auto path = Filesystem::Path::decode(location.get_view());
   const auto load_source = [](const Filesystem::Path& selected) {
     auto source = Filesystem::File::read(selected);
     source.visit(

@@ -116,16 +116,7 @@ class Matrix {
   }
 
   constexpr auto get_access() -> Access::Matrix<data_type, dimensions> {
-    auto return_access = [](Access::Matrix<data_type, dimensions>& access) {
-      return access;
-    };
-
-    auto unreachable = []() -> Access::Matrix<data_type, dimensions> {
-      __builtin_unreachable();
-    };
-
-    return Access::Matrix<data_type, dimensions>::create(size, get_values())
-        .visit(return_access, unreachable);
+    return Access::Matrix<data_type, dimensions>(size, get_values());
   }
 
   constexpr auto is_empty() const -> Bool { return False; }

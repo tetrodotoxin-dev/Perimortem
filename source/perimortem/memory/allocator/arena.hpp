@@ -80,16 +80,7 @@ class Arena {
     const Count bytes =
         size > Count(-1) / sizeof(type) ? Count(-1) : sizeof(type) * size;
     auto ptr = allocate(bytes).get_data();
-    auto return_access = [](Core::Access::Vector<type>& access) {
-      return access;
-    };
-
-    auto unreachable = []() -> Core::Access::Vector<type> {
-      __builtin_unreachable();
-    };
-
-    return Core::Access::Vector<type>::create(Core::Data::cast<type>(ptr), size)
-        .visit(return_access, unreachable);
+    return Core::Access::Vector<type>(Core::Data::cast<type>(ptr), size);
   }
 
   // Allocates `sizeof(type)` bytes from this Arena and begins one value

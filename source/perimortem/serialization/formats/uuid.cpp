@@ -130,7 +130,7 @@ auto Formats::Uuid::parse(const Storage::Bytes<36>& uuid_string)
 
 #ifdef __AVX2__
 
-  const auto* source = uuid_string.get_data();
+  const auto* source = uuid_string.get_view().get_data();
   if (source[8] != '-' || source[13] != '-' || source[18] != '-' ||
       source[23] != '-') {
     return Identity::Uuid();
@@ -235,8 +235,8 @@ auto Formats::Uuid::parse(const Storage::Bytes<32>& uuid_string)
 
 #ifdef __AVX2__
 
-  const auto ascii_buffer =
-      _mm256_loadu_si256(Data::cast<const __m256i_u>(uuid_string.get_data()));
+  const auto ascii_buffer = _mm256_loadu_si256(
+      Data::cast<const __m256i_u>(uuid_string.get_view().get_data()));
   if (!valid_hexadecimal(ascii_buffer)) {
     return Identity::Uuid();
   }

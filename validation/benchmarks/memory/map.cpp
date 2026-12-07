@@ -86,10 +86,10 @@ static Harness MapWorkloads = {
 
 static auto pointer_key(Count index, Bool missing = False) -> const S32* {
   if (missing) {
-    return missing_lookup_keys.get_data() + index;
+    return missing_lookup_keys.get_view().get_data() + index;
   }
 
-  return lookup_keys.get_data() + index;
+  return lookup_keys.get_view().get_data() + index;
 }
 
 template <Count values, Bool misses>

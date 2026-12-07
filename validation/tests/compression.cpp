@@ -183,13 +183,14 @@ VALIDATION_TEST(CompressionTests, dynamic_huffman) {
 VALIDATION_TEST(CompressionTests, unaligned_input) {
   Storage::Bytes<hello_compressed.get_size() + 1> storage;
   Data::copy(
-      storage.get_data() + 1, hello_compressed.get_data(),
-      hello_compressed.get_size());
+      storage.get_access().get_data() + 1,
+      hello_compressed.get_view().get_data(), hello_compressed.get_size());
 
   Thread::Bytes out;
   ASSERT(select_inflated(
       Deflate::inflate(
-          View::Bytes(storage.get_data()[1], hello_compressed.get_size())),
+          View::Bytes(
+              storage.get_access().get_data()[1], hello_compressed.get_size())),
       out));
 
   ASSERT_EQ(out.get_size(), hello_raw.get_size());
@@ -210,8 +211,8 @@ VALIDATION_TEST(CompressionTests, back_references) {
 
   ASSERT_EQ(out.get_size(), 100);
   for (Count i = 0; i < 100; i += 2) {
-    EXPECT_EQ(out.get_data()[i + 0], U8(0xAB));
-    EXPECT_EQ(out.get_data()[i + 1], U8(0xCD));
+    EXPECT_EQ(out.get_view().get_data()[i + 0], U8(0xAB));
+    EXPECT_EQ(out.get_view().get_data()[i + 1], U8(0xCD));
   }
 }
 
@@ -226,7 +227,7 @@ VALIDATION_TEST(CompressionTests, inflate_single_byte) {
   ASSERT(select_inflated(Deflate::inflate(single_compressed), out));
 
   ASSERT_EQ(out.get_size(), 1);
-  EXPECT_EQ(out.get_data()[0], U8(0x42));
+  EXPECT_EQ(out.get_view().get_data()[0], U8(0x42));
 }
 
 VALIDATION_TEST(CompressionTests, truncated_input) {
@@ -315,7 +316,7 @@ VALIDATION_TEST(CompressionTests, deflate_single_byte) {
   Thread::Bytes recovered;
   ASSERT(select_inflated(Deflate::inflate(compressed), recovered));
   ASSERT_EQ(recovered.get_size(), Count(1));
-  EXPECT_EQ(recovered.get_data()[0], U8(0x42));
+  EXPECT_EQ(recovered.get_view().get_data()[0], U8(0x42));
 }
 
 VALIDATION_TEST(CompressionTests, roundtrip_short) {
@@ -349,9 +350,11 @@ VALIDATION_TEST(CompressionTests, valid_header) {
   auto compressed = Deflate::deflate(stored_raw);
 
   ASSERT(compressed.get_size() >= 6);
-  EXPECT_EQ(U8(compressed.get_data()[0] & 0x0F), U8(8));
+  EXPECT_EQ(U8(compressed.get_view().get_data()[0] & 0x0F), U8(8));
   EXPECT_EQ(
-      (U32(compressed.get_data()[0]) * 256 + compressed.get_data()[1]) % 31,
+      (U32(compressed.get_view().get_data()[0]) * 256 +
+       compressed.get_view().get_data()[1]) %
+          31,
       U32(0));
 }
 

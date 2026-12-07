@@ -21,25 +21,21 @@ namespace Perimortem::Core::Access {
 //
 // An empty Access has zero extent while `get_data` continues to return its
 // supplied storage address. Bytes stores `perimortem_access_bytes` directly so
-// C and C++ exchange the same address and count.
+// C and C++ exchange the same address and count. A null pointer always produces
+// an empty range.
 class Bytes {
  public:
   using data_type = U8;
 
-  Bytes() = delete;
+  constexpr Bytes() = default;
 
   constexpr Bytes(const Bytes&) = default;
 
-  // A C record cannot express the reference required by Access. Creation
-  // rejects a null address even when the supplied extent is zero.
-  static constexpr auto create(perimortem_access_bytes source)
-      -> Core::Storage::Option<Bytes> {
-    if (source.data == nullptr) {
-      return {};
-    }
+  constexpr Bytes(U8* source, Count source_size)
+      : value{source, source ? source_size : 0} {}
 
-    return Bytes(source);
-  }
+  constexpr Bytes(perimortem_access_bytes source)
+      : Bytes(source.data, source.size) {}
 
   // `source` begins one contiguous range containing `source_size` writable
   // bytes. The caller keeps that complete range accessible throughout use of
@@ -57,7 +53,7 @@ class Bytes {
   constexpr operator View::Bytes() const { return get_view(); }
 
   constexpr auto operator[](Count index) -> Core::Storage::Option<U8&> {
-    if (is_empty() || index >= get_size()) [[unlikely]] {
+    if (index >= get_size()) [[unlikely]] {
       return {};
     }
 
@@ -67,13 +63,13 @@ class Bytes {
   constexpr auto slice(Count start, Count requested_size = Count(-1)) const
       -> Bytes {
     if (start >= value.size) [[unlikely]] {
-      return Bytes(value.data[0], 0);
+      return Bytes(value.data, 0);
     }
 
     const Count available = value.size - start;
     const Count selected_size =
         requested_size < available ? requested_size : available;
-    return Bytes(value.data[start], selected_size);
+    return Bytes(value.data + start, selected_size);
   }
 
   constexpr auto is_empty() const -> Bool { return value.size == 0; }
@@ -89,9 +85,7 @@ class Bytes {
   }
 
  private:
-  constexpr Bytes(perimortem_access_bytes source) : value(source) {}
-
-  perimortem_access_bytes value;
+  perimortem_access_bytes value{};
 };
 
 // C and C++ exchange the same pointer and size record by value. Bytes adds

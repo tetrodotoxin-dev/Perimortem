@@ -19,25 +19,17 @@ namespace Perimortem::Core::Access {
 // the referenced storage invalidates every Access and View into it.
 //
 // An empty Access has zero extent while `get_data` continues to return its
-// supplied storage address.
+// supplied storage address. A null pointer always produces an empty range.
 template <typename type>
 class Vector {
  public:
   using data_type = type;
 
-  Vector() = delete;
+  constexpr Vector() = default;
   constexpr Vector(const Vector&) = default;
 
-  // A pointer cannot express the reference required by Access. Creation
-  // rejects a null address even when the supplied extent is zero.
-  static constexpr auto create(data_type* source, Count source_size)
-      -> Core::Storage::Option<Vector> {
-    if (source == nullptr) {
-      return {};
-    }
-
-    return Vector(source, source_size);
-  }
+  constexpr Vector(data_type* source, Count source_size)
+      : source_block(source), size(source ? source_size : 0) {}
 
   // `source` begins one contiguous range containing `source_size` writable
   // values. The caller keeps that complete range accessible throughout use of
@@ -52,7 +44,7 @@ class Vector {
   constexpr Vector(data_type (&&)[N]) = delete;
 
   constexpr auto operator[](Count index) -> Core::Storage::Option<data_type&> {
-    if (is_empty() || index >= get_size()) [[unlikely]] {
+    if (index >= get_size()) [[unlikely]] {
       return {};
     }
 
@@ -82,11 +74,8 @@ class Vector {
   }
 
  private:
-  constexpr Vector(data_type* source, Count source_size)
-      : source_block(source), size(source_size) {}
-
-  type* source_block;
-  Count size;
+  type* source_block = nullptr;
+  Count size = 0;
 };
 
 }  // namespace Perimortem::Core::Access

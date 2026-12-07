@@ -20,7 +20,7 @@ namespace Perimortem::Memory::Allocator {
 class Bibliotheca {
  public:
   // Blocks and their headers advance in multiples of sixteen bytes. Storage
-  // policies reserve alignment padding when their values need a stronger
+  // allocators reserve alignment padding when their values need a stronger
   // boundary, keeping ordinary blocks free of that extra cost.
   static constexpr auto allocation_alignment = 16;
 

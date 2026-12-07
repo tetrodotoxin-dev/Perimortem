@@ -29,7 +29,7 @@ VALIDATION_TEST(MemoryMatrix, projects_owned_values) {
   Thread::Vector<Formats::Rgba8> values;
   values.insert(Formats::Rgba8::from_rgba(17, 34, 51, 68));
 
-  const auto* data = values.get_data();
+  const auto* data = values.get_access().get_data();
   const Count requests = Allocator::Bibliotheca::check_out_requests();
   auto projected = Matrix<Formats::Rgba8>::project(
       Math::Domain<2>(Math::Size<U32, 2>({{1, 1}})), Data::take(values));
@@ -120,7 +120,9 @@ VALIDATION_TEST(MemoryMatrix, copies_and_pads) {
   auto matrix = Matrix<Formats::Rgba8>::create(
       Math::Domain<2>(Math::Size<U32, 2>({{2, 1}})), values.get_view());
   EXPECT_EQ(values.get_size(), 1);
-  EXPECT(matrix.get_view().get_values().get_data() != values.get_data());
+  EXPECT(
+      matrix.get_view().get_values().get_data() !=
+      values.get_access().get_data());
 
   auto first = matrix[Math::Point<S64, 2>({{0, 0}})];
   auto padded = matrix[Math::Point<S64, 2>({{1, 0}})];
@@ -148,9 +150,18 @@ VALIDATION_TEST(MemoryMatrix, publishes_shaped_access) {
       Math::Domain<2>(Math::Size<U32, 2>({{2, 2}})), source.get_view());
 
   auto access = matrix.get_access();
-  auto selected = access[Math::Point<S64, 2>({{1, 1}})];
-  ASSERT(selected);
-  selected.visit([](U8& value) { value = 9; }, []() {});
+  ASSERT(!access.is_empty());
+
+  const auto write = [&](Access::Matrix<U8, 2>& destination) {
+    auto selected = destination[Math::Point<S64, 2>({{1, 1}})];
+    ASSERT(selected);
+
+    const auto assign = [](U8& value) { value = 9; };
+    const auto absent = []() {};
+    selected.visit(assign, absent);
+  };
+
+  write(access);
 
   auto observed = matrix.get_view()[Math::Point<S64, 2>({{1, 1}})];
   EXPECT_EQ(observed, U8(9));
@@ -160,9 +171,9 @@ VALIDATION_TEST(MemoryMatrix, truncates_source_view) {
   Thread::Vector<Formats::Rgba8> values;
   values.resize(32);
 
-  values.get_data()[0] = Formats::Rgba8::from_rgb(1, 2, 3);
+  values.get_access().get_data()[0] = Formats::Rgba8::from_rgb(1, 2, 3);
 
-  const auto* data = values.get_data();
+  const auto* data = values.get_access().get_data();
   auto matrix = Matrix<Formats::Rgba8>::create(
       Math::Domain<2>(Math::Size<U32, 2>({{1, 1}})), values.get_view());
   EXPECT_EQ(values.get_size(), 32);
@@ -175,7 +186,7 @@ VALIDATION_TEST(MemoryMatrix, bad_projection_dimensions) {
   Thread::Vector<Formats::Rgba8> values;
   values.insert(Formats::Rgba8::from_rgb(1, 2, 3));
 
-  const auto* data = values.get_data();
+  const auto* data = values.get_access().get_data();
   auto projected = Matrix<Formats::Rgba8>::project(
       Math::Domain<2>(Math::Size<U32, 2>({{2, 1}})), Data::take(values));
   Bool rejected = False;
@@ -186,6 +197,6 @@ VALIDATION_TEST(MemoryMatrix, bad_projection_dimensions) {
       });
 
   EXPECT(rejected);
-  EXPECT_EQ(values.get_data(), data);
+  EXPECT_EQ(values.get_access().get_data(), data);
   EXPECT_EQ(values.get_size(), 1);
 }

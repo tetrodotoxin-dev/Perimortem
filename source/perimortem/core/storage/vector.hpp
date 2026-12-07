@@ -91,20 +91,8 @@ class Vector {
     return Core::View::Vector<type>(values.source_block[0], literal_size);
   }
 
-  constexpr auto get_data() const -> const type* { return values.source_block; }
-
-  constexpr auto get_data() -> type* { return values.source_block; }
   constexpr auto get_access() -> Core::Access::Vector<type> {
-    auto return_access = [](Core::Access::Vector<type>& access) {
-      return access;
-    };
-
-    auto unreachable = []() -> Core::Access::Vector<type> {
-      __builtin_unreachable();
-    };
-
-    return Core::Access::Vector<type>::create(values.source_block, literal_size)
-        .visit(return_access, unreachable);
+    return Core::Access::Vector<type>(values.source_block, literal_size);
   }
 };
 

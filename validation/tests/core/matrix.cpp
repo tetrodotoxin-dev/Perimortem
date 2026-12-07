@@ -55,9 +55,17 @@ VALIDATION_TEST(CoreMatrix, invalid_shape) {
   EXPECT_EQ(overflow.get_extent(0), 0);
 
   U32 writable_values[] = {1, 2, 3};
-  auto writable_mismatch = Access::Matrix<U32, 2>::create(
+  auto writable_mismatch = Access::Matrix<U32, 2>(
       Math::Size<U32, 2>({{2, 2}}), Access::Vector<U32>(writable_values));
-  EXPECT_NOT(writable_mismatch);
+  EXPECT(writable_mismatch.is_empty());
+  EXPECT_EQ(writable_mismatch.get_extent(0), 0);
+  EXPECT_EQ(writable_mismatch.get_value_count(), 0);
+
+  Access::Matrix<U32, 3> writable_overflow(
+      Math::Size<U32, 3>({{~U32{}, ~U32{}, ~U32{}}}), Access::Vector<U32>());
+  EXPECT(writable_overflow.is_empty());
+  EXPECT_EQ(writable_overflow.get_extent(0), 0);
+  EXPECT_EQ(writable_overflow.get_value_count(), 0);
 }
 
 VALIDATION_TEST(CoreMatrix, empty_axis) {
@@ -69,45 +77,31 @@ VALIDATION_TEST(CoreMatrix, empty_axis) {
   EXPECT_EQ(matrix.get_value_count(), 0);
 
   U32 writable_anchor = 0;
-  auto writable = Access::Matrix<U32, 2>::create(
+  auto writable = Access::Matrix<U32, 2>(
       Math::Size<U32, 2>({{0, 4}}), Access::Vector<U32>(writable_anchor, 0));
-  ASSERT(writable);
-  writable.visit(
-      [&](Access::Matrix<U32, 2>& access) {
-        EXPECT(access.is_empty());
-        EXPECT_EQ(access.get_extent(0), 0);
-        EXPECT_EQ(access.get_extent(1), 4);
-        EXPECT_EQ(access.get_value_count(), 0);
-      },
-
-      []() {});
+  EXPECT(writable.is_empty());
+  EXPECT_EQ(writable.get_extent(0), 0);
+  EXPECT_EQ(writable.get_extent(1), 4);
+  EXPECT_EQ(writable.get_value_count(), 0);
 }
 
 VALIDATION_TEST(CoreMatrix, writable_access) {
   U32 values[] = {1, 2, 3, 4};
-  auto matrix = Access::Matrix<U32, 2>::create(
+  auto matrix = Access::Matrix<U32, 2>(
       Math::Size<U32, 2>({{2, 2}}), Access::Vector<U32>(values));
-  ASSERT(matrix);
-  matrix.visit(
-      [&](Access::Matrix<U32, 2>& access) {
-        auto selected = access[Math::Point<S64, 2>({{0, 1}})];
-        ASSERT(selected);
-        selected.visit([](U32& value) { value = 9; }, []() {});
-        EXPECT_NOT((access[Math::Point<S64, 2>({{-1, 0}})]));
-        EXPECT_NOT((access[Math::Point<S64, 2>({{2, 0}})]));
-        EXPECT_NOT((access[Math::Point<S64, 2>({{0, 2}})]));
-      },
+  auto selected = matrix[Math::Point<S64, 2>({{0, 1}})];
+  ASSERT(selected);
 
-      []() {});
+  const auto write = [](U32& value) { value = 9; };
+  const auto unavailable = []() {};
+  selected.visit(write, unavailable);
+  EXPECT_NOT((matrix[Math::Point<S64, 2>({{-1, 0}})]));
+  EXPECT_NOT((matrix[Math::Point<S64, 2>({{2, 0}})]));
+  EXPECT_NOT((matrix[Math::Point<S64, 2>({{0, 2}})]));
   EXPECT_EQ(values[2], 9);
 
-  matrix.visit(
-      [&](const Access::Matrix<U32, 2>& access) {
-        View::Matrix<U32, 2> view = access;
-        EXPECT_EQ((view[Math::Point<S64, 2>({{0, 1}})]), U32(9));
-      },
-
-      []() {});
+  View::Matrix<U32, 2> view = matrix;
+  EXPECT_EQ((view[Math::Point<S64, 2>({{0, 1}})]), U32(9));
 }
 
 VALIDATION_TEST(CoreMatrix, embedded_storage) {

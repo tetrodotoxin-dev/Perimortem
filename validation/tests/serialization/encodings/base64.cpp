@@ -159,10 +159,21 @@ VALIDATION_TEST(SerializationBase64, padded_vector_tail) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationBase64, decode_image) {
-  auto source = Filesystem::File::read(
-      "[work]:/validation/data/pngs/perimortem_icon.png"_path);
-  auto base64 = Filesystem::File::read(
-      "[work]:/validation/data/base64/perimortem_icon.base64"_path);
+  const auto read_source = [](const Filesystem::Path& path) {
+    return Filesystem::File::read(path);
+  };
+
+  const auto missing_path = []() -> Storage::Option<Global::Bytes> {
+    return {};
+  };
+
+  auto source = Filesystem::Path::decode(
+                    "[work]:/validation/data/pngs/perimortem_icon.png"_view)
+                    .visit(read_source, missing_path);
+  auto base64 =
+      Filesystem::Path::decode(
+          "[work]:/validation/data/base64/perimortem_icon.base64"_view)
+          .visit(read_source, missing_path);
   ASSERT(source);
   ASSERT(base64);
   source.visit(
@@ -210,10 +221,21 @@ VALIDATION_TEST(SerializationBase64, encode_simple) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationBase64, encode_image) {
-  auto source = Filesystem::File::read(
-      "[work]:/validation/data/pngs/perimortem_icon.png"_path);
-  auto base64 = Filesystem::File::read(
-      "[work]:/validation/data/base64/perimortem_icon.base64"_path);
+  const auto read_source = [](const Filesystem::Path& path) {
+    return Filesystem::File::read(path);
+  };
+
+  const auto missing_path = []() -> Storage::Option<Global::Bytes> {
+    return {};
+  };
+
+  auto source = Filesystem::Path::decode(
+                    "[work]:/validation/data/pngs/perimortem_icon.png"_view)
+                    .visit(read_source, missing_path);
+  auto base64 =
+      Filesystem::Path::decode(
+          "[work]:/validation/data/base64/perimortem_icon.base64"_view)
+          .visit(read_source, missing_path);
   ASSERT(source);
   ASSERT(base64);
   source.visit(

@@ -7,20 +7,13 @@
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/allocation.hpp"
+#include "perimortem/memory/container/bucket.hpp"
 
 namespace Perimortem::Memory::Container {
 
-// Map represents unordered key value pairs for lookup by key. The `policy_type`
-// implementation establishes allocation and key and value lifetime behavior
-// without changing lookup or duplicate key semantics.
-//
-// Map uses open addressing with linear probing. One allocation contains packed
-// U32 control hashes followed by an aligned key value pair range. An occupied
-// control sets its high bit. Zero terminates a missing key probe, while a
-// sentinel left by removal keeps the probe active and can be reused by a later
-// insertion. This rejects most hashes without loading key or value storage.
-// Rehashing at 90% active controls keeps a terminating zero available and
-// purges accumulated sentinels.
+// Map provides unordered lookup of key value pairs. Its allocator supplies
+// storage and controls the lifetime of stored keys and values.
 //
 // Each key must maintain the hash and equality characteristics it had when it
 // was inserted for the lifetime of the key value pair. Changing either
@@ -34,61 +27,23 @@ namespace Perimortem::Memory::Container {
 //
 // `get_capacity()` reports the total number of key value pairs the Map can
 // hold before crossing the maximum load. The 90% maximum load belongs to the
-// container capability, so every policy derives the same internal bucket
+// container capability, so every allocator derives the same internal bucket
 // count. Calling `ensure_capacity(get_capacity())` never reallocates. The high
 // control bit records occupancy, leaving 31 bits for a power of two bucket
 // index. A capacity requiring more than 2^31 buckets terminates instead of
 // wrapping that index. The first nonzero capacity request allocates 16 buckets
 // and later growth doubles the bucket count.
 //
-// The complete implementation remains in this header so additional policy
-// types can provide a separate wrapper and storage operations. Perimortem
-// provides Thread, Global and Managed wrappers.
-//
-// The policy extension contract defines storage, key and value lifetime
-// transitions through the following required operations:
-//
-//  auto allocate(Count requested_bytes) -> Allocation<U8>
-//
-//    Returns one writable allocation containing at least `requested_bytes`. Its
-//    address satisfies the alignment of U32 and `Bucket`. Map stores the
-//    control hashes and aligned key value pairs in that single buffer until
-//    `release`.
-//
-//  auto construct(Bucket* destination, factory_type factory) -> Bucket&
-//
-//    Establishes one current key value pair at `destination` from exactly one
-//    call to `factory`. The destination contains no current pair before this
-//    operation.
-//
-//  auto relocate(Bucket* destination, Bucket& source) -> void
-//
-//    Establishes the current key value pair in a replacement allocation. The
-//    source remains accessible until Map subsequently passes it to `retire`.
-//
-//  auto replace(value_type* destination, factory_type factory) -> value_type&
-//
-//    Produces the replacement before invalidating the current value because
-//    `factory` may read from that value. The returned reference identifies the
-//    new current value at `destination`.
-//
-//  auto retire(Bucket* pairs, Count count) -> void
-//
-//    Excludes the current key value pair range from the Map without releasing
-//    its containing allocation. The policy applies its lifetime rules to that
-//    range.
-//
-//  auto release(U8* data) -> void
-//
-//    Detaches the single allocation after every current key value pair has been
-//    retired. It accepts nullptr when the Map has no allocation.
-//
-// Policies can impose stronger allocation and lifetime invariants through these
-// operations without changing the shared Map contract.
-//
-// The empty representation is guaranteed to be allocation free.
-template <typename policy_type, typename key_type, typename value_type>
-class Map {
+// The empty representation reserves no storage. Allocators supply aligned
+// allocate and deallocate operations together with construct, relocate, destroy
+// and replace for stored values. The container owns the table layout.
+template <typename key_type, typename value_type, typename allocator_type>
+class Map : private allocator_type {
+  static constexpr Count allocation_alignment =
+      alignof(Container::Bucket<key_type, value_type>) > alignof(U32)
+          ? alignof(Container::Bucket<key_type, value_type>)
+          : alignof(U32);
+
  public:
   auto ensure_capacity(Count requested_capacity) -> void {
     constexpr U32 initial_bucket_count = 16;
@@ -124,7 +79,7 @@ class Map {
 
     for (Count bucket = 0; bucket < bucket_count; bucket++) {
       if (is_occupied(hashes[bucket])) {
-        get_policy().retire(buckets + bucket, 1);
+        get_allocator().destroy(buckets + bucket, 1);
       }
 
       hashes[bucket] = 0;
@@ -134,7 +89,7 @@ class Map {
     active_buckets = 0;
   }
 
-  // Returns the Map to its empty representation. The policy decides when
+  // Returns the Map to its empty representation. The allocator decides when
   // storage detached by this operation can be reclaimed.
   auto reset() -> void { reset_storage(); }
 
@@ -147,8 +102,8 @@ class Map {
         __is_constructible(key_type, const key_type&) &&
         __is_constructible(value_type, const value_type&))
   {
-    return insert_if_missing(
-        key, [&key, &value] { return Bucket(key, value); });
+    const auto copy_pair = [&key, &value] { return Bucket(key, value); };
+    return insert_if_missing(key, copy_pair);
   }
 
   // Inserts a missing key by copying the key and moving the supplied value.
@@ -160,8 +115,11 @@ class Map {
         __is_constructible(key_type, const key_type&) &&
         __is_constructible(value_type, value_type &&))
   {
-    return insert_if_missing(
-        key, [&key, &value] { return Bucket(key, Core::Data::take(value)); });
+    const auto move_pair = [&key, &value] {
+      return Bucket(key, Core::Data::take(value));
+    };
+
+    return insert_if_missing(key, move_pair);
   }
 
   // Copies a replacement value only when the key is already stored. A missing
@@ -171,7 +129,11 @@ class Map {
     requires(__is_constructible(value_type, const value_type&))
   {
     const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1) || !is_occupied(hashes[bucket])) {
+    if (bucket == Count(-1)) {
+      return {};
+    }
+
+    if (!is_occupied(hashes[bucket])) {
       return {};
     }
 
@@ -185,7 +147,11 @@ class Map {
     requires(__is_constructible(value_type, value_type &&))
   {
     const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1) || !is_occupied(hashes[bucket])) {
+    if (bucket == Count(-1)) {
+      return {};
+    }
+
+    if (!is_occupied(hashes[bucket])) {
       return {};
     }
 
@@ -197,7 +163,11 @@ class Map {
   // contract and permits direct value mutation.
   auto find(const key_type& key) -> Core::Storage::Option<value_type&> {
     const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1) || !is_occupied(hashes[bucket])) {
+    if (bucket == Count(-1)) {
+      return {};
+    }
+
+    if (!is_occupied(hashes[bucket])) {
       return {};
     }
 
@@ -207,7 +177,11 @@ class Map {
   auto find(const key_type& key) const
       -> Core::Storage::Option<const value_type&> {
     const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1) || !is_occupied(hashes[bucket])) {
+    if (bucket == Count(-1)) {
+      return {};
+    }
+
+    if (!is_occupied(hashes[bucket])) {
       return {};
     }
 
@@ -247,11 +221,15 @@ class Map {
   // displaced by the removed key. A missing key returns False.
   auto remove(const key_type& key) -> Bool {
     Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1) || !is_occupied(hashes[bucket])) {
+    if (bucket == Count(-1)) {
       return False;
     }
 
-    get_policy().retire(buckets + bucket, 1);
+    if (!is_occupied(hashes[bucket])) {
+      return False;
+    }
+
+    get_allocator().destroy(buckets + bucket, 1);
     mark_sentinel(bucket);
 
     size--;
@@ -275,8 +253,8 @@ class Map {
       return buckets[bucket].value;
     }
 
-    construct_bucket(
-        bucket, hash, [&key] { return Bucket(key, value_type()); });
+    const auto create_pair = [&key] { return Bucket(key, value_type()); };
+    construct_bucket(bucket, hash, create_pair);
 
     bucket = rehash_after_insert(bucket);
     return buckets[bucket].value;
@@ -301,17 +279,17 @@ class Map {
   constexpr auto is_empty() const -> Bool { return size == 0; }
 
  protected:
-  struct Bucket {
-    key_type key;
-    value_type value;
-  };
-
   constexpr Map() = default;
+  // Explicit construction keeps an allocator argument from silently creating
+  // an independent container with its own storage.
+  constexpr explicit Map(allocator_type allocator)
+      : allocator_type(Core::Data::take(allocator)) {}
   Map(const Map&) = delete;
   Map(Map&&) = delete;
+
   auto operator=(const Map&) -> Map& = delete;
   auto operator=(Map&&) -> Map& = delete;
-  constexpr ~Map() = default;
+  constexpr ~Map() { reset_storage(); }
 
   auto copy_from(const Map& rhs) -> void
     requires(
@@ -346,7 +324,8 @@ class Map {
 
   auto reset_storage() -> void {
     clear();
-    get_policy().release(Core::Data::cast<U8>(hashes));
+    get_allocator().template deallocate<allocation_alignment>(Allocation<U8>(
+        Core::Data::cast<U8>(hashes), allocation_size(bucket_count)));
     hashes = nullptr;
     buckets = nullptr;
     bucket_count = 0;
@@ -355,24 +334,29 @@ class Map {
 
   static constexpr auto allocation_size(Count capacity) -> Count {
     const Count offset = pair_offset(capacity);
-    if (offset == Count(-1) ||
-        capacity > (Count(-1) - offset) / sizeof(Bucket)) {
+    constexpr Count maximum_size = Count(-1);
+    if (offset == maximum_size ||
+        capacity > (maximum_size - offset) /
+                       sizeof(Container::Bucket<key_type, value_type>)) {
       return Count(-1);
     }
 
-    return offset + sizeof(Bucket) * capacity;
+    return offset + sizeof(Container::Bucket<key_type, value_type>) * capacity;
+  }
+
+  constexpr auto get_allocator() -> allocator_type& { return *this; }
+  constexpr auto get_allocator() const -> const allocator_type& {
+    return *this;
   }
 
  private:
-  constexpr auto get_policy() -> policy_type& {
-    return *Core::Data::cast<policy_type>(this);
-  }
-
   static constexpr auto capacity_for_bucket_count(U32 count) -> Count {
     return Count(count) - count / 10 - (count % 10 != 0);
   }
 
   constexpr auto requires_rehash() const -> Bool {
+    // Sentinels from removals count toward the load so missing key probes still
+    // reach an empty control. Rehashing recovers the space they occupy.
     return Count(active_buckets) * 10 > Count(bucket_count) * 9;
   }
 
@@ -402,7 +386,7 @@ class Map {
   auto construct_bucket(Count bucket, U32 hash, factory_type factory) -> void {
     // Reusing a sentinel does not consume another terminating empty control.
     const Bool activates_bucket = hashes[bucket] == 0;
-    get_policy().construct(buckets + bucket, Core::Data::take(factory));
+    get_allocator().construct(buckets + bucket, Core::Data::take(factory));
     hashes[bucket] = mark_occupied(hash);
     size++;
     if (activates_bucket) {
@@ -434,8 +418,8 @@ class Map {
       return destination;
     }
 
-    return get_policy().replace(
-        &destination, [&source] { return value_type(source); });
+    const auto copy_value = [&source] { return value_type(source); };
+    return get_allocator().replace(&destination, copy_value);
   }
 
   auto replace_value_by_move(value_type& destination, value_type& source)
@@ -444,19 +428,24 @@ class Map {
       return destination;
     }
 
-    return get_policy().replace(&destination, [&source] {
+    const auto move_value = [&source] {
       return value_type(Core::Data::take(source));
-    });
+    };
+
+    return get_allocator().replace(&destination, move_value);
   }
 
-  auto relocate_bucket(Bucket* destination, Bucket& source) -> void {
+  auto relocate_bucket(
+      Container::Bucket<key_type, value_type>* destination,
+      Container::Bucket<key_type, value_type>& source) -> void {
     // Byte copying begins the lifetime of a trivial bucket in raw table storage
     // without adding constructor overhead to scalar rehashing. Nontrivial
-    // buckets delegate their lifetime transition to the policy.
-    if constexpr (__is_trivially_copyable(Bucket)) {
+    // buckets delegate their lifetime transition to the allocator.
+    if constexpr (
+        __is_trivially_copyable(Container::Bucket<key_type, value_type>)) {
       Core::Data::copy(Core::Data::cast<U8>(destination), &source);
     } else {
-      get_policy().relocate(destination, source);
+      get_allocator().relocate(destination, source);
     }
   }
 
@@ -478,13 +467,16 @@ class Map {
         return first_sentinel == Count(-1) ? bucket : first_sentinel;
       }
 
-      if (is_occupied(stored_hash) && stored_hash == control_hash &&
+      const Bool occupied = is_occupied(stored_hash);
+      if (occupied && stored_hash == control_hash &&
           buckets[bucket].key == key) {
         return bucket;
       }
 
-      if (!is_occupied(stored_hash) && first_sentinel == Count(-1)) {
-        first_sentinel = bucket;
+      if (!occupied) {
+        if (first_sentinel == Count(-1)) {
+          first_sentinel = bucket;
+        }
       }
 
       bucket = (bucket + 1) & (bucket_count - 1);
@@ -492,13 +484,18 @@ class Map {
   }
 
   auto grow(U32 new_bucket_count, Count tracked_bucket = Count(-1)) -> Count {
+    // Contiguous control hashes reject most probes before loading a key or
+    // value. Sharing their allocation with the aligned buckets keeps table
+    // growth and release to one allocator operation each.
     U32* old_hashes = hashes;
-    Bucket* old_buckets = buckets;
+    Container::Bucket<key_type, value_type>* old_buckets = buckets;
     const U32 old_bucket_count = bucket_count;
 
-    auto allocation = get_policy().allocate(allocation_size(new_bucket_count));
+    auto allocation =
+        get_allocator().template allocate<U8, allocation_alignment>(
+            allocation_size(new_bucket_count));
     hashes = Core::Data::cast<U32>(allocation.get_data());
-    buckets = Core::Data::cast<Bucket>(
+    buckets = Core::Data::cast<Container::Bucket<key_type, value_type>>(
         allocation.get_data() + pair_offset(new_bucket_count));
     bucket_count = new_bucket_count;
     active_buckets = 0;
@@ -519,14 +516,15 @@ class Map {
       hashes[destination] = old_hashes[bucket];
       active_buckets++;
       size++;
-      get_policy().retire(old_buckets + bucket, 1);
+      get_allocator().destroy(old_buckets + bucket, 1);
 
       if (bucket == tracked_bucket) {
         relocated_bucket = destination;
       }
     }
 
-    get_policy().release(Core::Data::cast<U8>(old_hashes));
+    get_allocator().template deallocate<allocation_alignment>(Allocation<U8>(
+        Core::Data::cast<U8>(old_hashes), allocation_size(old_bucket_count)));
     return relocated_bucket;
   }
 
@@ -536,11 +534,13 @@ class Map {
     }
 
     const Count controls = sizeof(U32) * capacity;
-    if (controls > Count(-1) - (alignof(Bucket) - 1)) {
+    if (controls >
+        Count(-1) - (alignof(Container::Bucket<key_type, value_type>) - 1)) {
       return Count(-1);
     }
 
-    return Core::Data::align<alignof(Bucket)>(controls);
+    return Core::Data::align<alignof(Container::Bucket<key_type, value_type>)>(
+        controls);
   }
 
   constexpr auto compute_bucket_index(U32 hash) const -> Count {
@@ -564,7 +564,7 @@ class Map {
   }
 
   U32* hashes = nullptr;
-  Bucket* buckets = nullptr;
+  Container::Bucket<key_type, value_type>* buckets = nullptr;
   U32 bucket_count = 0;
   U32 active_buckets = 0;
   U32 size = 0;

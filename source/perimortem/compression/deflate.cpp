@@ -313,10 +313,12 @@ constexpr auto inflate_symbols(
     Count copy_start = write_start - match_offset;
     output.resize(output.get_size() + match_length);
 
+    // When the offset points back far enough that it contains the whole match
+    // it's safe to just copy it as one block.
+    //
+    // TODO: When the blocks overlap we should be able to copy up to the overlap
+    // and then resolve the rest of the overlap.
     auto bytes = output.get_access().get_data();
-
-    // A distance at least as large as the match length places the complete
-    // source before its destination, permitting one bulk copy.
     if (match_offset >= match_length) {
       Data::copy(bytes + write_start, bytes + copy_start, match_length);
       continue;
@@ -466,8 +468,8 @@ constexpr auto inflate_dynamic(BitStream::Reader& reader, Thread::Bytes& output)
     }
 
     Data::set(
-        actual_literal_len_lengths.get_data() + decode_index, value,
-        element_count);
+        actual_literal_len_lengths.get_access().get_data() + decode_index,
+        value, element_count);
     decode_index += element_count;
   }
 

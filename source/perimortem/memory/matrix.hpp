@@ -116,18 +116,11 @@ class Matrix {
     return Core::View::Matrix<type, 2>(domain.get_size(), values.get_view());
   }
 
+  // Provides writable access to the current shape without changing storage.
+  // Empty storage supplies an empty Access with the same geometry.
   constexpr auto get_access() -> Core::Access::Matrix<type, 2> {
-    auto return_access = [](Core::Access::Matrix<type, 2>& access) {
-      return access;
-    };
-
-    auto unreachable = []() -> Core::Access::Matrix<type, 2> {
-      __builtin_unreachable();
-    };
-
-    return Core::Access::Matrix<type, 2>::create(
-               domain.get_size(), values.get_access())
-        .visit(return_access, unreachable);
+    return Core::Access::Matrix<type, 2>(
+        domain.get_size(), values.get_access());
   }
 
   constexpr auto is_empty() const -> Bool { return domain.is_empty(); }
@@ -137,24 +130,24 @@ class Matrix {
   // until Matrix storage changes.
   constexpr auto operator[](Core::Math::Point<S64, 2> point) const
       -> Core::Storage::Option<const type&> {
-    return domain.resolve(point).visit(
-        [this](Core::Math::Point<U32, 2> mapped)
-            -> Core::Storage::Option<const type&> {
-          return values[get_index(mapped)];
-        },
+    const auto select_value = [this](Core::Math::Point<U32, 2> mapped)
+        -> Core::Storage::Option<const type&> {
+      return values[get_index(mapped)];
+    };
 
-        []() -> Core::Storage::Option<const type&> { return {}; });
+    const auto outside = []() -> Core::Storage::Option<const type&> {
+      return {};
+    };
+
+    return domain.resolve(point).visit(select_value, outside);
   }
 
   constexpr auto operator[](Core::Math::Point<S64, 2> point)
       -> Core::Storage::Option<type&> {
-    return domain.resolve(point).visit(
-        [this](
-            Core::Math::Point<U32, 2> mapped) -> Core::Storage::Option<type&> {
-          return values[get_index(mapped)];
-        },
-
-        []() -> Core::Storage::Option<type&> { return {}; });
+    const auto select_value = [this](Core::Math::Point<U32, 2> mapped)
+        -> Core::Storage::Option<type&> { return values[get_index(mapped)]; };
+    const auto outside = []() -> Core::Storage::Option<type&> { return {}; };
+    return domain.resolve(point).visit(select_value, outside);
   }
 
  private:

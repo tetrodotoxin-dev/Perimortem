@@ -375,8 +375,8 @@ VALIDATION_TEST(CoreBinaryWriter, native_vector) {
   EXPECT_EQ(writer.get_location(), value_bytes);
   EXPECT(
       Data::compare(
-          buffer.get_data(), Data::cast<const U8>(values.get_data()),
-          value_bytes));
+          buffer.get_view().get_data(),
+          Data::cast<const U8>(values.get_view().get_data()), value_bytes));
 }
 
 VALIDATION_TEST(CoreBinaryWriter, raw_bytes) {
@@ -480,7 +480,7 @@ VALIDATION_TEST(CoreBinaryWriter, copy_state) {
 template <Data::ByteOrder order>
 static constexpr auto word_bytes() -> Storage::Bytes<12> {
   Storage::Bytes<12> bytes;
-  Writer::Binary<order> writer(Access::Bytes(bytes.get_data()[0], 12));
+  Writer::Binary<order> writer(bytes.get_access());
   writer << U64(0x0102030405060708ULL);
   writer << U32(0x090a0b0c);
   return bytes;
@@ -489,7 +489,7 @@ static constexpr auto word_bytes() -> Storage::Bytes<12> {
 static_assert([] {
   const auto bytes = word_bytes<Data::ByteOrder::Big>();
   Reader::Binary<Data::ByteOrder::Big> reader(
-      View::Bytes(bytes.get_data()[0], 12));
+      View::Bytes(bytes.get_view().get_data()[0], 12));
   const auto first = reader.read_u64();
   const auto second = reader.read_u32();
   const auto past_end = reader.read_u32();
@@ -519,19 +519,21 @@ VALIDATION_TEST(CoreBinaryReader, constant_word_io) {
   const U8 expected_little[] = {8, 7, 6, 5, 4, 3, 2, 1, 12, 11, 10, 9};
   const U8 expected_big[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
 
-  EXPECT(Data::compare(little.get_data(), expected_little, 12));
-  EXPECT(Data::compare(big.get_data(), expected_big, 12));
+  EXPECT(Data::compare(little.get_view().get_data(), expected_little, 12));
+  EXPECT(Data::compare(big.get_view().get_data(), expected_big, 12));
   EXPECT(
       Data::compare(
-          word_bytes<Data::ByteOrder::Little>().get_data(), little.get_data(),
-          12));
+          word_bytes<Data::ByteOrder::Little>().get_view().get_data(),
+          little.get_view().get_data(), 12));
   EXPECT(
       Data::compare(
-          word_bytes<Data::ByteOrder::Big>().get_data(), big.get_data(), 12));
+          word_bytes<Data::ByteOrder::Big>().get_view().get_data(),
+          big.get_view().get_data(), 12));
 
   Reader::Binary<Data::ByteOrder::Little> le(
-      View::Bytes(little.get_data()[0], 12));
-  Reader::Binary<Data::ByteOrder::Big> be(View::Bytes(big.get_data()[0], 12));
+      View::Bytes(little.get_view().get_data()[0], 12));
+  Reader::Binary<Data::ByteOrder::Big> be(
+      View::Bytes(big.get_view().get_data()[0], 12));
   le.read_u64().visit(
       [&](U64 value) { EXPECT_EQ(value, U64(0x0102030405060708ULL)); },
       [&] { EXPECT(false); });

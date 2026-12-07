@@ -43,14 +43,14 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
       value.get_size() <= vectorize_limit) [[likely]] {
     Storage::Bytes<vectorize_limit> value_bytes = value;
     Storage::Bytes<vectorize_limit> value_filter;
-    Data::set(value_filter.get_data(), 0xFF, value.get_size());
+    Data::set(value_filter.get_access().get_data(), 0xFF, value.get_size());
 
     const auto first_byte = _mm256_set1_epi8(value[0]);
     const auto last_byte = _mm256_set1_epi8(value[tail_offset]);
-    const auto test_value =
-        _mm256_loadu_si256(Data::cast<const __m256i_u>(value_bytes.get_data()));
+    const auto test_value = _mm256_loadu_si256(
+        Data::cast<const __m256i_u>(value_bytes.get_view().get_data()));
     const auto test_filter = _mm256_loadu_si256(
-        Data::cast<const __m256i_u>(value_filter.get_data()));
+        Data::cast<const __m256i_u>(value_filter.get_access().get_data()));
 
     // Compare the first and last query bytes at 32 candidate offsets. Only
     // offsets matching both endpoints load and compare the complete query.

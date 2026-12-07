@@ -5,12 +5,14 @@
 
 #include "toolchain/compile/allocation.hpp"
 
+#include "perimortem/core/access/vector.hpp"
 #include "perimortem/core/data.hpp"
+#include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Memory::Compile {
 
 // Range provides fixed contiguous working storage to a constant expression.
-// Construction begins every element lifetime. Copies receive independent
+// Construction begins every value lifetime. Copies receive independent
 // storage, while moves preserve the addresses observed before the transfer.
 // Its allocation cannot escape into a runtime value.
 template <typename type>
@@ -22,7 +24,7 @@ class Range {
 
   consteval Range(const Range& rhs) : allocation(rhs.get_size()) {
     for (Count i = 0; i < get_size(); i++) {
-      get_data()[i] = rhs.get_data()[i];
+      allocation.get_data()[i] = rhs.allocation.get_data()[i];
     }
   }
 
@@ -38,7 +40,7 @@ class Range {
     }
 
     for (Count i = 0; i < get_size(); i++) {
-      get_data()[i] = rhs.get_data()[i];
+      allocation.get_data()[i] = rhs.allocation.get_data()[i];
     }
 
     return *this;
@@ -50,16 +52,25 @@ class Range {
   }
 
   consteval auto operator[](Count index) const -> const type& {
-    return get_data()[index];
+    return allocation.get_data()[index];
   }
 
-  consteval auto operator[](Count index) -> type& { return get_data()[index]; }
-
-  constexpr auto get_data() const -> const type* {
-    return allocation.get_data();
+  consteval auto operator[](Count index) -> type& {
+    return allocation.get_data()[index];
   }
 
-  constexpr auto get_data() -> type* { return allocation.get_data(); }
+  constexpr auto get_view() const -> Core::View::Vector<type> {
+    if (get_size() == 0) {
+      return {};
+    }
+
+    return Core::View::Vector<type>(allocation.get_data()[0], get_size());
+  }
+
+  constexpr auto get_access() -> Core::Access::Vector<type> {
+    return Core::Access::Vector<type>(allocation.get_data(), get_size());
+  }
+
   constexpr auto get_size() const -> Count { return allocation.get_capacity(); }
 
  private:

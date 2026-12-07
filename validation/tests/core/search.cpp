@@ -18,7 +18,9 @@ static Harness AlgoSearch = {
 template <Count size>
 auto place_text(Storage::Bytes<size>& source, View::Bytes text, Count location)
     -> void {
-  Data::copy(source.get_data() + location, text.get_data(), text.get_size());
+  Data::copy(
+      source.get_access().get_data() + location, text.get_data(),
+      text.get_size());
 }
 
 template <Count size>

@@ -3,10 +3,8 @@
 
 #pragma once
 
-#include "toolchain/memory/lifetime.hpp"
-
 #include "perimortem/core/data.hpp"
-#include "perimortem/memory/allocator/bibliotheca.hpp"
+#include "perimortem/memory/allocator/thread.hpp"
 #include "perimortem/memory/container/set.hpp"
 
 namespace Perimortem::Memory::Thread {
@@ -17,34 +15,35 @@ namespace Perimortem::Memory::Thread {
 // destruction. Crossing a thread boundary requires copying its keys into
 // Global storage.
 template <typename key_type>
-class Set final : public Container::Set<Set<key_type>, key_type> {
-  using Base = Container::Set<Set<key_type>, key_type>;
-  friend Base;
+class Set final : public Container::Set<key_type, Allocator::Thread> {
 
  public:
   constexpr Set() = default;
   // Capacity construction allocates without creating keys. Explicit
   // construction prevents an integer from silently reserving storage.
   explicit Set(Count reserved_capacity) {
-    Base::ensure_capacity(reserved_capacity);
+    Container::Set<key_type, Allocator::Thread>::ensure_capacity(
+        reserved_capacity);
   }
 
   Set(const Set& rhs)
     requires(__is_constructible(key_type, const key_type&))
   {
-    Base::copy_from(rhs);
+    Container::Set<key_type, Allocator::Thread>::copy_from(rhs);
   }
 
-  constexpr Set(Set&& rhs) { Base::take(Core::Data::take(rhs)); }
+  constexpr Set(Set&& rhs) {
+    Container::Set<key_type, Allocator::Thread>::take(Core::Data::take(rhs));
+  }
 
-  constexpr ~Set() { Base::reset_storage(); }
+  constexpr ~Set() = default;
 
   auto operator=(const Set& rhs) -> Set&
     requires(__is_constructible(key_type, const key_type&))
   {
     if (this != &rhs) {
-      Base::clear();
-      Base::copy_from(rhs);
+      Container::Set<key_type, Allocator::Thread>::clear();
+      Container::Set<key_type, Allocator::Thread>::copy_from(rhs);
     }
 
     return *this;
@@ -52,56 +51,11 @@ class Set final : public Container::Set<Set<key_type>, key_type> {
 
   auto operator=(Set&& rhs) -> Set& {
     if (this != &rhs) {
-      Base::reset_storage();
-      Base::take(Core::Data::take(rhs));
+      Container::Set<key_type, Allocator::Thread>::reset_storage();
+      Container::Set<key_type, Allocator::Thread>::take(Core::Data::take(rhs));
     }
 
     return *this;
-  }
-
- private:
-  static auto allocate(Count requested_bytes) -> Allocation<U8> {
-    static_assert(
-        alignof(key_type) <= Allocator::Bibliotheca::allocation_alignment);
-    return Allocator::Bibliotheca::check_out(requested_bytes);
-  }
-
-  template <typename type, typename factory_type>
-  static constexpr auto construct(type* destination, factory_type factory)
-      -> type& {
-    return Toolchain::Memory::Lifetime::construct<type>(
-        destination, Core::Data::take(factory));
-  }
-
-  // Rehashing constructs each key in uninitialized storage at `destination`.
-  // `source` remains alive in the old Bibliotheca allocation until migration
-  // completes. Move construction completes before that allocation is remitted.
-  // A key that cannot move is copied without changing `source`.
-  template <typename type>
-  static constexpr auto relocate(type* destination, type& source) -> void {
-    if constexpr (__is_constructible(type, type&&)) {
-      construct(
-          destination, [&source] { return type(Core::Data::take(source)); });
-    } else {
-      construct(destination, [&source] { return type(source); });
-    }
-  }
-
-  // Bibliotheca manages raw storage and cannot end key lifetimes.
-  template <typename type>
-  static constexpr auto retire(type* values, Count count) -> void {
-    if constexpr (!__is_trivially_destructible(type)) {
-      for (Count index = 0; index < count; index++) {
-        values[index].~type();
-      }
-    }
-  }
-
-  // The table allocation returns to Bibliotheca after all keys are retired.
-  static auto release(U8* data) -> void {
-    if (data) {
-      Allocator::Bibliotheca::remit(data);
-    }
   }
 };
 

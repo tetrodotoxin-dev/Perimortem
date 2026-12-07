@@ -7,19 +7,12 @@
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Container {
 
-// Set stores unique keys for membership testing without exposing an ordering.
-// The `policy_type` implementation establishes allocation and key lifetime
-// behavior without changing membership or duplicate key semantics.
-//
-// Set uses open addressing with linear probing. One allocation contains packed
-// U32 control hashes followed by an aligned key range. An occupied control sets
-// its high bit. Zero terminates a missing key probe, while a sentinel left by
-// removal keeps the probe active and can be reused by a later insertion. This
-// rejects most hashes without loading key storage. Rehashing at 90% active
-// controls keeps a terminating zero available and purges accumulated sentinels.
+// Set provides unordered membership testing for unique keys. Its allocator
+// supplies storage and controls the lifetime of stored keys.
 //
 // Each key must maintain the hash and equality characteristics it had when it
 // was inserted for its complete lifetime in the Set. Changing either
@@ -29,53 +22,22 @@ namespace Perimortem::Memory::Container {
 //
 // `get_capacity()` reports the total number of keys the Set can hold before
 // crossing the maximum load. The 90% maximum load belongs to the container
-// capability, so every policy derives the same internal bucket count. Calling
-// `ensure_capacity(get_capacity())` never reallocates. The high control bit
-// records occupancy, leaving 31 bits for a power of two bucket index. A
+// capability, so every allocator derives the same internal bucket count.
+// Calling `ensure_capacity(get_capacity())` never reallocates. The high control
+// bit records occupancy, leaving 31 bits for a power of two bucket index. A
 // capacity requiring more than 2^31 buckets terminates instead of wrapping
 // that index. The first nonzero capacity request allocates 16 buckets and later
 // growth doubles the bucket count.
 //
-// The complete implementation remains in this header so additional policy
-// types can provide a separate wrapper and storage operations. Perimortem
-// provides Thread, Global and Managed wrappers.
-//
-// The policy extension contract defines storage and key lifetime transitions
-// through the following required operations:
-//
-//  auto allocate(Count requested_bytes) -> Allocation<U8>
-//
-//    Returns one writable allocation containing at least `requested_bytes`. Its
-//    address satisfies the alignment of U32 and `key_type`. Set stores the
-//    control hashes and aligned keys in that single buffer until `release`.
-//
-//  auto construct(key_type* destination, factory_type factory) -> key_type&
-//
-//    Establishes one current key at `destination` from exactly one call to
-//    `factory`. The destination contains no current key before this operation.
-//
-//  auto relocate(key_type* destination, key_type& source) -> void
-//
-//    Establishes the current key in a replacement allocation. The source
-//    remains accessible until Set subsequently passes it to `retire`.
-//
-//  auto retire(key_type* keys, Count count) -> void
-//
-//    Excludes the current key range from the Set without releasing its
-//    containing allocation. The policy applies its key lifetime rule to that
-//    range.
-//
-//  auto release(U8* data) -> void
-//
-//    Detaches the single allocation after every current key has been retired.
-//    It accepts nullptr when the Set has no allocation.
-//
-// Policies can impose stronger allocation and lifetime invariants through these
-// operations without changing the shared Set contract.
-//
-// The empty representation is guaranteed to be allocation free.
-template <typename policy_type, typename key_type>
-class Set {
+// The empty representation reserves no storage. Allocators supply aligned
+// allocate and deallocate operations together with construct, relocate, destroy
+// and replace for stored values. The container owns the table layout.
+template <typename key_type, typename allocator_type>
+class Set : private allocator_type {
+  static constexpr Count allocation_alignment = alignof(key_type) > alignof(U32)
+                                                    ? alignof(key_type)
+                                                    : alignof(U32);
+
  public:
   auto ensure_capacity(Count requested_capacity) -> void {
     constexpr U32 initial_bucket_count = 16;
@@ -106,7 +68,8 @@ class Set {
   auto insert(const key_type& key) -> Bool
     requires(__is_constructible(key_type, const key_type&))
   {
-    return insert_key(key, [&key] { return key_type(key); });
+    const auto copy_key = [&key] { return key_type(key); };
+    return insert_key(key, copy_key);
   }
 
   // Move constructs a missing key in the Set. Duplicate detection completes
@@ -116,18 +79,23 @@ class Set {
   auto insert(key_type&& key) -> Bool
     requires(__is_constructible(key_type, key_type &&))
   {
-    return insert_key(key, [&key] { return key_type(Core::Data::take(key)); });
+    const auto move_key = [&key] { return key_type(Core::Data::take(key)); };
+    return insert_key(key, move_key);
   }
 
   // Removal marks its bucket as a sentinel so later probes continue to keys
   // displaced by the removed key. A missing key returns False.
   auto remove(const key_type& key) -> Bool {
     const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1) || !is_occupied(hashes[bucket])) {
+    if (bucket == Count(-1)) {
       return False;
     }
 
-    get_policy().retire(keys + bucket, 1);
+    if (!is_occupied(hashes[bucket])) {
+      return False;
+    }
+
+    get_allocator().destroy(keys + bucket, 1);
     mark_sentinel(bucket);
 
     size--;
@@ -144,7 +112,7 @@ class Set {
 
     for (Count bucket = 0; bucket < bucket_count; bucket++) {
       if (is_occupied(hashes[bucket])) {
-        get_policy().retire(keys + bucket, 1);
+        get_allocator().destroy(keys + bucket, 1);
       }
 
       hashes[bucket] = 0;
@@ -154,7 +122,7 @@ class Set {
     active_buckets = 0;
   }
 
-  // Returns the Set to its empty representation. The policy decides when
+  // Returns the Set to its empty representation. The allocator decides when
   // storage detached by this operation can be reclaimed.
   auto reset() -> void { reset_storage(); }
 
@@ -163,7 +131,11 @@ class Set {
   auto find(const key_type& key) const
       -> Core::Storage::Option<const key_type&> {
     const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1) || !is_occupied(hashes[bucket])) {
+    if (bucket == Count(-1)) {
+      return {};
+    }
+
+    if (!is_occupied(hashes[bucket])) {
       return {};
     }
 
@@ -196,11 +168,17 @@ class Set {
 
  protected:
   constexpr Set() = default;
+  // Explicit construction keeps an allocator argument from silently creating
+  // an independent container with its own storage.
+
+  constexpr explicit Set(allocator_type allocator)
+      : allocator_type(Core::Data::take(allocator)) {}
   Set(const Set&) = delete;
   Set(Set&&) = delete;
+
   auto operator=(const Set&) -> Set& = delete;
   auto operator=(Set&&) -> Set& = delete;
-  constexpr ~Set() = default;
+  constexpr ~Set() { reset_storage(); }
 
   auto copy_from(const Set& rhs) -> void
     requires(__is_constructible(key_type, const key_type&))
@@ -233,7 +211,8 @@ class Set {
 
   auto reset_storage() -> void {
     clear();
-    get_policy().release(Core::Data::cast<U8>(hashes));
+    get_allocator().template deallocate<allocation_alignment>(Allocation<U8>(
+        Core::Data::cast<U8>(hashes), allocation_size(bucket_count)));
     hashes = nullptr;
     keys = nullptr;
     bucket_count = 0;
@@ -242,24 +221,28 @@ class Set {
 
   static constexpr auto allocation_size(Count capacity) -> Count {
     const Count offset = key_offset(capacity);
-    if (offset == Count(-1) ||
-        capacity > (Count(-1) - offset) / sizeof(key_type)) {
+    constexpr Count maximum_size = Count(-1);
+    if (offset == maximum_size ||
+        capacity > (maximum_size - offset) / sizeof(key_type)) {
       return Count(-1);
     }
 
     return offset + sizeof(key_type) * capacity;
   }
 
- private:
-  constexpr auto get_policy() -> policy_type& {
-    return *Core::Data::cast<policy_type>(this);
+  constexpr auto get_allocator() -> allocator_type& { return *this; }
+  constexpr auto get_allocator() const -> const allocator_type& {
+    return *this;
   }
 
+ private:
   static constexpr auto capacity_for_bucket_count(U32 count) -> Count {
     return Count(count) - count / 10 - (count % 10 != 0);
   }
 
   constexpr auto requires_rehash() const -> Bool {
+    // Sentinels from removals count toward the load so missing key probes still
+    // reach an empty control. Rehashing recovers the space they occupy.
     return Count(active_buckets) * 10 > Count(bucket_count) * 9;
   }
 
@@ -296,7 +279,7 @@ class Set {
   auto construct_key(Count bucket, U32 hash, factory_type factory) -> void {
     // Reusing a sentinel does not consume another terminating empty control.
     const Bool activates_bucket = hashes[bucket] == 0;
-    get_policy().construct(keys + bucket, Core::Data::take(factory));
+    get_allocator().construct(keys + bucket, Core::Data::take(factory));
     hashes[bucket] = mark_occupied(hash);
     size++;
     if (activates_bucket) {
@@ -307,11 +290,11 @@ class Set {
   auto relocate_key(key_type* destination, key_type& source) -> void {
     // Byte copying begins the lifetime of a trivial key in raw table storage
     // without adding constructor overhead to scalar rehashing. Nontrivial keys
-    // delegate their lifetime transition to the policy.
+    // delegate their lifetime transition to the allocator.
     if constexpr (__is_trivially_copyable(key_type)) {
       Core::Data::copy(Core::Data::cast<U8>(destination), &source);
     } else {
-      get_policy().relocate(destination, source);
+      get_allocator().relocate(destination, source);
     }
   }
 
@@ -333,13 +316,15 @@ class Set {
         return first_sentinel == Count(-1) ? bucket : first_sentinel;
       }
 
-      if (is_occupied(stored_hash) && stored_hash == control_hash &&
-          keys[bucket] == key) {
+      const Bool occupied = is_occupied(stored_hash);
+      if (occupied && stored_hash == control_hash && keys[bucket] == key) {
         return bucket;
       }
 
-      if (!is_occupied(stored_hash) && first_sentinel == Count(-1)) {
-        first_sentinel = bucket;
+      if (!occupied) {
+        if (first_sentinel == Count(-1)) {
+          first_sentinel = bucket;
+        }
       }
 
       bucket = (bucket + 1) & (bucket_count - 1);
@@ -347,11 +332,16 @@ class Set {
   }
 
   auto grow(U32 new_bucket_count) -> void {
+    // Contiguous control hashes reject most probes before loading a key.
+    // Sharing their allocation with the aligned keys keeps table growth and
+    // release to one allocator operation each.
     U32* old_hashes = hashes;
     key_type* old_keys = keys;
     const U32 old_bucket_count = bucket_count;
 
-    auto allocation = get_policy().allocate(allocation_size(new_bucket_count));
+    auto allocation =
+        get_allocator().template allocate<U8, allocation_alignment>(
+            allocation_size(new_bucket_count));
     hashes = Core::Data::cast<U32>(allocation.get_data());
     keys = Core::Data::cast<key_type>(
         allocation.get_data() + key_offset(new_bucket_count));
@@ -373,10 +363,11 @@ class Set {
       hashes[destination] = old_hashes[bucket];
       active_buckets++;
       size++;
-      get_policy().retire(old_keys + bucket, 1);
+      get_allocator().destroy(old_keys + bucket, 1);
     }
 
-    get_policy().release(Core::Data::cast<U8>(old_hashes));
+    get_allocator().template deallocate<allocation_alignment>(Allocation<U8>(
+        Core::Data::cast<U8>(old_hashes), allocation_size(old_bucket_count)));
   }
 
   static constexpr auto key_offset(Count capacity) -> Count {

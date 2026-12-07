@@ -20,7 +20,7 @@ using namespace Toolchain::Validation;
 static Storage::Bytes<1 << 12> io_buffer;
 
 auto fill_buffer() -> void {
-  Count* data = Data::cast<Count>(io_buffer.get_data());
+  Count* data = Data::cast<Count>(io_buffer.get_access().get_data());
   for (Count i = 0; i < io_buffer.get_size() / 8; i++) {
     data[i] = Random::generate();
   }

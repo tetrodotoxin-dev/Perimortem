@@ -123,13 +123,8 @@ class Bytes {
     return View::Bytes(values.source_block[0], literal_size);
   }
 
-  constexpr auto get_data() const -> const U8* { return values.source_block; }
-  constexpr auto get_data() -> U8* { return values.source_block; }
   constexpr auto get_access() -> Access::Bytes {
-    auto return_access = [](Access::Bytes& access) { return access; };
-    auto unreachable = []() -> Access::Bytes { __builtin_unreachable(); };
-    return Access::Bytes::create({values.source_block, literal_size})
-        .visit(return_access, unreachable);
+    return Access::Bytes(values.source_block, literal_size);
   }
 
   constexpr auto hash() const -> U64 {

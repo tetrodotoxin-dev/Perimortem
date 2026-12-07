@@ -38,8 +38,8 @@ static_assert(!__is_constructible(View::Vector<U8>, U8&&, Count));
 static_assert(!__is_constructible(View::Vector<U8>, U8 (&&)[3]));
 static_assert(sizeof(Access::Bytes) == sizeof(perimortem_access_bytes));
 static_assert(alignof(Access::Bytes) == alignof(perimortem_access_bytes));
-static_assert(!__is_constructible(Access::Bytes));
-static_assert(!__is_constructible(Access::Bytes, U8*, Count));
+static_assert(__is_constructible(Access::Bytes));
+static_assert(__is_constructible(Access::Bytes, U8*, Count));
 static_assert(!__is_constructible(Access::Bytes, U8&&, Count));
 static_assert(!__is_constructible(Access::Bytes, U8 (&&)[3]));
 static_assert(sizeof(Identity::Uuid) == sizeof(perimortem_uuid));
@@ -90,18 +90,13 @@ VALIDATION_TEST(CoreAbi, c_records) {
   EXPECT_EQ(view.get_data(), data);
   EXPECT_EQ(view.get_size(), Count(3));
 
-  auto access = Access::Bytes::create(perimortem_test_access(data, 3));
-  ASSERT(access);
-  access.visit(
-      [](Access::Bytes& bytes) {
-        bytes[1].visit([](U8& value) { value = 4; }, []() {});
-      },
-
-      []() {});
+  Access::Bytes access(perimortem_test_access(data, 3));
+  const auto write = [](U8& value) { value = 4; };
+  const auto unavailable = []() {};
+  access[1].visit(write, unavailable);
   EXPECT_EQ(data[1], 4);
-
-  EXPECT_NOT(Access::Bytes::create({nullptr, 0}));
-  EXPECT_NOT(Access::Bytes::create({nullptr, 3}));
+  EXPECT(Access::Bytes(perimortem_access_bytes{nullptr, 0}).is_empty());
+  EXPECT(Access::Bytes(perimortem_access_bytes{nullptr, 3}).is_empty());
 
   Identity::Uuid uuid = perimortem_test_uuid(5, 6);
   EXPECT_EQ(uuid.get_value().high, U64(5));

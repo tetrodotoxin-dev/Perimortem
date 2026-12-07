@@ -22,7 +22,7 @@ static Storage::Bytes<264> hash_buffer;
 
 template <typename byte_array>
 static auto fill_hash(byte_array& target) -> void {
-  Count* data = Data::cast<Count>(target.get_data());
+  Count* data = Data::cast<Count>(target.get_access().get_data());
   for (Count i = 0; i < target.get_size() / 8; i++) {
     data[i] = Random::generate();
   }
@@ -38,7 +38,7 @@ static Harness HashBench = {
 // as part of a hot path and it's not typical to vectorize over a range of a
 // thousand keys in one go.
 VALIDATION_BENCHMARK(HashBench, u32_x8192) {
-  U32 input = Data::cast<U32>(hash_buffer.get_data())[0];
+  U32 input = Data::cast<U32>(hash_buffer.get_view().get_data())[0];
   U64 accumulator = 0;
   for (Count i = 0; i < hash_batch; i++) {
     U64 result = Algorithm::Hash(input).get_value();
@@ -50,7 +50,7 @@ VALIDATION_BENCHMARK(HashBench, u32_x8192) {
 }
 
 VALIDATION_BENCHMARK(HashBench, u64_x8192) {
-  U64 input = Data::cast<U64>(hash_buffer.get_data())[0];
+  U64 input = Data::cast<U64>(hash_buffer.get_view().get_data())[0];
   U64 accumulator = 0;
   for (Count i = 0; i < hash_batch; i++) {
     U64 result = Algorithm::Hash(input).get_value();

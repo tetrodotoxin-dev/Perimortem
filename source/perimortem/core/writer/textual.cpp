@@ -129,8 +129,10 @@ constexpr auto write_decimal(
   while (magnitude >= 10) {
     auto two_digits = Count(magnitude % 100) << 1;
     magnitude /= 100;
-    output_digits[digit_position] = digit_buffer.get_data()[two_digits + 1];
-    output_digits[digit_position - 1] = digit_buffer.get_data()[two_digits];
+    output_digits[digit_position] =
+        digit_buffer.get_view().get_data()[two_digits + 1];
+    output_digits[digit_position - 1] =
+        digit_buffer.get_view().get_data()[two_digits];
     digit_position -= 2;
   }
 

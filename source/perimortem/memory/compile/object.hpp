@@ -5,7 +5,9 @@
 
 #include "toolchain/compile/allocation.hpp"
 
+#include "perimortem/core/access/vector.hpp"
 #include "perimortem/core/data.hpp"
+#include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Memory::Compile {
 
@@ -27,9 +29,9 @@ class Object {
   }
 
   consteval Object(const Object& rhs) {
-    if (rhs.get_data()) {
+    if (rhs.allocation.get_data()) {
       allocation = Toolchain::Compile::Allocation<type>(1);
-      *allocation.get_data() = *rhs.get_data();
+      *allocation.get_data() = *rhs.allocation.get_data();
     }
   }
 
@@ -41,7 +43,7 @@ class Object {
       return *this;
     }
 
-    if (!rhs.get_data()) {
+    if (!rhs.allocation.get_data()) {
       allocation = Toolchain::Compile::Allocation<type>();
       return *this;
     }
@@ -50,7 +52,7 @@ class Object {
       allocation = Toolchain::Compile::Allocation<type>(1);
     }
 
-    *allocation.get_data() = *rhs.get_data();
+    *allocation.get_data() = *rhs.allocation.get_data();
     return *this;
   }
 
@@ -59,11 +61,18 @@ class Object {
     return *this;
   }
 
-  constexpr auto get_data() const -> const type* {
-    return allocation.get_data();
+  constexpr auto get_view() const -> Core::View::Vector<type> {
+    if (!allocation.get_data()) {
+      return {};
+    }
+
+    return Core::View::Vector<type>(allocation.get_data()[0], 1);
   }
 
-  constexpr auto get_data() -> type* { return allocation.get_data(); }
+  constexpr auto get_access() -> Core::Access::Vector<type> {
+    return Core::Access::Vector<type>(
+        allocation.get_data(), allocation.get_capacity());
+  }
 
  private:
   Toolchain::Compile::Allocation<type> allocation;

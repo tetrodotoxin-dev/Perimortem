@@ -13,6 +13,27 @@ using namespace Toolchain::Validation;
 
 static Harness CoreAccess = {.name = "Core::Access"};
 
+static_assert(Access::Bytes(nullptr, Count(-1)).get_size() == 0);
+static_assert(Access::Vector<S32>(nullptr, Count(-1)).get_size() == 0);
+
+VALIDATION_TEST(CoreAccess, empty_ranges) {
+  Access::Bytes bytes(nullptr, 8);
+  EXPECT(bytes.is_empty());
+  EXPECT_EQ(bytes.get_size(), Count(0));
+  EXPECT(bytes.get_data() == nullptr);
+  EXPECT(bytes.get_view().is_empty());
+  EXPECT(bytes.slice(0).is_empty());
+  EXPECT_NOT(bytes[0]);
+
+  Access::Vector<U32> values(nullptr, 8);
+  EXPECT(values.is_empty());
+  EXPECT_EQ(values.get_size(), Count(0));
+  EXPECT(values.get_data() == nullptr);
+  EXPECT(values.get_view().is_empty());
+  EXPECT(values.slice(0).is_empty());
+  EXPECT_NOT(values[0]);
+}
+
 VALIDATION_TEST(CoreAccess, bounds_vector) {
   S32 values[3] = {1, 2, 3};
   Access::Vector<S32> access(values);
@@ -29,8 +50,8 @@ VALIDATION_TEST(CoreAccess, bounds_vector) {
   EXPECT(empty.get_data() == &empty_value);
   EXPECT_NOT(empty[0]);
 
-  EXPECT_NOT(Access::Vector<S32>::create(nullptr, 0));
-  EXPECT_NOT(Access::Vector<S32>::create(nullptr, 3));
+  EXPECT(Access::Vector<S32>(nullptr, 0).is_empty());
+  EXPECT(Access::Vector<S32>(nullptr, 3).is_empty());
 }
 
 VALIDATION_TEST(CoreAccess, bounds_bytes) {
@@ -49,8 +70,8 @@ VALIDATION_TEST(CoreAccess, bounds_bytes) {
   EXPECT(empty.get_data() == &empty_value);
   EXPECT_NOT(empty[0]);
 
-  EXPECT_NOT(Access::Bytes::create({nullptr, 0}));
-  EXPECT_NOT(Access::Bytes::create({nullptr, 3}));
+  EXPECT(Access::Bytes(perimortem_access_bytes{nullptr, 0}).is_empty());
+  EXPECT(Access::Bytes(perimortem_access_bytes{nullptr, 3}).is_empty());
 }
 
 VALIDATION_TEST(CoreAccess, embedded_empty_storage) {
