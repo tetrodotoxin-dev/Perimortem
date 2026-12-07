@@ -8,7 +8,8 @@
 #endif
 
 #ifdef TOOLCHAIN_WINDOWS
-#include <windows.h>
+#include <memoryapi.h>
+#include <sdkddkver.h>
 #endif
 
 #ifdef TOOLCHAIN_LINUX
@@ -211,35 +212,36 @@ static_assert(sizeof(Slab) == 64);
 // Filling one cache line preserves the slab's 64 byte alignment for the corpus
 // stored immediately after each Preface.
 class Preface {
-  friend Allocator::Bibliotheca;
-
  public:
-  auto get_usable_bytes() const -> Count { return block_size; }
+  auto get_usable_bytes() const -> Count {
+    return Count(1) << (archive_index + min_radix);
+  }
 
- private:
-  // Counts active reservations that must be remitted before reuse.
-  U64 reservations;
-  // Records the byte capacity published through Allocation and excludes the
-  // Preface header.
-  U64 block_size;
-  // Links blocks only while they reside on a size class free list.
-  Preface* next;
+  // The reservation count and the next pointer are mutually exclusive states so
+  // we can safely use a union here to both shrink the size and save on clearing
+  // values manually.
+  union {
+    // Counts active reservations that must be remitted before reuse.
+    U64 reservations;
+    // Links blocks only while they reside on a size class free list.
+    Preface* next;
+  };
+
   // The archive index is an invariant of the block so store it in the header.
-  U64 archive_index;
+  U32 archive_index;
 
 #ifndef NDEBUG
 
-  U64 block_stamp;
-  [[maybe_unused]] U64 reserved[3];
+  U32 block_stamp;
 
 #else
 
-  [[maybe_unused]] U64 reserved[4];
+  [[maybe_unused]] U32 reserved;
 
 #endif
 };
 
-static_assert(sizeof(Preface) == 64);
+static_assert(sizeof(Preface) == 16);
 static_assert(sizeof(Preface) == Allocator::Bibliotheca::allocation_alignment);
 
 class Archive {
@@ -352,7 +354,14 @@ constexpr auto archive_page_width(U8 index) -> Count {
   return Count(1) << index;
 }
 
-// The preface fills the cache line immediately before the allocation.
+// The actual data starts 16 bytes after the allocation start so any valid
+// Bibliotheca pointer can fetch the preface by under reading the actual
+// pointer.
+//
+// If an invalid block is ever returned to the Bibliotheca this is where the
+// code is most likely to SEGFAULT. Since reading any part of the header risks
+// casuing a SEGFAULT one idea would be to make sure the pointer is at least in
+// the range of a valid block since we know all the valid address ranges.
 auto corpus_to_preface(U8* entry) -> Preface* {
   return Data::cast<Preface>(entry) - 1;
 }
@@ -401,10 +410,8 @@ auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
 
     // A new block remembers its archive for `remit` and begins with one
     // reservation. Usable capacity excludes the Preface stored before it.
-    entry->archive_index = archive_index;
+    entry->archive_index = U32(archive_index);
     entry->reservations = 1;
-    entry->block_size = actual_bytes - sizeof(Preface);
-    entry->next = nullptr;
     return Allocation(preface_to_corpus(entry), entry->get_usable_bytes());
   }
 
@@ -415,7 +422,6 @@ auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
   // A free list entry retains its class and capacity. Clear its link and
   // restore one reservation before publishing the corpus again.
   entry->reservations = 1;
-  entry->next = nullptr;
   return Allocation(preface_to_corpus(entry), entry->get_usable_bytes());
 }
 

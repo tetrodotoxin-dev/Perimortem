@@ -19,10 +19,10 @@ namespace Perimortem::Memory::Allocator {
 //
 class Bibliotheca {
  public:
-  // Every corpus begins after one cache line sized Preface. Slab pages preserve
-  // that boundary, so returned pointers support values with alignment no
-  // greater than 64 bytes.
-  static constexpr auto allocation_alignment = 64;
+  // Blocks and their headers advance in multiples of sixteen bytes. Storage
+  // policies reserve alignment padding when their values need a stronger
+  // boundary, keeping ordinary blocks free of that extra cost.
+  static constexpr auto allocation_alignment = 16;
 
   using Allocation = Perimortem::Memory::Allocation<U8>;
 
