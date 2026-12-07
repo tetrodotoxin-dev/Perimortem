@@ -120,15 +120,9 @@ auto Reader::Serial::read() -> Value {
 }
 
 auto Reader::Serial::read_value() -> S64 {
-  // Attribute failures from the shared decoder to the typed operation the
-  // caller invoked rather than its internal `read` helper.
-  auto attribution = Diagnostics::Log::set_attribution();
   return read().get_value();
 }
 
 auto Reader::Serial::read_blob() -> View::Bytes {
-  // Attribute failures from the shared decoder to the typed operation the
-  // caller invoked rather than its internal `read` helper.
-  auto attribution = Diagnostics::Log::set_attribution();
   return read().get_view();
 }

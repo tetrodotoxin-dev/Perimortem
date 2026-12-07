@@ -7,7 +7,8 @@
 #include <stdlib.h>
 
 #ifdef TOOLCHAIN_WINDOWS
-#include <windows.h>
+#include <sdkddkver.h>
+#include <synchapi.h>
 #else
 #include <pthread.h>
 #endif

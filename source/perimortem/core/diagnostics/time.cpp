@@ -4,7 +4,8 @@
 #include "perimortem/core/diagnostics/time.hpp"
 
 #ifdef TOOLCHAIN_WINDOWS
-#include <windows.h>
+#include <profileapi.h>
+#include <sdkddkver.h>
 #else
 #include <time.h>
 #endif
@@ -22,19 +23,27 @@ auto Diagnostics::Time::now() -> Diagnostics::Time {
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  LARGE_INTEGER counter, frequency;
-  QueryPerformanceCounter(&counter);
-  QueryPerformanceFrequency(&frequency);
-
-  const U64 ticks = U64(counter.QuadPart);
-  const U64 rate = U64(frequency.QuadPart);
+  // Windows documents that performance frequency "is fixed at system boot and
+  // is consistent across all processors."
+  //
+  // Run a single static check to get the value once and then cache it across
+  // threads.
+  static U64 tick_rate = []() {
+    LARGE_INTEGER frequency;
+    QueryPerformanceFrequency(&frequency);
+    return U64(frequency.QuadPart);
+  }();
 
   // Scale the whole seconds and remaining ticks separately. Multiplying the
   // complete performance counter by one billion would overflow after a long
   // host uptime even when the final nanosecond position remains representable.
+  LARGE_INTEGER counter;
+  QueryPerformanceCounter(&counter);
+
+  const U64 ticks = U64(counter.QuadPart);
   return from_nanoseconds(
-      ticks / rate * nanoseconds_per_second +
-      ticks % rate * nanoseconds_per_second / rate);
+      ticks / tick_rate * nanoseconds_per_second +
+      ticks % tick_rate * nanoseconds_per_second / tick_rate);
 
 #else
 

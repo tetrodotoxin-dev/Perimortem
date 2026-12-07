@@ -153,7 +153,8 @@ class Sort {
     auto introsort = [&](this auto&& self, type* partition,
                          Count partition_size, Count depth) -> void {
       while (partition_size > insertion_sort_cutoff) {
-        if (depth-- == 0) {
+        depth -= 1;
+        if (depth == 0) {
           heap_sort(partition, partition_size);
           return;
         }

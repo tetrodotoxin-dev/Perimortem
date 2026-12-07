@@ -18,9 +18,9 @@ class Time {
   // positions. Conversions preserve fractional units instead of truncating
   // subsecond precision.
   class Duration {
-    friend Time;
-
    public:
+    constexpr Duration(U64 nanoseconds) : nanosecond_delta(nanoseconds) {}
+
     constexpr auto convert_to_nanoseconds() const -> U64 {
       return nanosecond_delta;
     }
@@ -38,8 +38,6 @@ class Time {
     }
 
    private:
-    constexpr Duration(U64 nanoseconds) : nanosecond_delta(nanoseconds) {}
-
     U64 nanosecond_delta;
   };
 
