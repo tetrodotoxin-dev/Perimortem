@@ -78,10 +78,10 @@ auto Container::Bytes<policy_type>::copy(View::Bytes view) -> void {
     return;
   }
 
-  // `view` may address this allocation. Retained storage uses `memmove` for
+  // `view` may address this allocation. Retained storage uses Data::move for
   // overlap, while growth fills the new block before releasing the old source.
   if (view.get_size() <= capacity) {
-    memmove(source_block, view.get_data(), view.get_size());
+    Data::move(source_block, view.get_data(), view.get_size());
   } else {
     const Count requested_capacity =
         policy_type::next_capacity(capacity, view.get_size());
@@ -166,7 +166,7 @@ auto Container::Bytes<policy_type>::reframe(S64 start, Count new_size) -> void {
   if (copied_size) {
     // Move retained values before clearing padding because a negative start can
     // shift source values into the range that becomes leading zeros.
-    memmove(
+    Data::move(
         source_block + destination_start, source_block + source_start,
         copied_size);
   }

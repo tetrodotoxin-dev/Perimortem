@@ -10,7 +10,6 @@
 
 using namespace Perimortem::Core;
 
-constexpr auto native_endian = Data::ByteOrder::Native;
 constexpr auto stream_endian = Data::ByteOrder::Little;
 
 constexpr auto negate_flag = 0x10;
@@ -48,22 +47,17 @@ auto Reader::Serial::read() -> Value {
     magnitude = source[cursor];
     break;
   case 2: {
-    U16 actual_bytes;
-    memcpy(&actual_bytes, data + cursor, sizeof(U16));
-    magnitude = Data::ensure_endian<stream_endian, native_endian>(actual_bytes);
+    magnitude = Data::read<stream_endian, U16>(data + cursor);
     break;
   }
 
   case 4: {
-    U32 actual_bytes;
-    memcpy(&actual_bytes, data + cursor, sizeof(U32));
-    magnitude = Data::ensure_endian<stream_endian, native_endian>(actual_bytes);
+    magnitude = Data::read<stream_endian, U32>(data + cursor);
     break;
   }
 
   case 8:
-    memcpy(&magnitude, data + cursor, sizeof(U64));
-    magnitude = Data::ensure_endian<stream_endian, native_endian>(magnitude);
+    magnitude = Data::read<stream_endian, U64>(data + cursor);
     break;
   default: {
     Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);

@@ -92,28 +92,14 @@ class Binary {
            read_size <= source.get_size() - cursor;
   }
 
-  // Constant evaluation cannot load an integer through a byte pointer. Build
-  // it from the stream's bytes there, while runtime reads retain memcpy for
-  // packed input that may begin at an unaligned address.
   template <typename T, typename storage_type = T>
   constexpr auto read_value() -> Storage::Option<T> {
     if (!check_buffer_overruns(sizeof(storage_type))) {
       return Storage::Option<T>();
     }
 
-    storage_type value = 0;
-    if consteval {
-      for (Count i = 0; i < sizeof(storage_type); ++i) {
-        const Count shift = stream_endian == Data::ByteOrder::Little
-                                ? i * 8
-                                : (sizeof(storage_type) - i - 1) * 8;
-        value |= storage_type(source.get_data()[cursor + i]) << shift;
-      }
-    } else {
-      memcpy(&value, source.get_data() + cursor, sizeof(storage_type));
-      value =
-          Data::ensure_endian<stream_endian, Data::ByteOrder::Native>(value);
-    }
+    const storage_type value = Data::read<stream_endian, storage_type>(
+        source.get_data() + cursor);
 
     cursor += sizeof(storage_type);
     return Data::bit_cast<T>(value);

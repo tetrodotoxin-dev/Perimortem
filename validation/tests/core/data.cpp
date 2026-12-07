@@ -64,6 +64,29 @@ VALIDATION_TEST(CoreData, copy) {
   EXPECT_EQ(empty, nullptr);
 }
 
+VALIDATION_TEST(CoreData, move) {
+  U8 right[] = {1, 2, 3, 4, 5};
+  Data::move(right + 1, right, Count(4));
+
+  U8 left[] = {1, 2, 3, 4, 5};
+  Data::move(left, left + 1, Count(4));
+
+  const U8* no_source = nullptr;
+  auto* empty = Data::move(nullptr, no_source, Count(0));
+
+  EXPECT_EQ(right[0], U8(1));
+  EXPECT_EQ(right[1], U8(1));
+  EXPECT_EQ(right[2], U8(2));
+  EXPECT_EQ(right[3], U8(3));
+  EXPECT_EQ(right[4], U8(4));
+  EXPECT_EQ(left[0], U8(2));
+  EXPECT_EQ(left[1], U8(3));
+  EXPECT_EQ(left[2], U8(4));
+  EXPECT_EQ(left[3], U8(5));
+  EXPECT_EQ(left[4], U8(5));
+  EXPECT_EQ(empty, nullptr);
+}
+
 VALIDATION_TEST(CoreData, packed_integers) {
   const U8 byte[] = {0xD6};
   alignas(8) const U8 little_bytes[] = {0, 0x18, 0xFC};

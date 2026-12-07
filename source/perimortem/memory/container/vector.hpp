@@ -163,7 +163,9 @@ class Vector {
         if consteval {
           get_policy().replace(source_block + index, source_block[last_index]);
         } else {
-          memcpy(source_block + index, source_block + last_index, sizeof(type));
+          Core::Data::copy(
+              Core::Data::cast<U8>(source_block + index),
+              source_block + last_index);
         }
       }
     } else {
@@ -196,9 +198,9 @@ class Vector {
             get_policy().replace(source_block + shift, source_block[shift + 1]);
           }
         } else {
-          memmove(
-              source_block + index, source_block + index + 1,
-              sizeof(type) * (last_index - index));
+          Core::Data::move(
+              Core::Data::cast<U8>(source_block + index),
+              source_block + index + 1, last_index - index);
         }
       }
     } else {
@@ -287,7 +289,9 @@ class Vector {
                 source_block + index, source_block[start + index]);
           }
         } else {
-          memmove(source_block, source_block + start, sizeof(type) * retained);
+          Core::Data::move(
+              Core::Data::cast<U8>(source_block), source_block + start,
+              retained);
         }
       } else {
         for (Count index = 0; index < retained; index++) {
@@ -504,7 +508,7 @@ class Vector {
           get_policy().relocate(destination + index, source[index]);
         }
       } else {
-        memcpy(destination, source, sizeof(type) * count);
+        Core::Data::copy(Core::Data::cast<U8>(destination), source, count);
       }
     } else {
       for (Count index = 0; index < count; index++) {

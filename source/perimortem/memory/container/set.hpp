@@ -309,7 +309,7 @@ class Set {
     // without adding constructor overhead to scalar rehashing. Nontrivial keys
     // delegate their lifetime transition to the policy.
     if constexpr (__is_trivially_copyable(key_type)) {
-      memcpy(destination, &source, sizeof(key_type));
+      Core::Data::copy(Core::Data::cast<U8>(destination), &source);
     } else {
       get_policy().relocate(destination, source);
     }

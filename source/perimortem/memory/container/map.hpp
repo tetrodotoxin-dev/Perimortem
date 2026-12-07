@@ -454,7 +454,7 @@ class Map {
     // without adding constructor overhead to scalar rehashing. Nontrivial
     // buckets delegate their lifetime transition to the policy.
     if constexpr (__is_trivially_copyable(Bucket)) {
-      memcpy(destination, &source, sizeof(Bucket));
+      Core::Data::copy(Core::Data::cast<U8>(destination), &source);
     } else {
       get_policy().relocate(destination, source);
     }

@@ -5,11 +5,6 @@
 
 #include "toolchain/toolchain.hpp"
 
-// The target C runtime supplies these declarations, including their import and
-// exception specifications. Clang recognizes the same memory intrinsics without
-// redeclaring a different C boundary in each host configuration.
-#include <string.h>
-
 namespace Perimortem::Core {
 
 // Data provides storage neutral operations over object representations. These
@@ -86,7 +81,7 @@ class Data {
   template <typename storage_type>
   static auto copy(U8* dest, const storage_type* src) -> storage_type* {
     return reinterpret_cast<storage_type*>(
-        memcpy(dest, src, U64(sizeof(storage_type))));
+        __builtin_memcpy(dest, src, U64(sizeof(storage_type))));
   }
 
   // Copies `count` consecutive object representations. A zero count performs
@@ -99,7 +94,22 @@ class Data {
     }
 
     return reinterpret_cast<storage_type*>(
-        memcpy(dest, src, U64(sizeof(storage_type)) * count));
+        __builtin_memcpy(dest, src, U64(sizeof(storage_type)) * count));
+  }
+
+  // Moves trivially copyable values between ranges that may overlap. Source
+  // bytes are preserved until copied, so shifting values cannot overwrite
+  // unread input. A zero count leaves both ranges untouched.
+  template <typename storage_type>
+    requires(__is_trivially_copyable(storage_type))
+  static auto move(U8* dest, const storage_type* src, Count count)
+      -> storage_type* {
+    if (count == 0) {
+      return reinterpret_cast<storage_type*>(dest);
+    }
+
+    return reinterpret_cast<storage_type*>(
+        __builtin_memmove(dest, src, U64(sizeof(storage_type)) * count));
   }
 
   // Copies one value's object representation into caller supplied storage.
@@ -107,11 +117,11 @@ class Data {
     requires(!__is_pointer(storage_type))
   static auto copy(U8* dest, storage_type src) -> storage_type* {
     return reinterpret_cast<storage_type*>(
-        memcpy(dest, &src, U64(sizeof(storage_type))));
+        __builtin_memcpy(dest, &src, U64(sizeof(storage_type))));
   }
 
   static auto set(U8* dest, U8 value, Count count = 1) -> void {
-    memset(dest, value, count);
+    __builtin_memset(dest, value, count);
   }
 
   // Returns an rvalue reference to `source`. Move construction or assignment
@@ -143,7 +153,8 @@ class Data {
 
       return true;
     } else {
-      return memcmp(dest, src, U64(sizeof(storage_type)) * count) == 0;
+      return __builtin_memcmp(dest, src, U64(sizeof(storage_type)) * count) ==
+             0;
     }
   }
 
@@ -197,7 +208,7 @@ class Data {
 
         return value;
       } else {
-        memcpy(&value, source_data, sizeof(storage_type));
+        __builtin_memcpy(&value, source_data, sizeof(storage_type));
         return ensure_endian<source, ByteOrder::Native>(value);
       }
     }
@@ -221,9 +232,9 @@ class Data {
   static constexpr auto swap(type& a, type& b) -> void {
     if !consteval {
       alignas(alignof(type)) U8 forgetful[sizeof(type)];
-      memcpy(&forgetful, &a, sizeof(type));
-      memcpy((void*)&a, &b, sizeof(type));
-      memcpy((void*)&b, &forgetful, sizeof(type));
+      __builtin_memcpy(&forgetful, &a, sizeof(type));
+      __builtin_memcpy((void*)&a, &b, sizeof(type));
+      __builtin_memcpy((void*)&b, &forgetful, sizeof(type));
     } else {
       auto temp = a;
       a = b;
