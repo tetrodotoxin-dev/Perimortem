@@ -34,6 +34,13 @@ class Thread {
   Thread(const Thread&) = delete;
   auto operator=(const Thread&) -> Thread& = delete;
 
+  // Reports online logical processors as a hint for sizing concurrent work.
+  // The count is at least one. A host that cannot report a positive count
+  // supplies one. Effective parallelism still depends on process affinity,
+  // host quotas and system load. The observation reserves no processor and
+  // can change between calls.
+  static EXPORTED(PERIMORTEM) auto capacity() -> Count;
+
   // Starts one native thread and invokes `function` once. Taking a function
   // reference makes a callable callback an input invariant rather than a
   // runtime failure. `StartFailure::HostRejected` reports that the native

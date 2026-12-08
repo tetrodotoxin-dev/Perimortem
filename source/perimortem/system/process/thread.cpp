@@ -5,10 +5,19 @@
 
 #ifdef TOOLCHAIN_WINDOWS
 #include <process.h>
-#include <windows.h>
+#include <sdkddkver.h>
+#include <windef.h>
+
+// GetActiveProcessorCount observes all processor groups without allocating.
+// GetLogicalProcessorInformationEx instead requires a variable sized buffer
+// and topology traversal for this query. The direct count is in winbase.h.
+#include <winbase.h>
 #else
 #include <pthread.h>
 #include <sched.h>
+#ifdef TOOLCHAIN_LINUX
+#include <unistd.h>
+#endif
 #endif
 
 #include "perimortem/core/data.hpp"
@@ -18,6 +27,7 @@
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/writer/textual.hpp"
 #include "perimortem/memory/allocator/bibliotheca.hpp"
+#include "perimortem/serialization/encodings/utf8.hpp"
 
 #ifndef TOOLCHAIN_WINDOWS
 
@@ -30,6 +40,7 @@ static_assert(
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Perimortem::System;
+using namespace Perimortem::Serialization;
 
 #ifdef TOOLCHAIN_WINDOWS
 
@@ -66,15 +77,28 @@ static auto set_system_thread_name(View::Bytes name) -> void {
 #ifdef TOOLCHAIN_WINDOWS
 
   // Diagnostics retain the complete UTF-8 name. The debugger receives a
-  // bounded UTF-16 prefix so native naming requires no additional allocation.
-  wchar_t native_name[256];
-  const S32 size = name.get_size() < 256 ? S32(name.get_size()) : 255;
-  const S32 written = MultiByteToWideChar(
-      CP_UTF8, MB_ERR_INVALID_CHARS, Data::cast<char>(name.get_data()), size,
-      native_name, 255);
-  if (written) {
-    native_name[written] = 0;
-    SetThreadDescription(GetCurrentThread(), native_name);
+  // bounded prefix converted in temporary Arena storage.
+  const Count byte_size = name.get_size();
+  Count prefix_size = byte_size < 255 ? byte_size : Count(255);
+  if (prefix_size < byte_size) {
+    // Clipping may stop inside a scalar. Exclude that complete scalar so the
+    // decoder can still validate the prefix used for the debugger's name.
+    while (prefix_size > 0 && (name[prefix_size] & 0xC0) == 0x80) {
+      --prefix_size;
+    }
+  }
+
+  Allocator::Arena arena;
+  const auto encode = [&](const Encodings::Utf8& text) -> View::Vector<U16> {
+    return text.to_utf16(arena);
+  };
+
+  const auto invalid = []() -> View::Vector<U16> { return {}; };
+  const auto encoded =
+      Encodings::Utf8::decode(name.slice(0, prefix_size)).visit(encode, invalid);
+  if (!encoded.is_empty()) {
+    SetThreadDescription(
+        GetCurrentThread(), Data::bit_cast<PCWSTR>(encoded.get_data()));
   }
 
 #elifdef TOOLCHAIN_LINUX
@@ -84,7 +108,8 @@ static auto set_system_thread_name(View::Bytes name) -> void {
   // a clipped prefix terminated.
   Storage::Bytes<16> native_name(name);
   native_name[15] = 0;
-  pthread_setname_np(pthread_self(), Data::cast<char>(native_name.get_data()));
+  pthread_setname_np(
+      pthread_self(), Data::cast<char>(native_name.get_view().get_data()));
 
 #endif
 }
@@ -104,14 +129,12 @@ class ThreadInitializer {
 
 #ifdef TOOLCHAIN_WINDOWS
 
-    handle = _beginthreadex(
-        nullptr, 0,
-        [](void* initializer) -> U32 {
-          dispatch(initializer);
-          return 0;
-        },
+    const auto start_thread = [](void* initializer) -> U32 {
+      dispatch(initializer);
+      return 0;
+    };
 
-        this, 0, nullptr);
+    handle = _beginthreadex(nullptr, 0, start_thread, this, 0, nullptr);
 
     const bool failed = handle == 0;
 
@@ -146,11 +169,9 @@ class ThreadInitializer {
   ThreadInitializer(const ThreadInitializer&) = delete;
   auto operator=(const ThreadInitializer&) -> ThreadInitializer& = delete;
 
- private:
-  friend class Process::Thread;
-
   auto has_started() const -> Bool { return started; }
 
+ private:
   auto mark_initialized() -> void {
     __atomic_store_n(&initialized.value, True.value, __ATOMIC_RELEASE);
   }
@@ -246,13 +267,16 @@ auto Process::Thread::join() -> void {
   HANDLE native_thread = Data::bit_cast<HANDLE>(handle);
   const auto waited = WaitForSingleObject(native_thread, INFINITE);
   const Bool joined = waited == WAIT_OBJECT_0;
-  if (joined && !CloseHandle(native_thread)) {
-    const U32 close_error = GetLastError();
-    Diagnostics::Message<256> failure(Diagnostics::Log::Level::Error);
-    failure << "Process::Thread finished its callback but could not release "
-               "the native handle. Execution can continue, but the handle may "
-               "remain until process exit. error="_view
-            << close_error;
+  if (joined) {
+    const Bool closed = CloseHandle(native_thread);
+    if (!closed) [[unlikely]] {
+      const U32 close_error = GetLastError();
+      Diagnostics::Message<256> failure(Diagnostics::Log::Level::Error);
+      failure << "Process::Thread finished its callback but could not release "
+                 "the native handle. Execution can continue, but the handle may "
+                 "remain until process exit. error="_view
+              << close_error;
+    }
   }
 
   const U64 join_error = waited == WAIT_FAILED ? GetLastError() : U64(waited);
@@ -287,4 +311,23 @@ auto Process::Thread::join() -> void {
 
   handle = 0;
   active = False;
+}
+
+auto Process::Thread::capacity() -> Count {
+
+#ifdef TOOLCHAIN_WINDOWS
+
+  const auto count = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+  return count > 0 ? Count(count) : Count(1);
+
+#elifdef TOOLCHAIN_LINUX
+
+  const auto count = sysconf(_SC_NPROCESSORS_ONLN);
+  return count > 0 ? Count(count) : Count(1);
+
+#else
+
+  return 1;
+
+#endif
 }

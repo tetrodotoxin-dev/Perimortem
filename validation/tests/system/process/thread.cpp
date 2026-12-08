@@ -102,3 +102,8 @@ VALIDATION_TEST(SystemProcessThread, move_transfers_join) {
   EXPECT_EQ(Log::captured_count(), Count(2));
   EXPECT_EQ(Log::captured_message(), "Process::Thread completed."_view);
 }
+
+VALIDATION_TEST(SystemProcessThread, capacity_is_a_nonzero_scheduling_hint) {
+  static_assert(__is_same(decltype(Process::Thread::capacity()), Count));
+  EXPECT(Process::Thread::capacity() >= Count(1));
+}

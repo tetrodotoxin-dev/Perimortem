@@ -8,7 +8,8 @@
 #endif
 #ifdef TOOLCHAIN_WINDOWS
 #include <intrin.h>
-#include <windows.h>
+#include <sdkddkver.h>
+#include <sysinfoapi.h>
 #endif
 #ifdef TOOLCHAIN_LINUX
 #include <cpuid.h>
