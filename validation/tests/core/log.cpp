@@ -60,7 +60,8 @@ static auto last_entry() -> View::Bytes {
     return View::Bytes();
   }
 
-  return View::Bytes(event.message.get_data()[0], event.message_size);
+  return View::Bytes(
+      event.message.get_view().get_data()[0], event.message_size);
 }
 
 static auto prior_entry() -> View::Bytes {
@@ -69,7 +70,8 @@ static auto prior_entry() -> View::Bytes {
     return View::Bytes();
   }
 
-  return View::Bytes(event.message.get_data()[0], event.message_size);
+  return View::Bytes(
+      event.message.get_view().get_data()[0], event.message_size);
 }
 
 static auto contains(View::Bytes haystack, View::Bytes message) -> Bool {

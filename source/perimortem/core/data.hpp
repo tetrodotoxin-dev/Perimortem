@@ -3,8 +3,9 @@
 
 #pragma once
 
-#include "perimortem/core/data.h"
 #include "toolchain/toolchain.hpp"
+
+#include "perimortem/core/data.h"
 
 namespace Perimortem::Core {
 

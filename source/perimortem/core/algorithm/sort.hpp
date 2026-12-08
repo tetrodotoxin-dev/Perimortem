@@ -71,8 +71,8 @@ class Sort {
       return branchless_median_three(data, a, b, c);
     };
 
-    auto heapify_max = [&exchange](type* partition, Count size,
-                                  Count root_index) -> void {
+    auto heapify_max =
+        [&exchange](type* partition, Count size, Count root_index) -> void {
       auto left = 2 * root_index + 1;
       while (left < size) {
         auto largest = left;
@@ -94,8 +94,8 @@ class Sort {
     // Introsort switches a partition to heapsort when its depth budget is
     // exhausted. Heapsort is used since it guarantees O(n log n) work even
     // after pathological pivot choices and only requires stack memory.
-    auto heap_sort = [&heapify_max, &exchange](type* partition, Count size)
-        -> void {
+    auto heap_sort = [&heapify_max, &exchange](
+                         type* partition, Count size) -> void {
       for (Count i = size / 2; i > 0; i--) {
         heapify_max(partition, size, i - 1);
       }
@@ -125,8 +125,9 @@ class Sort {
       }
     };
 
-    auto quick_partition = [&exchange](type* partition, Count partition_size,
-                                      Count pivot_index) -> Count {
+    auto quick_partition = [&exchange](
+                               type* partition, Count partition_size,
+                               Count pivot_index) -> Count {
       exchange(partition[pivot_index], partition[partition_size - 1]);
 
       Count new_pivot = 0;

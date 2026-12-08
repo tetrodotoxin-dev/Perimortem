@@ -98,8 +98,8 @@ class Binary {
       return Storage::Option<T>();
     }
 
-    const storage_type value = Data::read<stream_endian, storage_type>(
-        source.get_data() + cursor);
+    const storage_type value =
+        Data::read<stream_endian, storage_type>(source.get_data() + cursor);
 
     cursor += sizeof(storage_type);
     return Data::bit_cast<T>(value);

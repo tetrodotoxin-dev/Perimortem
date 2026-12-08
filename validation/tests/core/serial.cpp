@@ -132,7 +132,6 @@ VALIDATION_TEST(CoreSerialReader, only_blobs) {
 
 VALIDATION_TEST(CoreSerialReader, type_mismatch) {
   Reader::Serial reader("\x18\xAD\xDE\x00\x00"_view);
-  auto scope_attribution = Diagnostics::Log::set_attribution();
 
   EXPECT_EQ(reader.read_value(), 0);
   EXPECT_EQ(reader.get_location(), Count(-1));
@@ -144,7 +143,6 @@ VALIDATION_TEST(CoreSerialReader, type_mismatch) {
 
 VALIDATION_TEST(CoreSerialReader, bad_encoding) {
   Reader::Serial reader("\x13\xAD\xDE\x00\x00"_view);
-  auto scope_attribution = Diagnostics::Log::set_attribution();
 
   EXPECT_EQ(reader.read_value(), 0);
   EXPECT_EQ(reader.get_location(), Count(-1));
@@ -156,7 +154,6 @@ VALIDATION_TEST(CoreSerialReader, bad_encoding) {
 
 VALIDATION_TEST(CoreSerialReader, bad_blob) {
   Reader::Serial reader("\x24\xAD\xDE\x00\x00"_view);
-  auto scope_attribution = Diagnostics::Log::set_attribution();
 
   EXPECT_EQ(reader.read_value(), 0);
   EXPECT_EQ(reader.get_location(), Count(-1));
@@ -169,7 +166,6 @@ VALIDATION_TEST(CoreSerialReader, bad_blob) {
 
 VALIDATION_TEST(CoreSerialReader, negative_blob) {
   Reader::Serial reader("\x31\x01"_view);
-  auto scope_attribution = Diagnostics::Log::set_attribution();
 
   EXPECT_EQ(reader.read_blob(), View::Bytes());
   EXPECT_EQ(reader.get_location(), Count(-1));
@@ -181,7 +177,6 @@ VALIDATION_TEST(CoreSerialReader, negative_blob) {
 
 VALIDATION_TEST(CoreSerialReader, read_from_empty) {
   Reader::Serial reader(""_view);
-  auto scope_attribution = Diagnostics::Log::set_attribution();
 
   EXPECT_EQ(reader.read_value(), 0);
   EXPECT_EQ(reader.get_location(), Count(-1));

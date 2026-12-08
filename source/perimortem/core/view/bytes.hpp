@@ -31,9 +31,9 @@ class Bytes {
   // A C record cannot express the reference constraint. A null address or zero
   // count therefore produces the canonical empty View.
   constexpr Bytes(perimortem_view_bytes source)
-      : value{
-          source.size == 0 ? nullptr : source.data,
-          source.data ? source.size : 0} {}
+      : value(
+            source.size == 0 ? nullptr : source.data,
+            source.data ? source.size : 0) {}
 
   template <Count extent>
   constexpr Bytes(const U8 (&source)[extent]) : value{source, extent} {}
@@ -43,13 +43,13 @@ class Bytes {
   // `source` begins one contiguous range containing `source_size` bytes. The
   // caller keeps that complete range accessible throughout use of the View.
   constexpr Bytes(const U8& source, Count source_size)
-      : value{source_size == 0 ? nullptr : &source, source_size} {}
+      : value(source_size == 0 ? nullptr : &source, source_size) {}
   constexpr Bytes(const U8&&, Count) = delete;
 
   Bytes(const char& source, Count source_size)
-      : value{
-          source_size == 0 ? nullptr : Core::Data::cast<const U8>(&source),
-          source_size} {}
+      : value(
+            source_size == 0 ? nullptr : Core::Data::cast<const U8>(&source),
+            source_size) {}
 
   Bytes(const char&&, Count) = delete;
 
