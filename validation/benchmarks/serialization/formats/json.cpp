@@ -20,9 +20,12 @@ using namespace Perimortem::System;
 using namespace Perimortem::Serialization;
 using namespace Toolchain::Validation;
 
+static constexpr Count json_batch = 1024;
+
+#if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
+
 static Storage::Bytes<1 << 15> json_data;
 static Writer::Textual json_text(json_data);
-static constexpr Count json_batch = 1024;
 
 static auto reject_json() -> void {
   Diagnostics::Log::fatal(
@@ -54,6 +57,8 @@ static auto load_json(View::Bytes source_path) -> void {
   path.visit(load_source, invalid_path);
 }
 
+#endif
+
 static Harness JsonBlueprint = {
   .name = "Json",
 };
@@ -82,6 +87,8 @@ VALIDATION_BENCHMARK(JsonBlueprint, blueprint_x1024) {
 
   Benchmark::prevent_optimization(size);
 }
+
+#if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 static Harness JsonSmall = {
   .name = "Json",
@@ -142,3 +149,5 @@ VALIDATION_BENCHMARK(JsonInitRpc, jsonrpc_init_x1024) {
 
   Benchmark::prevent_optimization(size);
 }
+
+#endif
