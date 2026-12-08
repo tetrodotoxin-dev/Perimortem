@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/system/filesystem/entry.hpp"
@@ -17,7 +17,7 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
 
-auto Filesystem::Entry::inspect(const Path& path) -> Entry {
+auto Filesystem::Entry::inspect(View::Path path) -> Entry {
 
 #ifdef TOOLCHAIN_WINDOWS
 
@@ -64,4 +64,5 @@ auto Filesystem::Entry::inspect(const Path& path) -> Entry {
   return {};
 
 #endif
+
 }

@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -7,7 +7,7 @@
 #include "perimortem/core/view/bytes.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
 #include "perimortem/memory/global/bytes.hpp"
-#include "perimortem/system/filesystem/path.hpp"
+#include "perimortem/system/filesystem/view/path.hpp"
 
 namespace Perimortem::System::Filesystem {
 
@@ -18,23 +18,23 @@ namespace Perimortem::System::Filesystem {
 class File {
  public:
   // Reads the opened file into a new Global Bytes allocation.
-  // Reads require a seekable stream and are limited to  64 GiB. A shorter
+  // Reads require a seekable stream and are limited to 64 GB. A shorter
   // transfer fails and later growth is not included.
-  static EXPORTED(PERIMORTEM) auto read(const Path& path)
+  static EXPORTED(PERIMORTEM) auto read(View::Path path)
       -> Core::Storage::Option<Memory::Global::Bytes>;
 
   // Reads into the caller Arena and returns a View to the allocated bytes.
   // Stream sizing, transfer and closure follow the Global Bytes overload.
   static EXPORTED(PERIMORTEM) auto read(
       Memory::Allocator::Arena& arena,
-      const Path& path) -> Core::Storage::Option<Core::View::Bytes>;
+      View::Path path) -> Core::Storage::Option<Core::View::Bytes>;
 
   // Creates or truncates the selected file and writes the complete source.
   // Success includes stream closure, including an empty write that truncates
   // the file. False reports a logged open, content or close failure.
   static EXPORTED(PERIMORTEM) auto write(
       Core::View::Bytes data,
-      const Path& path) -> Bool;
+      View::Path path) -> Bool;
 
   // Copies the complete source content before opening the destination for
   // replacement. A read failure leaves the destination untouched. A write
@@ -43,14 +43,14 @@ class File {
   // write. Metadata is not copied. The read uses the stream and size
   // limits of File::read and retains its temporary allocation until return.
   static EXPORTED(PERIMORTEM) auto copy(
-      const Path& source,
-      const Path& destination) -> Bool;
+      View::Path source,
+      View::Path destination) -> Bool;
 
   // Delegates removal to the host without preclassifying the selected
   // filesystem object. This preserves native link and directory behavior. The
   // host decides which object types are removable and False reports rejection
   // without logging.
-  static EXPORTED(PERIMORTEM) auto remove(const Path& path) -> Bool;
+  static EXPORTED(PERIMORTEM) auto remove(View::Path path) -> Bool;
 };
 
 }  // namespace Perimortem::System::Filesystem

@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -6,7 +6,7 @@
 #include "perimortem/core/storage/result.hpp"
 #include "perimortem/core/view/bytes.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
-#include "perimortem/system/filesystem/path.hpp"
+#include "perimortem/system/filesystem/view/path.hpp"
 
 namespace Perimortem::System::Process {
 
@@ -23,7 +23,7 @@ class Library {
  public:
   // Loads this Path's host location and retains the module independently of
   // the Path afterward. Missing or unloadable modules return owned error text.
-  static EXPORTED(PERIMORTEM) auto open(const Filesystem::Path& path)
+  static EXPORTED(PERIMORTEM) auto open(Filesystem::View::Path path)
       -> Core::Storage::Result<Library, Memory::Thread::Bytes>;
 
   EXPORTED(PERIMORTEM) Library(Library&& source);

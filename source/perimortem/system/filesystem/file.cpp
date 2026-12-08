@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/system/filesystem/file.hpp"
@@ -19,9 +19,9 @@ static constexpr Count max_read_size = Count(1) << 36;
 
 static auto describe_failure(
     Diagnostics::Message<768>& warning,
-    const Filesystem::Path& path,
-    View::Bytes operation,
-    View::Bytes stage) -> void {
+    Filesystem::View::Path path,
+    Perimortem::Core::View::Bytes operation,
+    Perimortem::Core::View::Bytes stage) -> void {
   const auto native = path.get_native().get_view();
   const auto selected = native.slice(0, 512);
   warning << "System::Filesystem::File "_view << operation
@@ -34,24 +34,24 @@ static auto describe_failure(
 }
 
 static auto log_failure(
-    const Filesystem::Path& path,
-    View::Bytes operation,
-    View::Bytes stage,
+    Filesystem::View::Path path,
+    Perimortem::Core::View::Bytes operation,
+    Perimortem::Core::View::Bytes stage,
     S32 error) -> void {
   Diagnostics::Message<768> warning(Diagnostics::Log::Level::Warning);
   describe_failure(warning, path, operation, stage);
   warning << " errno="_view << error;
 }
 
-static auto log_size_limit(const Filesystem::Path& path, S64 measured) -> void {
+static auto log_size_limit(Filesystem::View::Path path, S64 measured) -> void {
   Diagnostics::Message<768> warning(Diagnostics::Log::Level::Warning);
   describe_failure(warning, path, "read"_view, "size"_view);
   warning << " value="_view << measured << " limit="_view << max_read_size;
 }
 
 static auto log_transfer_failure(
-    const Filesystem::Path& path,
-    View::Bytes operation,
+    Filesystem::View::Path path,
+    Perimortem::Core::View::Bytes operation,
     Count transferred,
     Count expected,
     Bool stream_error,
@@ -62,16 +62,19 @@ static auto log_transfer_failure(
   warning << " transferred="_view << transferred << " expected="_view
           << expected;
 
-  const View::Bytes reason = stream_error  ? "stream_error"_view
-                             : end_of_file ? "eof"_view
-                                           : "short_transfer"_view;
+  const Perimortem::Core::View::Bytes reason =
+      stream_error  ? "stream_error"_view
+      : end_of_file ? "eof"_view
+                    : "short_transfer"_view;
   warning << " reason="_view << reason;
+  // EOF and a short transfer can leave errno from an earlier operation.
+  // Report it only when stdio also identifies a stream error.
   if (stream_error) {
     warning << " errno="_view << error;
   }
 }
 
-static auto open_read(const Filesystem::Path& path) -> FILE* {
+static auto open_read(Filesystem::View::Path path) -> FILE* {
   // Get the path in it's native form. By default we only explicitly support
   // ASCII and UTF-8 paths. On Windows it's up to users to set their codepage to
   // UTF-8 if they need support beyond ASCII. Perimortem doesn't perform
@@ -90,8 +93,10 @@ static auto open_read(const Filesystem::Path& path) -> FILE* {
 
 static auto close_file(
     FILE* file,
-    const Filesystem::Path& path,
-    View::Bytes operation) -> Bool {
+    Filesystem::View::Path path,
+    Perimortem::Core::View::Bytes operation) -> Bool {
+  // Buffered writes can succeed before the host rejects their final flush.
+  // Closure therefore participates in success rather than just cleanup.
   const S32 closed = fclose(file);
   if (closed != 0) [[unlikely]] {
     log_failure(path, operation, "close"_view, errno);
@@ -100,8 +105,11 @@ static auto close_file(
   return closed == 0;
 }
 
-static auto read_size(FILE* file, const Filesystem::Path& path, Count& size)
+static auto read_size(FILE* file, Filesystem::View::Path path, Count& size)
     -> Bool {
+  // Size and content come from the same opened stream. A separate Entry query
+  // could observe a replacement at this path while this stream still reads
+  // the previous file. This still permits concurrent changes to that file.
   const S32 positioned = fseek(file, 0, SEEK_END);
   if (positioned != 0) [[unlikely]] {
     log_failure(path, "read"_view, "seek"_view, errno);
@@ -143,7 +151,7 @@ static auto read_size(FILE* file, const Filesystem::Path& path, Count& size)
 // so a successful read contains only bytes obtained from the stream.
 static auto read_file(
     FILE* file,
-    const Filesystem::Path& path,
+    Filesystem::View::Path path,
     Access::Bytes data) -> Bool {
   if (data.is_empty()) {
     return True;
@@ -164,8 +172,7 @@ static auto read_file(
   return complete;
 }
 
-auto Filesystem::File::read(const Path& path)
-    -> Storage::Option<Global::Bytes> {
+auto Filesystem::File::read(View::Path path) -> Storage::Option<Global::Bytes> {
   FILE* file = open_read(path);
   if (!file) [[unlikely]] {
     return {};
@@ -191,8 +198,8 @@ auto Filesystem::File::read(const Path& path)
   return Data::take(data);
 }
 
-auto Filesystem::File::read(Allocator::Arena& arena, const Path& path)
-    -> Storage::Option<View::Bytes> {
+auto Filesystem::File::read(Allocator::Arena& arena, View::Path path)
+    -> Storage::Option<Perimortem::Core::View::Bytes> {
   FILE* file = open_read(path);
   if (!file) {
     return {};
@@ -218,7 +225,9 @@ auto Filesystem::File::read(Allocator::Arena& arena, const Path& path)
   return data.get_view();
 }
 
-auto Filesystem::File::write(View::Bytes data, const Path& path) -> Bool {
+auto Filesystem::File::write(
+    Perimortem::Core::View::Bytes data,
+    View::Path path) -> Bool {
   const auto native = path.get_native().get_view();
 
   FILE* file = fopen(Data::cast<const char>(native.get_data()), "wb");
@@ -246,10 +255,11 @@ auto Filesystem::File::write(View::Bytes data, const Path& path) -> Bool {
   return written && closed;
 }
 
-auto Filesystem::File::copy(const Path& source, const Path& destination)
-    -> Bool {
+auto Filesystem::File::copy(View::Path source, View::Path destination) -> Bool {
+  // Retain all source bytes before truncating the destination. This permits
+  // copying onto the same file and preserves the destination if reading fails.
   Allocator::Arena arena;
-  const auto write_copy = [&](View::Bytes data) -> Bool {
+  const auto write_copy = [&](Perimortem::Core::View::Bytes data) -> Bool {
     return write(data, destination);
   };
 
@@ -257,7 +267,7 @@ auto Filesystem::File::copy(const Path& source, const Path& destination)
   return read(arena, source).visit(write_copy, failed);
 }
 
-auto Filesystem::File::remove(const Path& path) -> Bool {
+auto Filesystem::File::remove(View::Path path) -> Bool {
   const auto native = path.get_native().get_view();
 
   return ::remove(Data::cast<const char>(native.get_data())) == 0;

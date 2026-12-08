@@ -3,4 +3,5 @@
 MODULE.bazel.lock
 .bazelrc.local
 bazel-*
+*.log
 /.bazelrc

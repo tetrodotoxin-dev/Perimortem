@@ -1,15 +1,18 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/system/process/library.hpp"
 
 #ifdef TOOLCHAIN_WINDOWS
+
 #include <errhandlingapi.h>
 #include <libloaderapi.h>
 #include <sdkddkver.h>
 
 #else
+
 #include <dlfcn.h>
+
 #endif
 
 #include "perimortem/core/data.hpp"
@@ -73,16 +76,18 @@ Process::Library::~Library() {
   if (released != 0) {
     Diagnostics::Message<max_loader_message_size + 192> failure(
         Diagnostics::Log::Level::Error);
-    failure
-        << "Process::Library could not release its native module handle. "
-           "The module may remain loaded until process exit. error="_view
-        << View::NullTerminated(dlerror(), max_loader_message_size).get_view();
+    failure << "Process::Library could not release its native module handle. "
+               "The module may remain loaded until process exit. error="_view
+            << Perimortem::Core::View::NullTerminated(
+                   dlerror(), max_loader_message_size)
+                   .get_view();
   }
 
 #endif
+
 }
 
-auto Process::Library::open(const Filesystem::Path& path)
+auto Process::Library::open(Filesystem::View::Path path)
     -> Storage::Result<Library, Thread::Bytes> {
   const auto native = path.get_native().get_view();
 
@@ -100,7 +105,9 @@ auto Process::Library::open(const Filesystem::Path& path)
       dlopen(Data::cast<const char>(native.get_data()), RTLD_NOW | RTLD_LOCAL);
   if (!handle) {
     return Thread::Bytes(
-        View::NullTerminated(dlerror(), max_loader_message_size).get_view());
+        Perimortem::Core::View::NullTerminated(
+            dlerror(), max_loader_message_size)
+            .get_view());
   }
 
 #endif
@@ -108,7 +115,7 @@ auto Process::Library::open(const Filesystem::Path& path)
   return Library(handle);
 }
 
-auto Process::Library::symbol(View::Bytes name) const
+auto Process::Library::symbol(Perimortem::Core::View::Bytes name) const
     -> Storage::Result<void*, Thread::Bytes> {
   Thread::Bytes terminated(name);
   terminated.append(0);
@@ -133,7 +140,8 @@ auto Process::Library::symbol(View::Bytes name) const
   const auto* error = dlerror();
   if (error) {
     return Thread::Bytes(
-        View::NullTerminated(error, max_loader_message_size).get_view());
+        Perimortem::Core::View::NullTerminated(error, max_loader_message_size)
+            .get_view());
   }
 
 #endif

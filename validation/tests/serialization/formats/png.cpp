@@ -10,6 +10,7 @@
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/filesystem/file.hpp"
+#include "perimortem/system/filesystem/path.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;
@@ -33,12 +34,12 @@ static auto read_fixture(View::Bytes path) -> Global::Bytes {
 
   const auto missing = []() -> Global::Bytes { return {}; };
   const auto read_path =
-      [&](const Filesystem::Path& selected) -> Global::Bytes {
+      [&](const Filesystem::Path<>& selected) -> Global::Bytes {
     const auto retain = [](Global::Bytes& bytes) { return Data::take(bytes); };
     return Filesystem::File::read(selected).visit(retain, missing);
   };
 
-  return Filesystem::Path::decode(text.get_view()).visit(read_path, missing);
+  return Filesystem::Path<>::decode(text.get_view()).visit(read_path, missing);
 }
 
 VALIDATION_TEST(SerializationPng, red_1x1_dimensions) {

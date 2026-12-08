@@ -1,10 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/system/filesystem/directory.hpp"
 
 #include "perimortem/core/diagnostics/message.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/serialization/encodings/utf8.hpp"
 
 #ifdef TOOLCHAIN_LINUX
@@ -22,8 +23,10 @@
 #include <windef.h>
 #include <winerror.h>
 
-// FILE_FULL_DIR_INFO is declared in winbase.h. The handle query avoids the
-// fixed ANSI filename buffer while keeping path inputs in UTF-8.
+// FILE_FULL_DIR_INFO is declared in winbase.h. FindNextFileA can exhaust its
+// fixed name array after UTF-8 expansion even when the filename fits NTFS.
+// Handle queries return complete UTF-16 records in our supplied buffer, while
+// CreateFileA still consumes the UTF-8 path directly.
 #include <winbase.h>
 
 #include "perimortem/core/storage/bytes.hpp"
@@ -35,14 +38,15 @@ using namespace Perimortem::Serialization;
 using namespace Perimortem::System;
 
 static auto log_failure(
-    const Filesystem::Path& path,
-    View::Bytes stage,
-    View::Bytes detail_kind = {},
+    Filesystem::View::Path path,
+    Perimortem::Core::View::Bytes stage,
+    Perimortem::Core::View::Bytes detail_kind = Perimortem::Core::View::Bytes(),
     S64 detail = 0,
-    View::Bytes name = {}) -> void {
+    Perimortem::Core::View::Bytes name = Perimortem::Core::View::Bytes())
+    -> void {
   const auto native = path.get_native().get_view();
   const auto selected_path = native.slice(0, 512);
-  Diagnostics::Message<1024> message{Diagnostics::Log::Level::Error};
+  Diagnostics::Message<1024> message(Diagnostics::Log::Level::Error);
   message << "System::Filesystem::Directory enumeration failed. path="_view
           << selected_path;
   if (selected_path.get_size() != native.get_size()) {
@@ -63,54 +67,7 @@ static auto log_failure(
   }
 }
 
-static auto is_directory(const Filesystem::Path& path) -> Bool {
-
-#ifdef TOOLCHAIN_LINUX
-
-  const auto native = path.get_native().get_view();
-  struct stat64 status;
-  const S32 inspected =
-      stat64(Data::cast<const char>(native.get_data()), &status);
-  if (inspected != 0) {
-    return False;
-  }
-
-  return Bool(S_ISDIR(status.st_mode));
-
-#elifdef TOOLCHAIN_WINDOWS
-
-  const auto native = path.get_native().get_view();
-  // Windows callers configure the process code page as UTF-8. The query can
-  // then consume Path's bytes directly without temporary conversion storage.
-  const U32 attributes =
-      GetFileAttributesA(Data::cast<const char>(native.get_data()));
-  return Bool(
-      attributes != INVALID_FILE_ATTRIBUTES &&
-      (attributes & FILE_ATTRIBUTE_DIRECTORY));
-
-#else
-
-  return False;
-
-#endif
-}
-
-auto Filesystem::Directory::open(const Path& path)
-    -> Storage::Option<Directory> {
-  if (!is_directory(path)) {
-    return {};
-  }
-
-  return Directory(path);
-}
-
-auto Filesystem::Directory::current() -> Storage::Option<Directory> {
-  const auto unavailable = []() -> Storage::Option<Directory> { return {}; };
-  return Path::decode("[work]:/"_view).visit(open, unavailable);
-}
-
-auto Filesystem::Directory::create(const Path& path)
-    -> Storage::Option<Directory> {
+auto Filesystem::Directory::create(View::Path path) -> Bool {
 
 #ifdef TOOLCHAIN_WINDOWS
 
@@ -118,41 +75,41 @@ auto Filesystem::Directory::create(const Path& path)
   const Bool created =
       CreateDirectoryA(Data::cast<const char>(native.get_data()), nullptr);
   if (!created) {
-    return {};
+    return False;
   }
 
 #elifdef TOOLCHAIN_LINUX
 
   const auto native = path.get_native().get_view();
   if (mkdir(Data::cast<const char>(native.get_data()), 0755) != 0) {
-    return {};
+    return False;
   }
 
 #else
 
-  return {};
+  return False;
 
 #endif
 
-  return Directory(path);
+  return True;
 }
 
-auto Filesystem::Directory::open_or_create(const Path& path)
-    -> Storage::Option<Directory> {
-  auto created = create(path);
+auto Filesystem::Directory::open_or_create(View::Path path) -> Bool {
+  const Bool created = create(path);
   if (created) {
     return created;
   }
 
   if (Entry::inspect(path).get_kind() != Entry::Kind::Directory) {
-    return {};
+    return False;
   }
 
-  return Directory(path);
+  return True;
 }
 
-auto Filesystem::Directory::enumerate_entries(Callback& callback) const
-    -> Bool {
+auto Filesystem::Directory::enumerate_entries(
+    View::Path path,
+    Callback& callback) -> Bool {
 
 #ifdef TOOLCHAIN_WINDOWS
 
@@ -184,7 +141,9 @@ auto Filesystem::Directory::enumerate_entries(Callback& callback) const
   // code unit for the largest UTF-8 expansion.
   static thread_local U8 name_buffer[buffer_size * 3 / 2];
 
-  auto child = path;
+  // Reuse one child Path and its capacity across siblings. Each recursive
+  // call owns another Path, so a callback cannot overwrite its parent's path.
+  Path<Memory::Thread::Bytes> child(path);
   Bool succeeded = True;
   Bool active = True;
   while (True) {
@@ -220,15 +179,16 @@ auto Filesystem::Directory::enumerate_entries(Callback& callback) const
       // U16. Both use 16 bits here, so this cast avoids copying the filename.
       // C++ object access rules do not guarantee reading through that pointer.
       const U16* units = Data::cast<U16>(entry.FileName);
-      const View::Vector<U16> source(units[0], unit_count);
+      const Perimortem::Core::View::Vector<U16> source(units[0], unit_count);
       const auto encoded =
           Encodings::Utf8::from_utf16(source, Access::Bytes(name_buffer));
-      const auto selected = [](const Encodings::Utf8& text) -> View::Bytes {
+      const auto selected =
+          [](const Encodings::Utf8& text) -> Perimortem::Core::View::Bytes {
         return text.get_view();
       };
 
-      const auto rejected =
-          [&](Encodings::Utf8::Failure failure) -> View::Bytes {
+      const auto rejected = [&](Encodings::Utf8::Failure failure)
+          -> Perimortem::Core::View::Bytes {
         if (failure == Encodings::Utf8::Failure::InvalidUtf16) {
           log_failure(path, "decode_name"_view, "utf16_bytes"_view, name_bytes);
         } else {
@@ -241,7 +201,8 @@ auto Filesystem::Directory::enumerate_entries(Callback& callback) const
         return {};
       };
 
-      const View::Bytes name = encoded.visit(selected, rejected);
+      const Perimortem::Core::View::Bytes name =
+          encoded.visit(selected, rejected);
       if (!succeeded) [[unlikely]] {
         active = False;
         break;
@@ -305,9 +266,13 @@ auto Filesystem::Directory::enumerate_entries(Callback& callback) const
     return False;
   }
 
-  auto child = path;
+  // Reuse one child Path and its capacity across siblings. Each recursive
+  // call owns another Path, so a callback cannot overwrite its parent's path.
+  Path<Memory::Thread::Bytes> child(path);
   Bool succeeded = True;
   while (true) {
+    // `readdir` uses null for both completion and failure. A callback may have
+    // changed `errno`, so clear it immediately before each host read.
     errno = 0;
 
     const auto* entry = readdir(handle);
@@ -321,12 +286,15 @@ auto Filesystem::Directory::enumerate_entries(Callback& callback) const
       break;
     }
 
-    const auto name =
-        View::NullTerminated(entry->d_name, sizeof(entry->d_name)).get_view();
+    const auto name = Perimortem::Core::View::NullTerminated(
+                          entry->d_name, sizeof(entry->d_name))
+                          .get_view();
     if (name == "."_view || name == ".."_view) {
       continue;
     }
 
+    // Linux permits literal backslashes in names. Portable Path input treats
+    // them as separators, so forwarding such a name would select another path.
     Bool representable = True;
     for (Count index = 0; index < name.get_size(); ++index) {
       if (name[index] == '\\') {
@@ -349,6 +317,9 @@ auto Filesystem::Directory::enumerate_entries(Callback& callback) const
       break;
     }
 
+    // `readdir` does not supply byte size or a reliable kind on every
+    // filesystem. Observe without following the final link. Deletion between
+    // these calls can be skipped without failing the directory.
     const auto observed = Entry::inspect(child);
     if (observed.get_kind() == Entry::Kind::Unknown) [[unlikely]] {
       const S32 error = errno;
@@ -384,4 +355,5 @@ auto Filesystem::Directory::enumerate_entries(Callback& callback) const
   return False;
 
 #endif
+
 }

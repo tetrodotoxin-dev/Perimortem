@@ -10,6 +10,7 @@
 #include "perimortem/serialization/formats/json/node.hpp"
 #include "perimortem/serialization/stream/textual.hpp"
 #include "perimortem/system/filesystem/file.hpp"
+#include "perimortem/system/filesystem/path.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -695,7 +696,7 @@ VALIDATION_TEST(SerializationJson, construct_nested) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationJson, round_trip_init_rpc) {
-  const auto read_source = [](const Filesystem::Path& path) {
+  const auto read_source = [](const Filesystem::Path<>& path) {
     return Filesystem::File::read(path);
   };
 
@@ -703,7 +704,7 @@ VALIDATION_TEST(SerializationJson, round_trip_init_rpc) {
     return {};
   };
 
-  auto source = Filesystem::Path::decode(
+  auto source = Filesystem::Path<>::decode(
                     "[work]:/validation/data/json/init_rpc.json"_view)
                     .visit(read_source, missing_path);
   ASSERT(source);
@@ -820,7 +821,7 @@ VALIDATION_TEST(SerializationJson, format_null) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationJson, rpc_from_parsed) {
-  const auto read_source = [](const Filesystem::Path& path) {
+  const auto read_source = [](const Filesystem::Path<>& path) {
     return Filesystem::File::read(path);
   };
 
@@ -828,7 +829,7 @@ VALIDATION_TEST(SerializationJson, rpc_from_parsed) {
     return {};
   };
 
-  auto source = Filesystem::Path::decode(
+  auto source = Filesystem::Path<>::decode(
                     "[work]:/validation/data/json/init_rpc.json"_view)
                     .visit(read_source, missing_path);
   ASSERT(source);

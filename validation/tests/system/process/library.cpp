@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/system/process/library.hpp"
@@ -7,7 +7,9 @@
 
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/managed/bytes.hpp"
 #include "perimortem/system/filesystem/entry.hpp"
+#include "perimortem/system/filesystem/path.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;
@@ -44,12 +46,13 @@ VALIDATION_TEST(SystemProcessLibrary, missing_library) {
     EXPECT_NOT(error.is_empty());
   };
 
-  const auto open = [&](const Filesystem::Path& path) {
+  const auto open = [&](const Filesystem::Path<>& path) {
     Process::Library::open(path).visit(unexpected, failed);
   };
 
   const auto invalid = [&] { EXPECT(False); };
-  Filesystem::Path::decode("[work]:/perimortem_validation_missing_library"_view)
+  Filesystem::Path<>::decode(
+      "[work]:/perimortem_validation_missing_library"_view)
       .visit(open, invalid);
   EXPECT_EQ(Log::captured_count(), Count(0));
 }
@@ -59,15 +62,6 @@ VALIDATION_TEST(SystemProcessLibrary, missing_library) {
 VALIDATION_TEST(SystemProcessLibrary, symbol_and_move_lifetime) {
 
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
-
-  const auto selected = [](Filesystem::Path& path) { return Data::take(path); };
-  const auto invalid = []() -> Filesystem::Path { __builtin_unreachable(); };
-  const auto path =
-      Filesystem::Path::decode(host_library).visit(selected, invalid);
-  if (Filesystem::Entry::inspect(path).get_kind() ==
-      Filesystem::Entry::Kind::Unknown) {
-    SKIP("The host library fixture is unavailable."_view);
-  }
 
   const auto inspect = [&](Process::Library& library) {
     Process::Library moved(Data::take(library));
@@ -85,7 +79,19 @@ VALIDATION_TEST(SystemProcessLibrary, symbol_and_move_lifetime) {
   };
 
   const auto failed = [&](const Thread::Bytes&) { EXPECT(False); };
-  Process::Library::open(path).visit(inspect, failed);
+  const auto open = [&](const Filesystem::Path<Managed::Bytes>& path) {
+    if (Filesystem::Entry::inspect(path).get_kind() ==
+        Filesystem::Entry::Kind::Unknown) {
+      SKIP("The host library fixture is unavailable."_view);
+    }
+
+    Process::Library::open(path.get_view()).visit(inspect, failed);
+  };
+
+  const auto invalid = [&] { EXPECT(False); };
+  Allocator::Arena arena;
+  Filesystem::Path<Managed::Bytes>::decode(host_library, arena)
+      .visit(open, invalid);
   EXPECT_EQ(Log::captured_count(), Count(0));
 
 #else

@@ -1,9 +1,9 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "perimortem/system/filesystem/path.hpp"
+#include "perimortem/system/filesystem/view/path.hpp"
 
 namespace Perimortem::System::Filesystem {
 
@@ -12,10 +12,11 @@ namespace Perimortem::System::Filesystem {
 // wherever available and is zero otherwise. A directory's metadata size is
 // not the sum of its contents.
 //
-// `inspect` creates an authoritative host observation. Public construction
-// allows APIs such as Directory to reuse metadata without another host query.
-// Manually constructed entries are fallible unless their producer is an
-// authoritative API.
+// Directory supplies Entry with each child so filtering and size queries reuse
+// metadata the host already returned. Public construction preserves that
+// observation without another query. `inspect` obtains an authoritative host
+// observation for a Path selected independently. Manually constructed entries
+// are fallible unless their producer is authoritative.
 //
 // Inspection reports the final symbolic link itself. Windows reparse entries
 // also report Link because they can redirect access. Parent components use
@@ -28,7 +29,7 @@ class Entry {
   constexpr Entry(Kind kind = Kind::Unknown, Count size = 0)
       : kind(kind), size(size) {}
 
-  static EXPORTED(PERIMORTEM) auto inspect(const Path& path) -> Entry;
+  static EXPORTED(PERIMORTEM) auto inspect(View::Path path) -> Entry;
 
   constexpr auto get_kind() const -> Kind { return kind; }
   constexpr auto get_size() const -> Count { return size; }

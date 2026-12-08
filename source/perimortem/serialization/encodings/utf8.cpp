@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/serialization/encodings/utf8.hpp"
@@ -28,6 +28,8 @@ static auto next(View::Bytes source, Count& index) -> U32 {
   }
 
   for (Count tail = 0; tail < tails; ++tail) {
+    // Strip each 10 prefix and concatenate its six payload bits after the
+    // leading byte's payload. Validation already established the byte count.
     value = (value << 6) | (source[index++] & 0x3F);
   }
 
@@ -61,6 +63,8 @@ auto Encodings::Utf8::utf8_size(View::Vector<U16> source)
         return {};
       }
 
+      // Surrogates reserve two ranges of 1024 values. Their ten bit offsets
+      // combine into a scalar above U+FFFF. Either half alone has no value.
       value = 0x10000 + ((value - 0xD800) << 10) + (second - 0xDC00);
     } else if (value >= 0xDC00 && value <= 0xDFFF) {
       return {};
@@ -87,6 +91,8 @@ auto Encodings::Utf8::utf8_size(View::Vector<U16> source)
 
 auto Encodings::Utf8::to_utf16(Allocator::Arena& arena) const
     -> View::Vector<U16> {
+  // Measure before reserving so the Arena needs one complete allocation and
+  // no growth copies. Utf8 is already validated, so emission cannot fail.
   const Count size = utf16_size(bytes);
   if (size == 0) {
     return {};
@@ -103,12 +109,16 @@ auto Encodings::Utf8::to_utf16(Allocator::Arena& arena) const
     if (value <= 0xFFFF) {
       data[output++] = U16(value);
     } else {
+      // Removing 0x10000 leaves twenty bits, split
+      // between a high surrogate and a low surrogate in that order.
       const U32 supplementary = value - 0x10000;
       data[output++] = U16(0xD800 + (supplementary >> 10));
       data[output++] = U16(0xDC00 + (supplementary & 0x3FF));
     }
   }
 
+  // Foreign string APIs often require a terminator. Keep it outside the View
+  // so embedded zeros and explicit lengths retain their ordinary meaning.
   data[size] = 0;
   return destination.get_view().slice(0, size);
 }
@@ -137,6 +147,8 @@ auto Encodings::Utf8::from_utf16(
         value = 0x10000 + ((value - 0xD800) << 10) + (second - 0xDC00);
       }
 
+      // Leading prefixes select one to four bytes. Each continuation holds
+      // the next six bits. Choosing the smallest width prevents overlong UTF-8.
       if (value <= 0x7F) {
         data[output++] = U8(value);
       } else if (value <= 0x7FF) {
@@ -161,5 +173,8 @@ auto Encodings::Utf8::from_utf16(
     return Failure::InvalidUtf16;
   };
 
+  // Validate every pair and the complete size before changing caller storage.
+  // The second pass then writes directly, leaving output untouched on either
+  // malformed input or insufficient capacity without a temporary allocation.
   return utf8_size(source).visit(convert, failed);
 }

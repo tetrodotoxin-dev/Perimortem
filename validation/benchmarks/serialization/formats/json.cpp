@@ -12,6 +12,7 @@
 #include "perimortem/serialization/formats/json/blueprint.hpp"
 #include "perimortem/serialization/formats/json/node.hpp"
 #include "perimortem/system/filesystem/file.hpp"
+#include "perimortem/system/filesystem/path.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -32,8 +33,8 @@ static auto load_json(View::Bytes source_path) -> void {
   Thread::Bytes location("[work]:/"_view);
   location.concat(source_path);
 
-  auto path = Filesystem::Path::decode(location.get_view());
-  const auto load_source = [](const Filesystem::Path& selected) {
+  auto path = Filesystem::Path<>::decode(location.get_view());
+  const auto load_source = [](const Filesystem::Path<>& selected) {
     auto source = Filesystem::File::read(selected);
     source.visit(
         [](const Global::Bytes& contents) {

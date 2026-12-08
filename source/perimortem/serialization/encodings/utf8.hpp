@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -21,6 +21,11 @@ namespace Perimortem::Serialization::Encodings {
 //
 // Perimortem APIs only accept UTF-8, but to improve interop with Windows a
 // serialization layer is provided to and from UTF-16.
+//
+// Source bytes must remain unchanged while using the validated View. The codec
+// preserves Unicode values without normalizing their spelling.
+// UTF-16 ranges contain U16 values in host byte order. Byte order marks are
+// preserved as ordinary Unicode values.
 class Utf8 {
  public:
   enum class Failure : U8 { InvalidUtf16, InsufficientCapacity };
@@ -34,6 +39,9 @@ class Utf8 {
   // free.
   static constexpr auto decode(Core::View::Bytes source)
       -> Core::Storage::Option<Utf8> {
+    // Keep validation constexpr so literals use the same rules as runtime
+    // input. Leading bits select the sequence length. Only the first
+    // continuation needs narrower bounds to exclude invalid scalar ranges.
     Count index = 0;
     while (index < source.get_size()) {
       const U8 first = source[index++];
@@ -68,8 +76,9 @@ class Utf8 {
         return {};
       }
 
-      // These bounds exclude overlong forms, surrogates and values above
-      // U+10FFFF before reading the remaining continuation bytes.
+      // C2 excludes two byte spellings of ASCII. E0 and F0 exclude other
+      // overlong spellings, ED excludes UTF-16 surrogates, and F4 stops at
+      // U+10FFFF. Later continuations carry six unrestricted payload bits.
       const U8 second = source[index++];
       if (second < minimum || second > maximum) {
         return {};
@@ -87,8 +96,11 @@ class Utf8 {
   }
 
   constexpr auto get_view() const -> Core::View::Bytes { return bytes; }
-  // Counts Unicode scalars on demand without caching state in the View.
+  // Counts Unicode scalars on demand. This is neither a byte count nor a count
+  // of displayed characters. Leaving it uncached keeps Utf8 the size of Bytes.
   constexpr auto get_size() const -> Count {
+    // Validation guarantees one leading byte per scalar, so counting bytes
+    // without the 10 prefix avoids decoding their values again.
     Count size = 0;
     for (Count index = 0; index < bytes.get_size(); ++index) {
       size += (bytes[index] & 0xC0) != 0x80 ? Count(1) : Count(0);

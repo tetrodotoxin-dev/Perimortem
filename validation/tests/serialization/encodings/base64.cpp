@@ -11,6 +11,7 @@
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/view/vector.hpp"
 #include "perimortem/system/filesystem/file.hpp"
+#include "perimortem/system/filesystem/path.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -159,7 +160,7 @@ VALIDATION_TEST(SerializationBase64, padded_vector_tail) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationBase64, decode_image) {
-  const auto read_source = [](const Filesystem::Path& path) {
+  const auto read_source = [](const Filesystem::Path<>& path) {
     return Filesystem::File::read(path);
   };
 
@@ -167,11 +168,11 @@ VALIDATION_TEST(SerializationBase64, decode_image) {
     return {};
   };
 
-  auto source = Filesystem::Path::decode(
+  auto source = Filesystem::Path<>::decode(
                     "[work]:/validation/data/pngs/perimortem_icon.png"_view)
                     .visit(read_source, missing_path);
   auto base64 =
-      Filesystem::Path::decode(
+      Filesystem::Path<>::decode(
           "[work]:/validation/data/base64/perimortem_icon.base64"_view)
           .visit(read_source, missing_path);
   ASSERT(source);
@@ -221,7 +222,7 @@ VALIDATION_TEST(SerializationBase64, encode_simple) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationBase64, encode_image) {
-  const auto read_source = [](const Filesystem::Path& path) {
+  const auto read_source = [](const Filesystem::Path<>& path) {
     return Filesystem::File::read(path);
   };
 
@@ -229,11 +230,11 @@ VALIDATION_TEST(SerializationBase64, encode_image) {
     return {};
   };
 
-  auto source = Filesystem::Path::decode(
+  auto source = Filesystem::Path<>::decode(
                     "[work]:/validation/data/pngs/perimortem_icon.png"_view)
                     .visit(read_source, missing_path);
   auto base64 =
-      Filesystem::Path::decode(
+      Filesystem::Path<>::decode(
           "[work]:/validation/data/base64/perimortem_icon.base64"_view)
           .visit(read_source, missing_path);
   ASSERT(source);
