@@ -9,9 +9,9 @@ using namespace Perimortem::Core;
 using namespace Perimortem::System;
 using namespace Toolchain::Validation;
 
-static Harness SystemPathView = {.name = "System::Filesystem::View::Path"};
-
 #if defined(TOOLCHAIN_WINDOWS) || defined(TOOLCHAIN_LINUX)
+
+static Harness SystemPathView = {.name = "System::Filesystem::View::Path"};
 
 VALIDATION_TEST(SystemPathView, native) {
 

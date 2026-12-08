@@ -69,7 +69,7 @@ class alignas(64) Slab {
 
     // The Bibliotheca requires 64 byte aligned memory which Wasm32 doesn't
     // guarantee so we need to use aligned_alloc explicitly.
-    mapped_memory = aligned_alloc(64, size);
+    mapped_memory = aligned_alloc(64, CppSize(size));
     if (!mapped_memory) [[unlikely]] {
       Diagnostics::Log::fatal("Unable to allocate a runtime slab."_view);
     }
