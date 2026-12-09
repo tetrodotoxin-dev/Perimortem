@@ -35,12 +35,10 @@ auto Perimortem::Tests::remove_directory(Filesystem::View::Path path) -> Bool {
   return rmdir(Data::cast<const char>(native.get_data())) == 0;
 
 #endif
-
 }
 
 auto Perimortem::Tests::remove_tree(Filesystem::View::Path path) -> Bool {
-  const auto remove = [](Filesystem::View::Path child,
-                         const Filesystem::Entry& entry) -> Bool {
+  const auto remove = [](Filesystem::View::Path child, const Filesystem::Entry& entry) -> Bool {
     if (entry.get_kind() == Filesystem::Entry::Kind::Directory) {
       return remove_tree(child);
     }

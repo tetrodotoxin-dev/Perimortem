@@ -16,8 +16,7 @@ namespace Perimortem::System::Filesystem::View {
 class Path {
  public:
   // Returns the filesystem root prefix of a native UTF-8 location.
-  static EXPORTED(PERIMORTEM) auto get_root(Core::View::Bytes source)
-      -> Core::View::Bytes;
+  static EXPORTED(PERIMORTEM) auto get_root(Core::View::Bytes source) -> Core::View::Bytes;
 
   // Returns the captured native anchor at an index from Path's prefix table.
   // The index must be one of that table's values. Unavailable anchors are
@@ -30,6 +29,7 @@ class Path {
   explicit Path(perimortem_filesystem_view_path value) : value(value) {}
 
   auto get_abi() const -> perimortem_filesystem_view_path { return value; }
+
   auto get_native() const -> Core::View::NullTerminated {
     return Core::View::NullTerminated(
         Core::Data::cast<const char>(value.native.data), value.native.size + 1);
@@ -40,10 +40,8 @@ class Path {
   // Paths retain their location rather than the original anchor name, so
   // encoding can choose another anchor for the same location. No match means
   // this location has no portable spelling among the captured anchors.
-  auto encode(Core::Access::Bytes destination) const
-      -> Core::Storage::Option<Core::View::Bytes> {
-    const auto result =
-        perimortem_filesystem_view_path_encode(value, destination);
+  auto encode(Core::Access::Bytes destination) const -> Core::Storage::Option<Core::View::Bytes> {
+    const auto result = perimortem_filesystem_view_path_encode(value, destination);
     if (!result.data) {
       return {};
     }
@@ -59,13 +57,11 @@ class Path {
   // Returns the suffix after the last period inside the name. Periods at
   // either boundary do not establish an extension.
   auto get_extension() const -> Core::View::Bytes {
-    return Core::View::Bytes(
-        perimortem_filesystem_view_path_get_extension(value));
+    return Core::View::Bytes(perimortem_filesystem_view_path_get_extension(value));
   }
 
   auto operator==(const Path& other) const -> Bool {
-    return Core::View::Bytes(value.native) ==
-           Core::View::Bytes(other.value.native);
+    return Core::View::Bytes(value.native) == Core::View::Bytes(other.value.native);
   }
 
  private:
@@ -77,11 +73,9 @@ class Path {
 // The View stores the C record directly. Size, alignment and trivial copying
 // checks keep C++ convenience methods from changing that representation.
 static_assert(
-    sizeof(Perimortem::System::Filesystem::View::Path) ==
-    sizeof(perimortem_filesystem_view_path));
+    sizeof(Perimortem::System::Filesystem::View::Path) == sizeof(perimortem_filesystem_view_path));
 static_assert(
     alignof(Perimortem::System::Filesystem::View::Path) ==
     alignof(perimortem_filesystem_view_path));
 static_assert(__is_standard_layout(Perimortem::System::Filesystem::View::Path));
-static_assert(
-    __is_trivially_copyable(Perimortem::System::Filesystem::View::Path));
+static_assert(__is_trivially_copyable(Perimortem::System::Filesystem::View::Path));

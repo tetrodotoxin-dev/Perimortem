@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -72,35 +72,30 @@ class Node {
   // Blueprint copies both values into its destination Arena.
   class Member {
    public:
-    constexpr Member(Core::View::Bytes name, const Node& node)
-        : name(name), node(node) {}
+    constexpr Member(Core::View::Bytes name, const Node& node) : name(name), node(node) {}
 
-    const Core::View::Bytes name{};
+    const Core::View::Bytes name = Core::View::Bytes();
+
     const Node& node;
   };
 
   Node() : data{.ptr = nullptr, .size = 0, .state = 0} { set(); }
+
   Node(const Node& rhs) : data(rhs.data) {};
-  Node(const Core::View::Bytes value)
-      : data{.ptr = nullptr, .size = 0, .state = 0} {
+
+  Node(const Core::View::Bytes value) : data{.ptr = nullptr, .size = 0, .state = 0} { set(value); }
+
+  Node(const Core::View::Vector<Node> value) : data{.ptr = nullptr, .size = 0, .state = 0} {
     set(value);
   }
 
-  Node(const Core::View::Vector<Node> value)
-      : data{.ptr = nullptr, .size = 0, .state = 0} {
-    set(value);
-  }
-
-  Node(const Core::View::Vector<Member> value)
-      : data{.ptr = nullptr, .size = 0, .state = 0} {
+  Node(const Core::View::Vector<Member> value) : data{.ptr = nullptr, .size = 0, .state = 0} {
     set(value);
   }
 
   Node(S64 value) : data{.ptr = nullptr, .size = 0, .state = 0} { set(value); }
 
-  Node(R32 value) : data{.ptr = nullptr, .size = 0, .state = 0} {
-    set(R64(value));
-  }
+  Node(R32 value) : data{.ptr = nullptr, .size = 0, .state = 0} { set(R64(value)); }
 
   Node(R64 value) : data{.ptr = nullptr, .size = 0, .state = 0} { set(value); }
 
@@ -120,13 +115,11 @@ class Node {
 
   // Object indexing searches authored member names. Other JSON types and
   // absent names return null, which keeps subsequent indexing valid.
-  EXPORTED(PERIMORTEM) auto operator[](const Core::View::Bytes name) const
-      -> Node;
+  EXPORTED(PERIMORTEM) auto operator[](const Core::View::Bytes name) const -> Node;
 
   // Membership remains distinct from value extraction so an object member
   // whose authored value is null can be distinguished from an absent name.
-  EXPORTED(PERIMORTEM) auto contains(const Core::View::Bytes name) const
-      -> Bool;
+  EXPORTED(PERIMORTEM) auto contains(const Core::View::Bytes name) const -> Bool;
 
   // Each getter returns the selected value or the return type's zero
   // representation when the Node contains another JSON type.
@@ -156,9 +149,8 @@ class Node {
   // the Arena to retain those bytes copy them into Managed Bytes and use the
   // consuming overload. Allocations made before a late failure remain until
   // the Arena is reset.
-  static EXPORTED(PERIMORTEM) auto parse(
-      Memory::Allocator::Arena& arena,
-      Core::View::Bytes source) -> Core::Storage::Option<Node>;
+  static EXPORTED(PERIMORTEM) auto parse(Memory::Allocator::Arena& arena, Core::View::Bytes source)
+      -> Core::Storage::Option<Node>;
 
   // Parses and consumes JSON already stored in Managed Bytes. The tree reuses
   // that allocation and remains accessible for the Arena lifetime. The source
@@ -172,8 +164,7 @@ class Node {
   // not a JSON value, successful formatting is always distinguishable. The
   // source Node remains unchanged after failure. Bytes written before failure
   // remain in the Arena until reset.
-  EXPORTED(PERIMORTEM) auto format(Memory::Allocator::Arena& arena) const
-      -> Core::View::Bytes;
+  EXPORTED(PERIMORTEM) auto format(Memory::Allocator::Arena& arena) const -> Core::View::Bytes;
 
  private:
   enum class State : U32 {

@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "toolchain/memory/lifetime.hpp"
-
 #include "perimortem/core/data.hpp"
 #include "perimortem/memory/allocator/bibliotheca.hpp"
+#include "toolchain/memory/lifetime.hpp"
 
 namespace Perimortem::Memory::Dynamic {
 
@@ -38,12 +37,9 @@ class Record {
   // prevents an unrelated callable from implicitly creating a Record.
   template <typename factory_type>
   explicit Record(factory_type factory)
-    requires requires(factory_type create) {
-      requires __is_same(value_type, decltype(create()));
-    }
+    requires requires(factory_type create) { requires __is_same(value_type, decltype(create())); }
   {
-    static_assert(
-        alignof(value_type) <= Allocator::Bibliotheca::allocation_alignment);
+    static_assert(alignof(value_type) <= Allocator::Bibliotheca::allocation_alignment);
     auto allocation = Allocator::Bibliotheca::check_out(sizeof(value_type));
     value = &Toolchain::Memory::Lifetime::construct<value_type>(
         allocation.get_data(), Core::Data::take(factory));
@@ -88,14 +84,16 @@ class Record {
   }
 
   constexpr auto operator->() -> value_type* { return value; }
+
   constexpr auto operator->() const -> const value_type* { return value; }
+
   constexpr auto operator*() -> value_type& { return *value; }
+
   constexpr auto operator*() const -> const value_type& { return *value; }
 
   // A retaining cache can retire its entry when only cache reservations remain.
   auto get_reservations() const -> Count {
-    return Allocator::Bibliotheca::reservation_count(
-        Core::Data::cast<U8>(value));
+    return Allocator::Bibliotheca::reservation_count(Core::Data::cast<U8>(value));
   }
 
  private:

@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -27,11 +27,13 @@ class Serial {
   class Value {
    public:
     constexpr Value() : type_info(0), value(0) {}
+
     constexpr Value(S64 value) : type_info(0x8000000000000000), value(value) {}
-    constexpr Value(View::Bytes view)
-        : type_info(view.get_size()), blob(view.get_data()) {}
+
+    constexpr Value(View::Bytes view) : type_info(view.get_size()), blob(view.get_data()) {}
 
     constexpr operator View::Bytes() { return get_view(); }
+
     constexpr operator S64() { return get_value(); }
 
     constexpr auto get_view() -> View::Bytes {
@@ -50,9 +52,7 @@ class Serial {
       return S64();
     }
 
-    constexpr auto is_blob() -> Bool {
-      return !(type_info & 0x8000000000000000);
-    }
+    constexpr auto is_blob() -> Bool { return !(type_info & 0x8000000000000000); }
 
    private:
     // Value keeps its blob/value discriminator in type_info so the complete
@@ -66,13 +66,14 @@ class Serial {
   };
 
   constexpr Serial(View::Bytes source) : source(source) {}
-  constexpr Serial(const Serial& rhs)
-      : source(rhs.source), cursor(rhs.cursor) {}
+
+  constexpr Serial(const Serial& rhs) : source(rhs.source), cursor(rhs.cursor) {}
 
   // Selects the next byte to decode. A location at the source size represents
   // ordinary exhaustion. A location beyond it causes the next read to report
   // an overrun and enter the invalid state.
   constexpr auto set_location(Count location) -> void { cursor = location; }
+
   constexpr auto get_location() const -> Count { return cursor; }
 
   // Decodes the next integer or blob and advances past its complete encoding.
@@ -91,14 +92,14 @@ class Serial {
   EXPORTED(PERIMORTEM) auto read_blob() -> View::Bytes;
 
   constexpr auto get_size() const -> Count { return source.get_size(); }
-  constexpr auto has_content() const -> Bool {
-    return cursor < source.get_size();
-  }
+
+  constexpr auto has_content() const -> Bool { return cursor < source.get_size(); }
 
   constexpr auto reset() -> void { cursor = 0; }
 
  private:
-  View::Bytes source{};
+  View::Bytes source = View::Bytes();
+
   Count cursor = 0;
 };
 

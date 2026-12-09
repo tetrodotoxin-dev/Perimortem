@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -50,14 +50,13 @@ class Matrix {
     type source_block[storage_count];
   };
 
-  Values values{};
+  Values values = Values();
 
  public:
   using data_type = type;
 
   static constexpr Count dimensions = dimension_count;
-  static constexpr Math::Size<U32, dimensions> size =
-      Math::Size<U32, dimensions>(shape);
+  static constexpr Math::Size<U32, dimensions> size = Math::Size<U32, dimensions>(shape);
   static constexpr Count value_count = storage_count;
 
   constexpr Matrix() {}
@@ -67,16 +66,11 @@ class Matrix {
   // `Storage::Matrix<U8, 2, 2> values = {{1, 2, 3, 4}}`.
   constexpr Matrix(const Values& source) : values(source) {}
 
-  constexpr operator View::Matrix<data_type, dimensions>() const {
-    return get_view();
-  }
+  constexpr operator View::Matrix<data_type, dimensions>() const { return get_view(); }
 
-  constexpr operator Access::Matrix<data_type, dimensions>() {
-    return get_access();
-  }
+  constexpr operator Access::Matrix<data_type, dimensions>() { return get_access(); }
 
-  constexpr auto operator[](Math::Point<S64, dimensions> point)
-      -> Storage::Option<data_type&> {
+  constexpr auto operator[](Math::Point<S64, dimensions> point) -> Storage::Option<data_type&> {
     return get_access()[point];
   }
 
@@ -97,12 +91,12 @@ class Matrix {
     return values.source_block[index];
   }
 
-  constexpr auto get_size() const -> Math::Size<U32, dimensions> {
-    return size;
-  }
+  constexpr auto get_size() const -> Math::Size<U32, dimensions> { return size; }
 
   constexpr auto get_extent(Count axis) const -> U32 { return size[axis]; }
+
   constexpr auto get_value_count() const -> Count { return value_count; }
+
   constexpr auto get_values() const -> View::Vector<data_type> {
     return View::Vector<data_type>(values.source_block[0], value_count);
   }

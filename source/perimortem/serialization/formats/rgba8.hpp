@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -22,9 +22,7 @@ class Rgba8 {
 
   // Expands one decoded grey sample into all three color channels without a
   // luminance transfer. A source layout without alpha becomes fully opaque.
-  static constexpr auto from_grey(U8 grey) -> Rgba8 {
-    return from_rgba(grey, grey, grey, opaque);
-  }
+  static constexpr auto from_grey(U8 grey) -> Rgba8 { return from_rgba(grey, grey, grey, opaque); }
 
   // Replicates the decoded grey sample without luminance conversion and
   // preserves the caller supplied alpha byte.
@@ -41,8 +39,7 @@ class Rgba8 {
   // This is the only factory that writes channel storage directly. Other source
   // layouts supply their missing channels before delegating here, keeping the
   // red, green, blue, alpha order identical for every construction path.
-  static constexpr auto from_rgba(U8 red, U8 green, U8 blue, U8 alpha)
-      -> Rgba8 {
+  static constexpr auto from_rgba(U8 red, U8 green, U8 blue, U8 alpha) -> Rgba8 {
     Rgba8 result;
     result.red = red;
     result.green = green;
@@ -52,7 +49,9 @@ class Rgba8 {
   }
 
   static constexpr auto get_bit_depth() -> Count { return 8; }
+
   static constexpr auto get_byte_count() -> Count { return 4; }
+
   static constexpr auto get_channel_count() -> U8 { return 4; }
 
   U8 red = 0;

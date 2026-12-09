@@ -1,14 +1,13 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "validation/tests/core/abi.h"
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/identity/uuid.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/view/vector.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;
@@ -44,40 +43,58 @@ static_assert(!__is_constructible(Access::Bytes, U8&&, Count));
 static_assert(!__is_constructible(Access::Bytes, U8 (&&)[3]));
 static_assert(sizeof(Identity::Uuid) == sizeof(perimortem_uuid));
 static_assert(alignof(Identity::Uuid) == alignof(perimortem_uuid));
-static_assert([] {
+constexpr auto empty_records = [] {
   View::Bytes view;
   Identity::Uuid uuid;
   return view.is_empty() && !uuid.is_set();
-}());
+};
 
-static_assert([] {
+static_assert(empty_records());
+
+constexpr auto byte_view_record = [] {
   U8 data[] = {1, 2, 3};
-  View::Bytes view{data};
-  return view.get_size() == 3 && view[1] == 2 && view[3] == 0;
-}());
 
-static_assert([] {
+  View::Bytes view(data);
+
+  return view.get_size() == 3 && view[1] == 2 && view[3] == 0;
+};
+
+static_assert(byte_view_record());
+
+constexpr auto null_record = [] {
   View::Bytes invalid(perimortem_view_bytes{nullptr, 3});
   return invalid.is_empty() && invalid.get_data() == nullptr;
-}());
+};
 
-static_assert([] {
+static_assert(null_record());
+
+constexpr auto vector_view_record = [] {
   U32 data[] = {1, 2, 3};
+
   View::Vector<U32> view(data);
   return view.get_size() == 3 && view[1] == 2 && view[3] == 0;
-}());
+};
 
-static_assert([] {
+static_assert(vector_view_record());
+
+constexpr auto byte_access_record = [] {
   U8 data[] = {1, 2, 3};
+
   Access::Bytes access(data);
   auto selected = access[1];
   if (!selected) {
     return false;
   }
 
-  selected.visit([](U8& value) { value = 4; }, []() {});
+  auto reference_visitor = [](U8& value) { value = 4; };
+
+  auto missing_reference_visitor = []() {};
+
+  selected.visit(reference_visitor, missing_reference_visitor);
   return data[1] == 4;
-}());
+};
+
+static_assert(byte_access_record());
 
 static Harness CoreAbi = {
   .name = "Core::ABI",
@@ -92,7 +109,9 @@ VALIDATION_TEST(CoreAbi, c_records) {
 
   Access::Bytes access(perimortem_test_access(data, 3));
   const auto write = [](U8& value) { value = 4; };
+
   const auto unavailable = []() {};
+
   access[1].visit(write, unavailable);
   EXPECT_EQ(data[1], 4);
   EXPECT(Access::Bytes(perimortem_access_bytes{nullptr, 0}).is_empty());

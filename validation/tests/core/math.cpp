@@ -1,11 +1,10 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/math/bounds.hpp"
 #include "perimortem/core/math/domain.hpp"
 #include "perimortem/core/math/scalar.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;
@@ -109,9 +108,12 @@ VALIDATION_TEST(CoreMath, clipped_domain) {
 
   auto inside = domain.resolve(Math::Point<S64, 1>({{2}}));
   ASSERT(inside);
-  inside.visit(
-      [&](const Math::Point<U32, 1>& point) { EXPECT_EQ(point[0], 2); },
-      []() {});
+
+  auto value_visitor = [&](const Math::Point<U32, 1>& point) { EXPECT_EQ(point[0], 2); };
+
+  auto missing_value_visitor = []() {};
+
+  inside.visit(value_visitor, missing_value_visitor);
 
   auto bounds = domain.get_bounds();
   EXPECT(bounds.contains(Math::Point<S64, 1>({{2}})));
@@ -123,43 +125,52 @@ VALIDATION_TEST(CoreMath, mixed_boundaries) {
       Math::Size<U32, 2>({{3, 2}}));
   auto mapped = domain.resolve(Math::Point<S64, 2>({{-1, 9}}));
   ASSERT(mapped);
-  mapped.visit(
-      [&](const Math::Point<U32, 2>& point) {
-        EXPECT_EQ(point[0], 2);
-        EXPECT_EQ(point[1], 1);
-      },
 
-      []() {});
+  auto check_mapped = [&](const Math::Point<U32, 2>& point) {
+    EXPECT_EQ(point[0], 2);
+    EXPECT_EQ(point[1], 1);
+  };
+
+  auto missing_mapped = []() {};
+
+  mapped.visit(check_mapped, missing_mapped);
 
   auto lower = domain.resolve(Math::Point<S64, 2>({{3, -9}}));
   ASSERT(lower);
-  lower.visit(
-      [&](const Math::Point<U32, 2>& point) {
-        EXPECT_EQ(point[0], 0);
-        EXPECT_EQ(point[1], 0);
-      },
 
-      []() {});
+  auto check_lower = [&](const Math::Point<U32, 2>& point) {
+    EXPECT_EQ(point[0], 0);
+    EXPECT_EQ(point[1], 0);
+  };
+
+  auto missing_lower = []() {};
+
+  lower.visit(check_lower, missing_lower);
 
   constexpr S64 minimum = -9223372036854775807LL - 1;
   auto extreme = domain.resolve(Math::Point<S64, 2>({{minimum, 0}}));
   ASSERT(extreme);
-  extreme.visit(
-      [&](const Math::Point<U32, 2>& point) { EXPECT_EQ(point[0], 1); },
-      []() {});
+
+  auto check_extreme = [&](const Math::Point<U32, 2>& point) { EXPECT_EQ(point[0], 1); };
+
+  auto missing_extreme = []() {};
+
+  extreme.visit(check_extreme, missing_extreme);
 }
 
 VALIDATION_TEST(CoreMath, uniform_boundary) {
   Math::Domain<2, Math::Boundary::Wrap> domain(Math::Size<U32, 2>({{3, 2}}));
   auto mapped = domain.resolve(Math::Point<S64, 2>({{-1, -1}}));
   ASSERT(mapped);
-  mapped.visit(
-      [&](const Math::Point<U32, 2>& point) {
-        EXPECT_EQ(point[0], 2);
-        EXPECT_EQ(point[1], 1);
-      },
 
-      []() {});
+  auto value_visitor = [&](const Math::Point<U32, 2>& point) {
+    EXPECT_EQ(point[0], 2);
+    EXPECT_EQ(point[1], 1);
+  };
+
+  auto missing_value_visitor = []() {};
+
+  mapped.visit(value_visitor, missing_value_visitor);
 }
 
 VALIDATION_TEST(CoreMath, mirrored_domain) {
@@ -168,27 +179,37 @@ VALIDATION_TEST(CoreMath, mirrored_domain) {
   auto edge = domain.resolve(Math::Point<S64, 1>({{3}}));
   auto reflected = domain.resolve(Math::Point<S64, 1>({{4}}));
   ASSERT(before && edge && reflected);
-  before.visit(
-      [&](const Math::Point<U32, 1>& point) { EXPECT_EQ(point[0], 0); },
-      []() {});
-  edge.visit(
-      [&](const Math::Point<U32, 1>& point) { EXPECT_EQ(point[0], 2); },
-      []() {});
-  reflected.visit(
-      [&](const Math::Point<U32, 1>& point) { EXPECT_EQ(point[0], 1); },
-      []() {});
+
+  auto check_before = [&](const Math::Point<U32, 1>& point) { EXPECT_EQ(point[0], 0); };
+
+  auto missing_before = []() {};
+
+  before.visit(check_before, missing_before);
+
+  auto check_edge = [&](const Math::Point<U32, 1>& point) { EXPECT_EQ(point[0], 2); };
+
+  auto missing_edge = []() {};
+
+  edge.visit(check_edge, missing_edge);
+
+  auto check_reflected = [&](const Math::Point<U32, 1>& point) { EXPECT_EQ(point[0], 1); };
+
+  auto missing_reflected = []() {};
+
+  reflected.visit(check_reflected, missing_reflected);
 }
 
 VALIDATION_TEST(CoreMath, empty_domain_boundary) {
   Storage::Vector<U32, 1> extent;
-  Math::Domain<1, Math::Boundary::Wrap> domain{Math::Size<U32, 1>(extent)};
+  const Math::Size<U32, 1> size(extent);
+  Math::Domain<1, Math::Boundary::Wrap> domain(size);
+
   EXPECT_NOT(domain.resolve(Math::Point<S64, 1>({{-1}})));
 }
 
 VALIDATION_TEST(CoreMath, bounds_edges) {
   Math::Bounds<S32, 2> bounds(
-      Math::Point<S32, 2>({{-2147483647 - 1, 0}}),
-      Math::Size<S32, 2>({{2147483647, 2}}));
+      Math::Point<S32, 2>({{-2147483647 - 1, 0}}), Math::Size<S32, 2>({{2147483647, 2}}));
   EXPECT(bounds.contains(Math::Point<S32, 2>({{-2147483647 - 1, 0}})));
   EXPECT_NOT(bounds.contains(Math::Point<S32, 2>({{2147483647, 0}})));
   EXPECT_NOT(bounds.contains(Math::Point<S32, 2>({{-2147483647 - 1, 2}})));
@@ -207,8 +228,7 @@ VALIDATION_TEST(CoreMath, bounds_wide_edges) {
 
 VALIDATION_TEST(CoreMath, bounds_three_axes) {
   Math::Bounds<R32, 3> bounds(
-      Math::Point<R32, 3>({{-2.0f, 1.0f, 4.0f}}),
-      Math::Size<R32, 3>({{3.0f, 2.0f, 5.0f}}));
+      Math::Point<R32, 3>({{-2.0f, 1.0f, 4.0f}}), Math::Size<R32, 3>({{3.0f, 2.0f, 5.0f}}));
   EXPECT(bounds.contains(Math::Point<R32, 3>({{0.0f, 2.0f, 8.0f}})));
   EXPECT_NOT(bounds.contains(Math::Point<R32, 3>({{1.0f, 2.0f, 8.0f}})));
   EXPECT_NOT(bounds.contains(Math::Point<R32, 3>({{0.0f, 3.0f, 8.0f}})));

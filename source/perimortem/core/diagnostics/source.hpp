@@ -1,11 +1,10 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "toolchain/compile/source_location.hpp"
-
 #include "perimortem/core/view/bytes.hpp"
+#include "toolchain/compile/source_location.hpp"
 
 namespace Perimortem::Core::Diagnostics {
 
@@ -24,14 +23,14 @@ class Source {
   // Captures the call site through Toolchain's compiler location utility while
   // retaining Perimortem's safe byte view boundary.
   static consteval auto current(
-      Toolchain::Compile::SourceLocation location =
-          Toolchain::Compile::SourceLocation::current()) -> Source {
+      Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
+      -> Source {
     return Source(location);
   }
 
   constexpr Source() = default;
-  constexpr Source(Toolchain::Compile::SourceLocation location)
-      : location(location) {}
+  constexpr Source(Toolchain::Compile::SourceLocation location) : location(location) {}
+
   constexpr Source(
       Core::View::Bytes file,
       Count line,
@@ -47,8 +46,10 @@ class Source {
 
  private:
   Toolchain::Compile::SourceLocation location;
-  Core::View::Bytes file{};
-  Core::View::Bytes function{};
+  Core::View::Bytes file = Core::View::Bytes();
+
+  Core::View::Bytes function = Core::View::Bytes();
+
   Count line = 0;
   Count column = 0;
 };

@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/algorithm/search.hpp"
 
-#include "toolchain/validation/test.hpp"
-
 #include "perimortem/core/storage/vector.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;
@@ -16,16 +15,12 @@ static Harness AlgoSearch = {
 };
 
 template <Count size>
-auto place_text(Storage::Bytes<size>& source, View::Bytes text, Count location)
-    -> void {
-  Data::copy(
-      source.get_access().get_data() + location, text.get_data(),
-      text.get_size());
+auto place_text(Storage::Bytes<size>& source, View::Bytes text, Count location) -> void {
+  Data::copy(source.get_access().get_data() + location, text.get_data(), text.get_size());
 }
 
 template <Count size>
-auto make_search_source(View::Bytes text, Count location)
-    -> Storage::Bytes<size> {
+auto make_search_source(View::Bytes text, Count location) -> Storage::Bytes<size> {
   Storage::Bytes<size> source;
   for (Count index = 0; index < source.get_size(); index++) {
     source[index] = U8('x');
@@ -57,6 +52,7 @@ VALIDATION_TEST(AlgoSearch, byte_offset) {
 
 VALIDATION_TEST(AlgoSearch, extrema) {
   const U32 values[] = {4, 2, 7, 2, 7};
+
   const View::Vector<U32> source(values);
   EXPECT_EQ(Algorithm::Search::min(source), Count(1));
   EXPECT_EQ(Algorithm::Search::max(source), Count(2));
@@ -64,6 +60,7 @@ VALIDATION_TEST(AlgoSearch, extrema) {
 
 VALIDATION_TEST(AlgoSearch, values) {
   const U32 values[] = {4, 2, 7, 2};
+
   const View::Vector<U32> source(values);
   EXPECT_EQ(Algorithm::Search::match(source, U32(7)), Count(2));
   EXPECT_EQ(Algorithm::Search::match(source, U32(9)), Count(-1));
@@ -71,32 +68,22 @@ VALIDATION_TEST(AlgoSearch, values) {
 
 VALIDATION_TEST(AlgoSearch, predicate) {
   const U32 values[] = {4, 2, 7, 8};
+
   const View::Vector<U32> source(values);
-  EXPECT_EQ(
-      Algorithm::Search::match(
-          source, [](U32 value) { return value % 2 != 0; }),
-      Count(2));
-  EXPECT_EQ(
-      Algorithm::Search::match(source, [](U32 value) { return value > 16; }),
-      Count(-1));
+  const auto odd = [](U32 value) { return value % 2 != 0; };
+
+  const auto above_range = [](U32 value) { return value > 16; };
+
+  EXPECT_EQ(Algorithm::Search::match(source, odd), Count(2));
+  EXPECT_EQ(Algorithm::Search::match(source, above_range), Count(-1));
 }
 
 VALIDATION_TEST(AlgoSearch, match) {
   constexpr auto test_word = "world"_view;
-  EXPECT_EQ(
-      Algorithm::Search::match(make_search_source<5>(test_word, 0), test_word),
-      Count(0));
-  EXPECT_EQ(
-      Algorithm::Search::match(make_search_source<70>(test_word, 0), test_word),
-      Count(0));
-  EXPECT_EQ(
-      Algorithm::Search::match(
-          make_search_source<70>(test_word, 40), test_word),
-      Count(40));
-  EXPECT_EQ(
-      Algorithm::Search::match(
-          make_search_source<70>(test_word, 65), test_word),
-      Count(65));
+  EXPECT_EQ(Algorithm::Search::match(make_search_source<5>(test_word, 0), test_word), Count(0));
+  EXPECT_EQ(Algorithm::Search::match(make_search_source<70>(test_word, 0), test_word), Count(0));
+  EXPECT_EQ(Algorithm::Search::match(make_search_source<70>(test_word, 40), test_word), Count(40));
+  EXPECT_EQ(Algorithm::Search::match(make_search_source<70>(test_word, 65), test_word), Count(65));
 }
 
 VALIDATION_TEST(AlgoSearch, vectorized_match) {
@@ -105,8 +92,7 @@ VALIDATION_TEST(AlgoSearch, vectorized_match) {
   constexpr Count avx2_width = 32;
   constexpr Count match_location = avx2_width * 30 - 2;
   constexpr Count near_match_locations[] = {
-    avx2_width - 2,  avx2_width * 5,      avx2_width * 11 - 2,
-    avx2_width * 17, avx2_width * 23 - 2,
+    avx2_width - 2, avx2_width * 5, avx2_width * 11 - 2, avx2_width * 17, avx2_width * 23 - 2,
   };
 
   auto source = make_search_source<1240>(test_word, match_location);
@@ -140,16 +126,14 @@ VALIDATION_TEST(AlgoSearch, multiple_matches) {
     830,
   }};
 
-  Storage::Bytes<
-      word_locations[word_locations.get_size() - 1] + test_word.get_size() + 1>
+  Storage::Bytes<word_locations[word_locations.get_size() - 1] + test_word.get_size() + 1>
       test_text;
   for (Count i = 0; i < word_locations.get_size(); i++) {
     place_text(test_text, test_word, word_locations[i]);
   }
 
   for (Count i = 0; i < word_locations.get_size(); i++) {
-    EXPECT_EQ(
-        Algorithm::Search::match(test_text, test_word), word_locations[i]);
+    EXPECT_EQ(Algorithm::Search::match(test_text, test_word), word_locations[i]);
     place_text(test_text, "deleted"_view, word_locations[i]);
   }
 }
@@ -170,16 +154,14 @@ VALIDATION_TEST(AlgoSearch, very_large_key) {
     930,
   }};
 
-  Storage::Bytes<
-      word_locations[word_locations.get_size() - 1] + test_word.get_size() + 1>
+  Storage::Bytes<word_locations[word_locations.get_size() - 1] + test_word.get_size() + 1>
       test_text;
   for (Count i = 0; i < word_locations.get_size(); i++) {
     place_text(test_text, test_word, word_locations[i]);
   }
 
   for (Count i = 0; i < word_locations.get_size(); i++) {
-    EXPECT_EQ(
-        Algorithm::Search::match(test_text, test_word), word_locations[i]);
+    EXPECT_EQ(Algorithm::Search::match(test_text, test_word), word_locations[i]);
     place_text(test_text, "deleted"_view, word_locations[i]);
   }
 }

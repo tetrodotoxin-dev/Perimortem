@@ -1,9 +1,7 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/serialization/encodings/base64.hpp"
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/access/vector.hpp"
 #include "perimortem/core/data.hpp"
@@ -12,6 +10,7 @@
 #include "perimortem/core/view/vector.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -24,46 +23,46 @@ static Harness SerializationBase64 = {
   .name = "Serialization::Encodings::Base64",
 };
 
-static auto decode(View::Bytes source, Test::TestResult& result)
-    -> Thread::Bytes {
+static auto decode(View::Bytes source, Test::TestResult& result) -> Thread::Bytes {
   auto decoded = Encodings::Base64::decode(source);
-  return decoded.visit(
-      [](Thread::Bytes& bytes) { return Data::take(bytes); },
+  auto value_visitor = [](Thread::Bytes& bytes) { return Data::take(bytes); };
 
-      [&] {
-        EXPECT(false);
-        return Thread::Bytes();
-      });
+  auto missing_value_visitor = [&] {
+    EXPECT(false);
+    return Thread::Bytes();
+  };
+
+  return decoded.visit(value_visitor, missing_value_visitor);
 }
 
-static auto decode(
-    Allocator::Arena& arena,
-    View::Bytes source,
-    Test::TestResult& result) -> View::Bytes {
+static auto decode(Allocator::Arena& arena, View::Bytes source, Test::TestResult& result)
+    -> View::Bytes {
   auto decoded = Encodings::Base64::decode(arena, source);
-  return decoded.visit(
-      [](View::Bytes bytes) { return bytes; },
+  auto value_visitor = [](View::Bytes bytes) { return bytes; };
 
-      [&] {
-        EXPECT(false);
-        return View::Bytes();
-      });
+  auto missing_value_visitor = [&] {
+    EXPECT(false);
+    return View::Bytes();
+  };
+
+  return decoded.visit(value_visitor, missing_value_visitor);
 }
 
-static auto expect_decode_failure(View::Bytes source, Test::TestResult& result)
-    -> void {
+static auto expect_decode_failure(View::Bytes source, Test::TestResult& result) -> void {
   auto decoded = Encodings::Base64::decode(source);
-  decoded.visit(
-      [&](Thread::Bytes&) { EXPECT(false); },
+  auto reject_owned = [&](Thread::Bytes&) { EXPECT(false); };
 
-      [] {});
+  auto missing_reject_owned = [] {};
+
+  decoded.visit(reject_owned, missing_reject_owned);
 
   Allocator::Arena arena;
   auto decoded_view = Encodings::Base64::decode(arena, source);
-  decoded_view.visit(
-      [&](View::Bytes) { EXPECT(false); },
+  auto reject_view = [&](View::Bytes) { EXPECT(false); };
 
-      [] {});
+  auto missing_reject_view = [] {};
+
+  decoded_view.visit(reject_view, missing_reject_view);
 }
 
 VALIDATION_TEST(SerializationBase64, decode_empty) {
@@ -78,6 +77,7 @@ VALIDATION_TEST(SerializationBase64, decode_empty) {
 
 VALIDATION_TEST(SerializationBase64, reject_partial_quartet) {
   U8 source[] = {'A', 'A', 'A', 'A', 'A', 'A', 'A'};
+
   for (Count size = 1; size <= sizeof(source); size++) {
     if (size == 4) {
       continue;
@@ -114,11 +114,9 @@ VALIDATION_TEST(SerializationBase64, decode_simple) {
 }
 
 VALIDATION_TEST(SerializationBase64, alphabet) {
-  constexpr auto alphabet =
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"_view;
+  constexpr auto alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"_view;
   Storage::Bytes<48> expected;
-  for (Count input = 0, output = 0; input < alphabet.get_size();
-       input += 4, output += 3) {
+  for (Count input = 0, output = 0; input < alphabet.get_size(); input += 4, output += 3) {
     expected[output] = U8((input << 2) | ((input + 1) >> 4));
     expected[output + 1] = U8(((input + 1) << 4) | ((input + 2) >> 2));
     expected[output + 2] = U8(((input + 2) << 6) | (input + 3));
@@ -130,6 +128,7 @@ VALIDATION_TEST(SerializationBase64, alphabet) {
 }
 
 VALIDATION_TEST(SerializationBase64, padded_vector_tail) {
+
   // A final padded quartet can end exactly at a vector batch boundary. It
   // still belongs to the scalar tail, otherwise subtracting that batch from
   // the unpadded input count underflows and the decoder walks past the source.
@@ -164,42 +163,39 @@ VALIDATION_TEST(SerializationBase64, decode_image) {
     return Filesystem::File::read(path);
   };
 
-  const auto missing_path = []() -> Storage::Option<Global::Bytes> {
-    return {};
-  };
+  const auto missing_path = []() -> Storage::Option<Global::Bytes> { return {}; };
 
-  auto source = Filesystem::Path<>::decode(
-                    "[work]:/validation/data/pngs/perimortem_icon.png"_view)
+  auto source = Filesystem::Path<>::decode("[work]:/validation/data/pngs/perimortem_icon.png"_view)
                     .visit(read_source, missing_path);
   auto base64 =
-      Filesystem::Path<>::decode(
-          "[work]:/validation/data/base64/perimortem_icon.base64"_view)
+      Filesystem::Path<>::decode("[work]:/validation/data/base64/perimortem_icon.base64"_view)
           .visit(read_source, missing_path);
   ASSERT(source);
   ASSERT(base64);
-  source.visit(
-      [&](Global::Bytes& source_bytes) {
-        base64.visit(
-            [&](Global::Bytes& base64_bytes) {
-              ASSERT_NOT(source_bytes.is_empty());
-              ASSERT_NOT(base64_bytes.is_empty());
-              ASSERT(
-                  base64_bytes.get_view()[base64_bytes.get_size() - 1] == '\n');
 
-              const View::Bytes encoded =
-                  base64_bytes.get_view().slice(0, base64_bytes.get_size() - 1);
+  auto value_visitor = [&](Global::Bytes& source_bytes) {
+    auto value_visitor = [&](Global::Bytes& base64_bytes) {
+      ASSERT_NOT(source_bytes.is_empty());
+      ASSERT_NOT(base64_bytes.is_empty());
+      ASSERT(base64_bytes.get_view()[base64_bytes.get_size() - 1] == '\n');
 
-              // This binary fixture is independent of the evolving TTX source
-              // grammar. Regenerate the golden encoding only when intentionally
-              // replacing the PNG.
-              const auto decoded_bytes = decode(encoded, result);
-              EXPECT(decoded_bytes.get_view() == source_bytes.get_view());
-            },
+      const View::Bytes encoded = base64_bytes.get_view().slice(0, base64_bytes.get_size() - 1);
 
-            []() {});
-      },
+      // This binary fixture is independent of the evolving TTX source
+      // grammar. Regenerate the golden encoding only when intentionally
+      // replacing the PNG.
+      const auto decoded_bytes = decode(encoded, result);
+      EXPECT(decoded_bytes.get_view() == source_bytes.get_view());
+    };
 
-      []() {});
+    auto missing_value_visitor = []() {};
+
+    base64.visit(value_visitor, missing_value_visitor);
+  };
+
+  auto missing_value_visitor = []() {};
+
+  source.visit(value_visitor, missing_value_visitor);
 }
 
 #endif
@@ -226,43 +222,39 @@ VALIDATION_TEST(SerializationBase64, encode_image) {
     return Filesystem::File::read(path);
   };
 
-  const auto missing_path = []() -> Storage::Option<Global::Bytes> {
-    return {};
-  };
+  const auto missing_path = []() -> Storage::Option<Global::Bytes> { return {}; };
 
-  auto source = Filesystem::Path<>::decode(
-                    "[work]:/validation/data/pngs/perimortem_icon.png"_view)
+  auto source = Filesystem::Path<>::decode("[work]:/validation/data/pngs/perimortem_icon.png"_view)
                     .visit(read_source, missing_path);
   auto base64 =
-      Filesystem::Path<>::decode(
-          "[work]:/validation/data/base64/perimortem_icon.base64"_view)
+      Filesystem::Path<>::decode("[work]:/validation/data/base64/perimortem_icon.base64"_view)
           .visit(read_source, missing_path);
   ASSERT(source);
   ASSERT(base64);
-  source.visit(
-      [&](Global::Bytes& source_bytes) {
-        base64.visit(
-            [&](Global::Bytes& base64_bytes) {
-              ASSERT_NOT(source_bytes.is_empty());
-              ASSERT_NOT(base64_bytes.is_empty());
-              ASSERT(
-                  base64_bytes.get_view()[base64_bytes.get_size() - 1] == '\n');
 
-              const View::Bytes encoded =
-                  base64_bytes.get_view().slice(0, base64_bytes.get_size() - 1);
+  auto value_visitor = [&](Global::Bytes& source_bytes) {
+    auto value_visitor = [&](Global::Bytes& base64_bytes) {
+      ASSERT_NOT(source_bytes.is_empty());
+      ASSERT_NOT(base64_bytes.is_empty());
+      ASSERT(base64_bytes.get_view()[base64_bytes.get_size() - 1] == '\n');
 
-              // This binary fixture is independent of the evolving TTX source
-              // grammar. Regenerate the golden encoding only when intentionally
-              // replacing the PNG.
-              const auto encoded_bytes =
-                  Encodings::Base64::encode(source_bytes.get_view());
-              EXPECT_TEXT(encoded_bytes.get_view(), encoded);
-            },
+      const View::Bytes encoded = base64_bytes.get_view().slice(0, base64_bytes.get_size() - 1);
 
-            []() {});
-      },
+      // This binary fixture is independent of the evolving TTX source
+      // grammar. Regenerate the golden encoding only when intentionally
+      // replacing the PNG.
+      const auto encoded_bytes = Encodings::Base64::encode(source_bytes.get_view());
+      EXPECT_TEXT(encoded_bytes.get_view(), encoded);
+    };
 
-      []() {});
+    auto missing_value_visitor = []() {};
+
+    base64.visit(value_visitor, missing_value_visitor);
+  };
+
+  auto missing_value_visitor = []() {};
+
+  source.visit(value_visitor, missing_value_visitor);
 }
 
 #endif

@@ -1,13 +1,12 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/system/process/thread.hpp"
 
-#include "toolchain/validation/test.hpp"
-
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "toolchain/validation/test.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;
@@ -16,9 +15,8 @@ using namespace Perimortem::Tests;
 using namespace Toolchain::Validation;
 
 template <typename callback_type>
-concept ValidThreadCallback = requires(callback_type& callback) {
-  Process::Thread::start(View::Bytes(), callback);
-};
+concept ValidThreadCallback =
+    requires(callback_type& callback) { Process::Thread::start(View::Bytes(), callback); };
 
 static_assert(ValidThreadCallback<Process::Thread::Function>);
 static_assert(!ValidThreadCallback<decltype(nullptr)>);
@@ -47,21 +45,21 @@ static auto record_invocation(void* context) -> void {
   result.invocations++;
 }
 
-using ThreadStart =
-    Storage::Result<Process::Thread, Process::Thread::StartFailure>;
-
 static_assert(__is_same(
     decltype(Process::Thread::start(View::Bytes(), record_invocation)),
-    ThreadStart));
+    ::Perimortem::Core::Storage::Result<
+        ::Perimortem::System::Process::Thread,
+        ::Perimortem::System::Process::Thread::StartFailure>));
 
 VALIDATION_TEST(SystemProcessThread, invokes_borrowed_context) {
   ThreadResult thread_result;
-  auto started = Process::Thread::start(
-      "context.validation"_view, record_invocation, &thread_result);
-  started.visit(
-      [](Process::Thread& thread) { thread.join(); },
+  auto started =
+      Process::Thread::start("context.validation"_view, record_invocation, &thread_result);
+  auto value_visitor = [](Process::Thread& thread) { thread.join(); };
 
-      [&](Process::Thread::StartFailure) { EXPECT(false); });
+  auto error_visitor = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+  started.visit(value_visitor, error_visitor);
 
   EXPECT_EQ(thread_result.invocations, Count(1));
   EXPECT_EQ(Log::captured_count(), Count(2));
@@ -71,12 +69,13 @@ VALIDATION_TEST(SystemProcessThread, invokes_borrowed_context) {
 VALIDATION_TEST(SystemProcessThread, destruction_joins) {
   ThreadResult thread_result;
   {
-    auto started = Process::Thread::start(
-        "destruction.validation"_view, record_invocation, &thread_result);
-    started.visit(
-        [](Process::Thread&) {},
+    auto started =
+        Process::Thread::start("destruction.validation"_view, record_invocation, &thread_result);
+    auto value_visitor = [](Process::Thread&) {};
 
-        [&](Process::Thread::StartFailure) { EXPECT(false); });
+    auto error_visitor = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+    started.visit(value_visitor, error_visitor);
   }
 
   EXPECT_EQ(thread_result.invocations, Count(1));
@@ -86,16 +85,16 @@ VALIDATION_TEST(SystemProcessThread, destruction_joins) {
 
 VALIDATION_TEST(SystemProcessThread, move_transfers_join) {
   ThreadResult thread_result;
-  auto started = Process::Thread::start(
-      "move.validation"_view, record_invocation, &thread_result);
+  auto started = Process::Thread::start("move.validation"_view, record_invocation, &thread_result);
   Process::Thread target;
-  started.visit(
-      [&](Process::Thread& source) {
-        target = Data::take(source);
-        source.join();
-      },
+  auto value_visitor = [&](Process::Thread& source) {
+    target = Data::take(source);
+    source.join();
+  };
 
-      [&](Process::Thread::StartFailure) { EXPECT(false); });
+  auto error_visitor = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+  started.visit(value_visitor, error_visitor);
   target.join();
 
   EXPECT_EQ(thread_result.invocations, Count(1));

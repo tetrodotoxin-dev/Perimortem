@@ -1,11 +1,10 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "toolchain/compile/allocation.hpp"
-
 #include "perimortem/memory/allocator/values.hpp"
+#include "toolchain/compile/allocation.hpp"
 
 namespace Perimortem::Memory::Allocator {
 
@@ -22,8 +21,7 @@ class Array : public Values {
   }
 
   template <typename type, typename factory_type>
-  static consteval auto construct(type* destination, factory_type factory)
-      -> type& {
+  static consteval auto construct(type* destination, factory_type factory) -> type& {
     *destination = factory();
     return *destination;
   }
@@ -50,11 +48,9 @@ class Array : public Values {
   // The allocation owns the complete array and destroys it on replacement or
   // scope exit. Individual slots must stay alive until then.
   template <typename type>
-  static constexpr auto deallocate(const Allocation<type>&, Count = 0) -> void {
-  }
+  static constexpr auto deallocate(const Allocation<type>&, Count = 0) -> void {}
 
-  static constexpr auto
-      next_capacity(Count current, Count required, Count initial = 0) -> Count {
+  static constexpr auto next_capacity(Count current, Count required, Count initial = 0) -> Count {
     return Values::next_capacity(current, required, initial);
   }
 };

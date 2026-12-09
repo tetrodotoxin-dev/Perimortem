@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -17,9 +17,7 @@ class Point {
  public:
   Core::Storage::Vector<type, dimensions> coordinates;
 
-  constexpr auto operator[](Count axis) const -> type {
-    return coordinates[axis];
-  }
+  constexpr auto operator[](Count axis) const -> type { return coordinates[axis]; }
 
   constexpr auto operator[](Count axis) -> type& { return coordinates[axis]; }
 };

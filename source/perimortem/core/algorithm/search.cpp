@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/algorithm/search.hpp"
@@ -8,7 +8,9 @@
 using namespace Perimortem::Core;
 
 #ifdef __AVX2__
+
 #include <immintrin.h>
+
 #endif
 
 auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
@@ -39,26 +41,26 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
   // source registers keeps every candidate verification load inside the view,
   // including candidates near the end of the vector loop.
   constexpr auto vectorize_limit = sizeof(__m256i);
-  if (src.get_size() >= vectorize_limit * 2 &&
-      value.get_size() <= vectorize_limit) [[likely]] {
+  const Count source_size = src.get_size();
+  const Count value_size = value.get_size();
+  if (source_size >= vectorize_limit * 2 && value_size <= vectorize_limit) [[likely]] {
     Storage::Bytes<vectorize_limit> value_bytes = value;
     Storage::Bytes<vectorize_limit> value_filter;
     Data::set(value_filter.get_access().get_data(), 0xFF, value.get_size());
 
     const auto first_byte = _mm256_set1_epi8(value[0]);
     const auto last_byte = _mm256_set1_epi8(value[tail_offset]);
-    const auto test_value = _mm256_loadu_si256(
-        Data::cast<const __m256i_u>(value_bytes.get_view().get_data()));
-    const auto test_filter = _mm256_loadu_si256(
-        Data::cast<const __m256i_u>(value_filter.get_access().get_data()));
+    const auto test_value =
+        _mm256_loadu_si256(Data::cast<const __m256i_u>(value_bytes.get_view().get_data()));
+    const auto test_filter =
+        _mm256_loadu_si256(Data::cast<const __m256i_u>(value_filter.get_access().get_data()));
 
     // Compare the first and last query bytes at 32 candidate offsets. Only
     // offsets matching both endpoints load and compare the complete query.
     for (; i < src.get_size() - vectorize_limit * 2; i += vectorize_limit) {
-      const auto head_block =
-          _mm256_loadu_si256(Data::cast<const __m256i_u>(src.get_data() + i));
-      const auto tail_block = _mm256_loadu_si256(
-          Data::cast<const __m256i_u>(src.get_data() + i + tail_offset));
+      const auto head_block = _mm256_loadu_si256(Data::cast<const __m256i_u>(src.get_data() + i));
+      const auto tail_block =
+          _mm256_loadu_si256(Data::cast<const __m256i_u>(src.get_data() + i + tail_offset));
 
       const auto head_slots = _mm256_cmpeq_epi8(head_block, first_byte);
       const auto tail_slots = _mm256_cmpeq_epi8(tail_block, last_byte);
@@ -71,8 +73,8 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
         // Zero bytes beyond the target length before comparing the complete
         // register. One vector comparison can then validate the candidate
         // without constructing a separate short range.
-        const auto test_block = _mm256_loadu_si256(
-            Data::cast<const __m256i_u>(src.get_data() + i + index));
+        const auto test_block =
+            _mm256_loadu_si256(Data::cast<const __m256i_u>(src.get_data() + i + index));
         const auto possible_match = _mm256_and_si256(test_block, test_filter);
         const auto match_value = _mm256_cmpeq_epi8(possible_match, test_value);
         auto match = U32(_mm256_movemask_epi8(match_value));
@@ -87,6 +89,7 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
 
   // The same scan handles the vector tail and targets without AVX2.
   for (; i < src.get_size() - tail_offset; i++) {
+
     // Skip unless both head and tail bytes match. Any mismatch rules out this
     // position without touching the middle bytes.
     if (src[i] != value[0] || src[i + tail_offset] != value[tail_offset]) {
@@ -128,8 +131,7 @@ auto Algorithm::Search::match(View::Bytes src, U8 value) -> Count {
     // Each comparison covers 32 consecutive bytes. The least set mask bit gives
     // the first matching offset and preserves first occurrence behavior.
     for (; i < src.get_size() - vectorize_limit; i += vectorize_limit) {
-      const auto source_block =
-          _mm256_loadu_si256(Data::cast<const __m256i_u>(source_data + i));
+      const auto source_block = _mm256_loadu_si256(Data::cast<const __m256i_u>(source_data + i));
 
       const auto source_hits = _mm256_cmpeq_epi8(source_block, test_mask);
       const auto range_mask = U32(_mm256_movemask_epi8(source_hits));

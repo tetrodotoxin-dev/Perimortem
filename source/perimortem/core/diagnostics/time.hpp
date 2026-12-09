@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -21,9 +21,7 @@ class Time {
    public:
     constexpr Duration(U64 nanoseconds) : nanosecond_delta(nanoseconds) {}
 
-    constexpr auto convert_to_nanoseconds() const -> U64 {
-      return nanosecond_delta;
-    }
+    constexpr auto convert_to_nanoseconds() const -> U64 { return nanosecond_delta; }
 
     constexpr auto convert_to_microseconds() const -> R64 {
       return nanosecond_delta / R64(1'000.0);
@@ -46,9 +44,7 @@ class Time {
   // Restores a position from nanoseconds that share the current host monotonic
   // clock's origin. This names the clock domain at the construction boundary
   // instead of accepting an untagged integer conversion.
-  static constexpr auto from_nanoseconds(U64 nanoseconds) -> Time {
-    return Time(nanoseconds);
-  }
+  static constexpr auto from_nanoseconds(U64 nanoseconds) -> Time { return Time(nanoseconds); }
 
   // Samples the current monotonic position normalized to nanoseconds. Samples
   // never decrease while the host is running and wall clock corrections do not
@@ -69,9 +65,7 @@ class Time {
     return nanoseconds == rhs.nanoseconds;
   }
 
-  constexpr auto operator<(const Time& rhs) const -> Bool {
-    return nanoseconds < rhs.nanoseconds;
-  }
+  constexpr auto operator<(const Time& rhs) const -> Bool { return nanoseconds < rhs.nanoseconds; }
 
   constexpr auto get_nanoseconds() const -> U64 { return nanoseconds; }
 

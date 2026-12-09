@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "toolchain/memory/lifetime.hpp"
-
 #include "perimortem/core/data.hpp"
 #include "perimortem/memory/allocation.hpp"
+#include "toolchain/memory/lifetime.hpp"
 
 namespace Perimortem::Memory::Allocator {
 
@@ -24,10 +23,8 @@ class Values {
   // Constructs the factory's value directly in uninitialized storage.
   // Guaranteed copy elision supports immovable values at their final address.
   template <typename type, typename factory_type>
-  static constexpr auto construct(type* destination, factory_type factory)
-      -> type& {
-    return Toolchain::Memory::Lifetime::construct<type>(
-        destination, Core::Data::take(factory));
+  static constexpr auto construct(type* destination, factory_type factory) -> type& {
+    return Toolchain::Memory::Lifetime::construct<type>(destination, Core::Data::take(factory));
   }
 
   // Copies or moves `source` into uninitialized `destination` storage. Copying
@@ -40,11 +37,10 @@ class Values {
         !__is_constructible(type, type&&)) {
       const type& selected = source;
       const auto copy_value = [&selected] { return type(selected); };
+
       construct(destination, copy_value);
     } else {
-      const auto move_value = [&source] {
-        return type(Core::Data::take(source));
-      };
+      const auto move_value = [&source] { return type(Core::Data::take(source)); };
 
       construct(destination, move_value);
     }
@@ -68,8 +64,7 @@ class Values {
 
   // Evaluates the factory before replacing a value it may reference.
   template <typename type, typename factory_type>
-  static constexpr auto replace(type* destination, factory_type factory)
-      -> type& {
+  static constexpr auto replace(type* destination, factory_type factory) -> type& {
     type candidate = factory();
     destroy(destination, 1);
 
@@ -85,10 +80,7 @@ class Values {
   }
 
   // Doubles retained capacity while preserving requests too large to double.
-  static constexpr auto next_capacity(
-      Count current,
-      Count required,
-      Count initial = 32) -> Count {
+  static constexpr auto next_capacity(Count current, Count required, Count initial = 32) -> Count {
     const Count doubled = current > Count(-1) / 2 ? Count(-1) : current * 2;
     const Count grown = doubled > initial ? doubled : initial;
     return grown > required ? grown : required;

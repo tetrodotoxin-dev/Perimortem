@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/memory/compile/range.hpp"
@@ -36,9 +36,8 @@ static consteval auto copy_range() -> bool {
 
   Compile::Range<S32> destination(8);
   destination = copy;
-  return destination.get_size() == 2 &&
-         destination.get_view().get_data()[0] == 7 && source.get_size() == 2 &&
-         source.get_access().get_data()[0] == 42;
+  return destination.get_size() == 2 && destination.get_view().get_data()[0] == 7 &&
+         source.get_size() == 2 && source.get_access().get_data()[0] == 42;
 }
 
 static_assert(
@@ -58,12 +57,11 @@ static consteval auto move_range() -> bool {
   Compile::Range<Compile::Object<S32>> destination;
   destination = Data::take(moved);
 
-  const bool preserved = destination.get_view().get_data() == retained &&
-                         *retained[1].get_view().get_data() == 42;
+  const bool preserved =
+      destination.get_view().get_data() == retained && *retained[1].get_view().get_data() == 42;
   destination = Compile::Range<Compile::Object<S32>>();
-  return preserved && !source.get_size() && !source.get_view().get_data() &&
-         !moved.get_size() && !moved.get_view().get_data() &&
-         !destination.get_size();
+  return preserved && !source.get_size() && !source.get_view().get_data() && !moved.get_size() &&
+         !moved.get_view().get_data() && !destination.get_size();
 }
 
 static_assert(

@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -31,9 +31,11 @@ class Huffman {
   class Code {
    public:
     constexpr Code() {}
+
     constexpr Code(U32 code, Count length) : length(length), code(code) {}
 
     constexpr auto get_code() const -> U32 { return code; }
+
     constexpr auto get_length() const -> Count { return length; }
 
    private:
@@ -79,6 +81,7 @@ class Huffman {
       if (length > 0) {
         Count position = fill_offset[length]++;
         symbol_map[position] = U16(i);
+
         // Store codes in bit reversed form so the writer can place them
         // directly into the accumulator without a per symbol reversal.
 
@@ -105,8 +108,7 @@ class Huffman {
       U32 stream_bits = encode_codes[symbol];
       Count extensions = fast_table_size >> length;
       for (Count k = 0; k < extensions; k++) {
-        fast_table[stream_bits | (k << length)] =
-            FastEntry{U16(symbol), U8(length)};
+        fast_table[stream_bits | (k << length)] = FastEntry{U16(symbol), U8(length)};
       }
     }
   }
@@ -115,7 +117,7 @@ class Huffman {
   // reserved symbols still participate in the canonical code assignment even
   // though a valid stream never emits them.
   static constexpr auto make_fixed_literal() -> Huffman {
-    Core::Storage::Vector<U8, 288> code_lengths([](Count i) -> U8 {
+    auto generator = [](Count i) -> U8 {
       switch (i) {
       case 144 ... 255:
         return 9;
@@ -124,7 +126,9 @@ class Huffman {
       default:
         return 8;
       }
-    });
+    };
+
+    Core::Storage::Vector<U8, 288> code_lengths(generator);
 
     return Huffman(code_lengths.get_view());
   }
@@ -133,16 +137,18 @@ class Huffman {
   // supplies equal fixed extents below the symbol limit. Keeping that geometry
   // in its local types avoids repeated runtime checks here. Zero frequencies
   // receive a zero length.
-  static auto compute_lengths(
-      Core::View::Vector<U32> frequencies,
-      Core::Access::Vector<U8> lengths) -> void;
+  static auto compute_lengths(Core::View::Vector<U32> frequencies, Core::Access::Vector<U8> lengths)
+      -> void;
 
   static constexpr auto make_fixed_distance() -> Huffman {
-    Core::Storage::Vector<U8, 30> code_lengths([](Count i) -> U8 { return 5; });
+    auto generator = [](Count i) -> U8 { return 5; };
+
+    Core::Storage::Vector<U8, 30> code_lengths(generator);
     return Huffman(code_lengths.get_view());
   }
 
   constexpr auto decode_symbol(BitStream::Reader& reader) const -> U16 {
+
     // Fast path: one 9 bit peek + table lookup covers codes up to 9 bits long.
     const auto fast_key = reader.peek_code(fast_bits);
     const FastEntry& fast_entry = fast_table[fast_key];

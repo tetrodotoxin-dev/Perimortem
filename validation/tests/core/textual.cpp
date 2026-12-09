@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/reader/textual.hpp"
 
-#include "toolchain/validation/test.hpp"
-
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/writer/textual.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;
@@ -16,8 +15,7 @@ static Harness CoreTextualReader = {
 };
 
 VALIDATION_TEST(CoreTextualReader, integers) {
-  Reader::Textual reader(
-      "-1234 5678 -99999 100000 -1234567890123 9876543210"_view);
+  Reader::Textual reader("-1234 5678 -99999 100000 -1234567890123 9876543210"_view);
 
   EXPECT(reader.has_content());
   EXPECT_EQ(reader.read_signed(), S64(-1234));
@@ -36,8 +34,7 @@ VALIDATION_TEST(CoreTextualReader, integer_radix_limits) {
   EXPECT(unsigned_maximum.is_valid());
   EXPECT_EQ(unsigned_maximum.get_location(), unsigned_maximum.get_size());
 
-  Reader::Textual signed_limits(
-      "-9223372036854775808 9223372036854775807"_view);
+  Reader::Textual signed_limits("-9223372036854775808 9223372036854775807"_view);
   EXPECT_EQ(signed_limits.read_signed(), S64(-9223372036854775807LL - 1));
   EXPECT_EQ(signed_limits.read_signed(), S64(9223372036854775807LL));
   EXPECT(signed_limits.is_valid());
@@ -83,6 +80,7 @@ VALIDATION_TEST(CoreTextualReader, integers_and_text) {
 }
 
 VALIDATION_TEST(CoreTextualReader, boolean) {
+
   // C++ native bool narrows to int and prints as 1/0 so make sure we test for
   // that for ABI reasons, and use Bool (proper ABI) for "true"/"false".
   Reader::Textual reader("10truefalseTrueFalse"_view);
@@ -120,8 +118,7 @@ VALIDATION_TEST(CoreTextualReader, real_limits) {
   EXPECT_EQ(wide_32.read_r32(), R32(0));
   EXPECT_NOT(wide_32.is_valid());
 
-  constexpr auto tiny_text =
-      "0.000000000000000000000000000000000000000000000000001"_view;
+  constexpr auto tiny_text = "0.000000000000000000000000000000000000000000000000001"_view;
   Reader::Textual tiny(tiny_text);
   EXPECT(tiny.read_r64() > R64(0));
   EXPECT(tiny.is_valid());
@@ -198,11 +195,11 @@ VALIDATION_TEST(CoreTextualReader, set_location) {
 }
 
 VALIDATION_TEST(CoreTextualReader, multiple_readers) {
+
   // Sharing source storage does not share cursor or validity state. Advancing
   // either reader therefore leaves the other reader at its previous location.
   View::Bytes source = "a12 true"_view;
-  Reader::Textual readers[] = {
-    Reader::Textual(source), Reader::Textual(source)};
+  Reader::Textual readers[] = {Reader::Textual(source), Reader::Textual(source)};
 
   EXPECT_EQ(readers[0].read_byte(), readers[1].read_byte());
   EXPECT_EQ(readers[0].get_location(), Count(1));
@@ -337,8 +334,7 @@ VALIDATION_TEST(CoreTextual, floats) {
   writer << R32(-2012.78102) << R64(-2012.78102);
 
   EXPECT(writer.is_valid());
-  EXPECT_TEXT(
-      buffer.get_view(), "12.080.0000812-2012.7810058-2012.78102\0\0"_view);
+  EXPECT_TEXT(buffer.get_view(), "12.080.0000812-2012.7810058-2012.78102\0\0"_view);
 }
 
 VALIDATION_TEST(CoreTextual, fractional_digits) {

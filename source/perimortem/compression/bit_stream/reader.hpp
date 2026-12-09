@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -53,12 +53,14 @@ class Reader {
   }
 
   constexpr auto is_valid() const -> Bool { return !invalid_stream; }
+
   constexpr auto invalidate() -> void { invalid_stream = True; }
 
  private:
   auto fill() -> void;
 
-  Core::View::Bytes data{};
+  Core::View::Bytes data = Core::View::Bytes();
+
   U64 buffer = 0;
   Count buffered_bits = 0;
   Count byte_position = 0;

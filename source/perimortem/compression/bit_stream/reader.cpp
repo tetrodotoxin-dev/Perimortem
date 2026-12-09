@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/compression/bit_stream/reader.hpp"
@@ -23,8 +23,7 @@ auto BitStream::Reader::fill() -> void {
   // the least significant stream byte first, so the declared byte order keeps
   // the accumulator identical on every host.
   if (byte_position <= size && sizeof(U64) <= size - byte_position) {
-    U64 word = Data::read<Data::ByteOrder::Little, U64>(
-        source_pointer + byte_position);
+    U64 word = Data::read<Data::ByteOrder::Little, U64>(source_pointer + byte_position);
     Count consumed = (64 - buffered_bits) >> 3;
     buffer |= word << buffered_bits;
     byte_position += consumed;
@@ -75,6 +74,7 @@ auto BitStream::Reader::read_code(Count count) -> U32 {
 }
 
 auto BitStream::Reader::read_raw_bytes(Count count) -> View::Bytes {
+
   // Raw blocks begin at the next byte boundary. Fractional buffered bits are
   // discarded. Complete buffered bytes were prefetched from the source, so
   // moving `byte_position` backward makes them part of the returned View.
@@ -90,8 +90,9 @@ auto BitStream::Reader::read_raw_bytes(Count count) -> View::Bytes {
   byte_position -= buffered_bytes;
   buffer = 0;
   buffered_bits = 0;
-  if (byte_position > data.get_size() ||
-      count > data.get_size() - byte_position) [[unlikely]] {
+
+  const Count size = data.get_size();
+  if (byte_position > size || count > size - byte_position) [[unlikely]] {
     invalid_stream = True;
     return View::Bytes();
   }

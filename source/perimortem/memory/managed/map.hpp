@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -28,11 +28,11 @@ namespace Perimortem::Memory::Managed {
 // Move construction adopts the source Arena and table, leaving the source
 // empty.
 template <typename key_type, typename value_type>
-class Map final
-    : public Container::Map<key_type, value_type, Allocator::Managed> {
+class Map final : public Container::Map<key_type, value_type, Allocator::Managed> {
 
  public:
   Map() = delete;
+
   // An Arena selects the allocation and key and value lifetime policy rather
   // than supplying key value pairs. Explicit construction prevents an Arena
   // argument from implicitly creating an empty Map.
@@ -43,8 +43,7 @@ class Map final
   Map(Allocator::Arena& selected_arena, Count reserved_capacity)
       : Container::Map<key_type, value_type, Allocator::Managed>(
             Allocator::Managed(selected_arena)) {
-    Container::Map<key_type, value_type, Allocator::Managed>::ensure_capacity(
-        reserved_capacity);
+    Container::Map<key_type, value_type, Allocator::Managed>::ensure_capacity(reserved_capacity);
   }
 
   Map(Allocator::Arena& selected_arena, const Map& source)
@@ -68,8 +67,7 @@ class Map final
   constexpr Map(Map&& rhs)
       : Container::Map<key_type, value_type, Allocator::Managed>(
             Allocator::Managed(rhs.get_arena())) {
-    Container::Map<key_type, value_type, Allocator::Managed>::take(
-        Core::Data::take(rhs));
+    Container::Map<key_type, value_type, Allocator::Managed>::take(Core::Data::take(rhs));
   }
 
   constexpr ~Map() = default;
@@ -88,9 +86,7 @@ class Map final
   }
 
   constexpr auto get_arena() const -> Allocator::Arena& {
-    return Container::Map<
-               key_type, value_type, Allocator::Managed>::get_allocator()
-        .get_arena();
+    return Container::Map<key_type, value_type, Allocator::Managed>::get_allocator().get_arena();
   }
 };
 

@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/memory/allocator/arena.hpp"
@@ -26,6 +26,7 @@ Allocator::Arena::~Arena() {
 }
 
 auto Allocator::Arena::reset() -> void {
+
   // Retain the oldest page so the next transaction can allocate without another
   // Bibliotheca checkout. Newer pages are remitted and allocation resumes after
   // the embedded link in the retained page.
@@ -42,6 +43,7 @@ auto Allocator::Arena::reset() -> void {
 }
 
 auto Allocator::Arena::fetch_page(Count bytes_requested) -> void {
+
   // The page link and final bump alignment both need room. Bibliotheca sees
   // only the resulting byte count, so reject arithmetic overflow here first.
   constexpr Count overhead = arena_alignment + arena_alignment - 1;
@@ -49,8 +51,7 @@ auto Allocator::Arena::fetch_page(Count bytes_requested) -> void {
     Diagnostics::Log::fatal("Arena allocation size overflow."_view);
   }
 
-  const Count alloc_size =
-      Math::Scalar::max(page_size, bytes_requested + arena_alignment);
+  const Count alloc_size = Math::Scalar::max(page_size, bytes_requested + arena_alignment);
   auto alloc = Allocator::Bibliotheca::check_out(alloc_size);
 
   // The aligned prefix stores a link to the former page. Reset and destruction

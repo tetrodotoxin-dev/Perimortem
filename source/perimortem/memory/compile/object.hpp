@@ -1,13 +1,12 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "toolchain/compile/allocation.hpp"
-
 #include "perimortem/core/access/vector.hpp"
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/vector.hpp"
+#include "toolchain/compile/allocation.hpp"
 
 namespace Perimortem::Memory::Compile {
 
@@ -24,9 +23,7 @@ class Object {
   consteval Object() = default;
   constexpr ~Object() = default;
 
-  consteval Object(const type& value) : allocation(1) {
-    *allocation.get_data() = value;
-  }
+  consteval Object(const type& value) : allocation(1) { *allocation.get_data() = value; }
 
   consteval Object(const Object& rhs) {
     if (rhs.allocation.get_data()) {
@@ -35,8 +32,7 @@ class Object {
     }
   }
 
-  consteval Object(Object&& rhs)
-      : allocation(Core::Data::take(rhs.allocation)) {}
+  consteval Object(Object&& rhs) : allocation(Core::Data::take(rhs.allocation)) {}
 
   consteval auto operator=(const Object& rhs) -> Object& {
     if (this == &rhs) {
@@ -70,8 +66,7 @@ class Object {
   }
 
   constexpr auto get_access() -> Core::Access::Vector<type> {
-    return Core::Access::Vector<type>(
-        allocation.get_data(), allocation.get_capacity());
+    return Core::Access::Vector<type>(allocation.get_data(), allocation.get_capacity());
   }
 
  private:

@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -31,8 +31,7 @@ class Textual {
   EXPORTED(PERIMORTEM) auto operator<<(S64 value) -> Textual&;
   EXPORTED(PERIMORTEM) auto operator<<(R32 value) -> Textual&;
   EXPORTED(PERIMORTEM) auto operator<<(R64 value) -> Textual&;
-  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Bytes raw)
-      -> Textual&;
+  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Bytes raw) -> Textual&;
   auto operator<<(const char* raw) -> Textual& = delete;
 
   constexpr auto is_valid() const -> Bool { return valid_state; }

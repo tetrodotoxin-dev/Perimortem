@@ -22,20 +22,17 @@ static U8 same(perimortem_view_bytes left, perimortem_view_bytes right) {
 
 U32 perimortem_validation_path_c(perimortem_filesystem_view_path path) {
   const U8 expected[] = "🐡.txt";
-  const perimortem_view_bytes name =
-      perimortem_filesystem_view_path_get_name(path);
+  const perimortem_view_bytes name = perimortem_filesystem_view_path_get_name(path);
   const perimortem_view_bytes expected_name = {expected, sizeof(expected) - 1};
+
   if (!same(name, expected_name)) {
     return __LINE__;
   }
 
   const U8 extension[] = "txt";
-  const perimortem_view_bytes expected_extension = {
-    extension, sizeof(extension) - 1};
+  const perimortem_view_bytes expected_extension = {extension, sizeof(extension) - 1};
 
-  if (!same(
-          perimortem_filesystem_view_path_get_extension(path),
-          expected_extension)) {
+  if (!same(perimortem_filesystem_view_path_get_extension(path), expected_extension)) {
     return __LINE__;
   }
 
@@ -44,9 +41,10 @@ U32 perimortem_validation_path_c(perimortem_filesystem_view_path path) {
   }
 
   U8 small[] = {7, 7, 7};
+
   const perimortem_access_bytes insufficient = {small, sizeof(small)};
-  const perimortem_view_bytes failed =
-      perimortem_filesystem_view_path_encode(path, insufficient);
+
+  const perimortem_view_bytes failed = perimortem_filesystem_view_path_encode(path, insufficient);
   if (failed.data) {
     return __LINE__;
   }
@@ -59,15 +57,14 @@ U32 perimortem_validation_path_c(perimortem_filesystem_view_path path) {
 
   U8 encoded[2048];
   const perimortem_access_bytes output = {encoded, sizeof(encoded)};
-  const perimortem_view_bytes portable =
-      perimortem_filesystem_view_path_encode(path, output);
+
+  const perimortem_view_bytes portable = perimortem_filesystem_view_path_encode(path, output);
   if (portable.size < sizeof(expected) - 1) {
     return __LINE__;
   }
 
   const perimortem_view_bytes suffix = {
-    portable.data + portable.size - (sizeof(expected) - 1),
-    sizeof(expected) - 1};
+    portable.data + portable.size - (sizeof(expected) - 1), sizeof(expected) - 1};
 
   if (!same(suffix, expected_name)) {
     return __LINE__;

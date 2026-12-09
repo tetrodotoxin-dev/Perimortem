@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/memory/allocator/arena.hpp"
@@ -20,18 +20,18 @@ class FactoryValue {
   FactoryValue(const FactoryValue&) = delete;
   FactoryValue(FactoryValue&&) = delete;
 
-  static auto create(Allocator::Arena& arena, U32 value, Bool selected)
-      -> FactoryValue& {
-    return arena.construct_from<FactoryValue>(
-        [=]() { return FactoryValue(value, selected); });
+  static auto create(Allocator::Arena& arena, U32 value, Bool selected) -> FactoryValue& {
+    auto factory = [=]() { return FactoryValue(value, selected); };
+
+    return arena.construct_from<FactoryValue>(factory);
   }
 
   constexpr auto get_value() const -> U32 { return value; }
+
   constexpr auto is_selected() const -> Bool { return selected; }
 
  private:
-  constexpr FactoryValue(U32 value, Bool selected)
-      : value(value), selected(selected) {}
+  constexpr FactoryValue(U32 value, Bool selected) : value(value), selected(selected) {}
 
   U32 value;
   Bool selected;
@@ -45,10 +45,9 @@ class ArenaValue {
  public:
   constexpr ArenaValue() = default;
   constexpr ArenaValue(U32 value) : value(value) {}
+
   constexpr ArenaValue(const ArenaValue&) = default;
-  constexpr ArenaValue(ArenaValue&& source) : value(source.value) {
-    source.value = 0;
-  }
+  constexpr ArenaValue(ArenaValue&& source) : value(source.value) { source.value = 0; }
 
   constexpr auto get_value() const -> U32 { return value; }
 

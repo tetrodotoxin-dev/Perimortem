@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -16,10 +16,9 @@ class Thread : public Values {
   template <typename type, Count alignment = alignof(type)>
   static auto allocate(Count count) -> Allocation<type> {
     auto storage = Bibliotheca::check_out(
-        Alignment<alignment, Bibliotheca::allocation_alignment>::
-            template get_allocation_size<type>(count));
-    return Alignment<alignment, Bibliotheca::allocation_alignment>::
-        template apply<type>(storage);
+        Alignment<alignment, Bibliotheca::allocation_alignment>::template get_allocation_size<type>(
+            count));
+    return Alignment<alignment, Bibliotheca::allocation_alignment>::template apply<type>(storage);
   }
 
   // Destroys count current values and remits the complete allocation. The block
@@ -41,8 +40,7 @@ class Thread : public Values {
 
   // Bibliotheca already rounds requests into size classes. Requesting only
   // the missing capacity avoids applying a second geometric growth rule.
-  static constexpr auto next_capacity(Count, Count required, Count = 0)
-      -> Count {
+  static constexpr auto next_capacity(Count, Count required, Count = 0) -> Count {
     return required;
   }
 };

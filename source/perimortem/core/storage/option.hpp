@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
+#include "perimortem/core/data.hpp"
 #include "toolchain/memory/lifetime.hpp"
 #include "toolchain/toolchain.hpp"
-
-#include "perimortem/core/data.hpp"
 
 namespace Perimortem::Core::Storage {
 
@@ -23,21 +22,21 @@ template <typename value_type>
 class Option {
  private:
   static constexpr bool trivial_value = __is_trivially_copyable(value_type);
-  static constexpr bool copy_constructible =
-      __is_constructible(value_type, const value_type&);
-  static constexpr bool move_constructible =
-      __is_constructible(value_type, value_type&&);
+  static constexpr bool copy_constructible = __is_constructible(value_type, const value_type&);
+  static constexpr bool move_constructible = __is_constructible(value_type, value_type&&);
 
   constexpr auto construct(const value_type& candidate) -> void {
-    Toolchain::Memory::Lifetime::construct<value_type>(
-        &value, [&candidate] { return value_type(candidate); });
+    auto callback = [&candidate] { return value_type(candidate); };
+
+    Toolchain::Memory::Lifetime::construct<value_type>(&value, callback);
 
     set = true;
   }
 
   constexpr auto construct(value_type&& candidate) -> void {
-    Toolchain::Memory::Lifetime::construct<value_type>(
-        &value, [&candidate] { return value_type(Data::take(candidate)); });
+    auto callback = [&candidate] { return value_type(Data::take(candidate)); };
+
+    Toolchain::Memory::Lifetime::construct<value_type>(&value, callback);
 
     set = true;
   }
@@ -155,11 +154,11 @@ class Option {
   = delete;
 
   constexpr explicit operator bool() const { return bool(set); }
+
   constexpr explicit operator Bool() const { return set; }
 
   template <typename ValueVisitor, typename NoneVisitor>
-  constexpr auto visit(ValueVisitor value_visitor, NoneVisitor none_visitor)
-      -> decltype(auto) {
+  constexpr auto visit(ValueVisitor value_visitor, NoneVisitor none_visitor) -> decltype(auto) {
     if (!set) {
       return none_visitor();
     }
@@ -168,8 +167,8 @@ class Option {
   }
 
   template <typename ValueVisitor, typename NoneVisitor>
-  constexpr auto visit(ValueVisitor value_visitor, NoneVisitor none_visitor)
-      const -> decltype(auto) {
+  constexpr auto visit(ValueVisitor value_visitor, NoneVisitor none_visitor) const
+      -> decltype(auto) {
     if (!set) {
       return none_visitor();
     }
@@ -194,12 +193,12 @@ class Option<value_type&> {
   Option(value_type&&) = delete;
 
   constexpr explicit operator bool() const { return value != nullptr; }
+
   constexpr explicit operator Bool() const { return value != nullptr; }
 
   template <typename ReferenceVisitor, typename NoneVisitor>
-  constexpr auto visit(
-      ReferenceVisitor reference_visitor,
-      NoneVisitor none_visitor) const -> decltype(auto) {
+  constexpr auto visit(ReferenceVisitor reference_visitor, NoneVisitor none_visitor) const
+      -> decltype(auto) {
     if (value == nullptr) {
       return none_visitor();
     }

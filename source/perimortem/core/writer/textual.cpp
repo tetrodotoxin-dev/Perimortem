@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/writer/textual.hpp"
@@ -9,11 +9,13 @@
 using namespace Perimortem::Core;
 
 template <typename text_buffer>
-constexpr auto
-    write_text(Access::Bytes& target, Count& cursor, const text_buffer& text)
-        -> Bool {
-  if (cursor > target.get_size() ||
-      text.get_size() > target.get_size() - cursor) {
+constexpr auto write_text(Access::Bytes& target, Count& cursor, const text_buffer& text) -> Bool {
+  if (cursor > target.get_size()) {
+    return false;
+  }
+
+  const Count text_size = text.get_size();
+  if (text_size > target.get_size() - cursor) {
     return false;
   }
 
@@ -98,13 +100,10 @@ static constexpr auto decimal_length(storage_type value) -> Count {
 // The caller supplies the length so digits can fill backwards from their final
 // offset without a scratch copy.
 template <typename value_type, typename storage_type>
-constexpr auto write_decimal(
-    Access::Bytes& target,
-    Count& cursor,
-    value_type value,
-    Count length) -> Bool {
-  if (cursor > target.get_size() || length > target.get_size() - cursor)
-      [[unlikely]] {
+constexpr auto write_decimal(Access::Bytes& target, Count& cursor, value_type value, Count length)
+    -> Bool {
+  const Count target_size = target.get_size();
+  if (cursor > target_size || length > target_size - cursor) [[unlikely]] {
     return false;
   }
 
@@ -129,10 +128,8 @@ constexpr auto write_decimal(
   while (magnitude >= 10) {
     auto two_digits = Count(magnitude % 100) << 1;
     magnitude /= 100;
-    output_digits[digit_position] =
-        digit_buffer.get_view().get_data()[two_digits + 1];
-    output_digits[digit_position - 1] =
-        digit_buffer.get_view().get_data()[two_digits];
+    output_digits[digit_position] = digit_buffer.get_view().get_data()[two_digits + 1];
+    output_digits[digit_position - 1] = digit_buffer.get_view().get_data()[two_digits];
     digit_position -= 2;
   }
 
@@ -170,8 +167,7 @@ auto Writer::Textual::operator<<(const Bool flag) -> Writer::Textual& {
 
 auto Writer::Textual::operator<<(const U8 value) -> Writer::Textual& {
   if (valid_state) {
-    valid_state = write_decimal<U8, U8>(
-        source, cursor, value, decimal_length<U8, U8>(value));
+    valid_state = write_decimal<U8, U8>(source, cursor, value, decimal_length<U8, U8>(value));
   }
 
   return *this;
@@ -179,8 +175,7 @@ auto Writer::Textual::operator<<(const U8 value) -> Writer::Textual& {
 
 auto Writer::Textual::operator<<(const U16 value) -> Writer::Textual& {
   if (valid_state) {
-    valid_state = write_decimal<U16, U16>(
-        source, cursor, value, decimal_length<U16, U16>(value));
+    valid_state = write_decimal<U16, U16>(source, cursor, value, decimal_length<U16, U16>(value));
   }
 
   return *this;
@@ -188,8 +183,7 @@ auto Writer::Textual::operator<<(const U16 value) -> Writer::Textual& {
 
 auto Writer::Textual::operator<<(const U32 value) -> Writer::Textual& {
   if (valid_state) {
-    valid_state = write_decimal<U32, U32>(
-        source, cursor, value, decimal_length<U32, U32>(value));
+    valid_state = write_decimal<U32, U32>(source, cursor, value, decimal_length<U32, U32>(value));
   }
 
   return *this;
@@ -197,8 +191,7 @@ auto Writer::Textual::operator<<(const U32 value) -> Writer::Textual& {
 
 auto Writer::Textual::operator<<(const U64 value) -> Writer::Textual& {
   if (valid_state) {
-    valid_state = write_decimal<U64, U64>(
-        source, cursor, value, decimal_length<U64, U64>(value));
+    valid_state = write_decimal<U64, U64>(source, cursor, value, decimal_length<U64, U64>(value));
   }
 
   return *this;
@@ -206,8 +199,7 @@ auto Writer::Textual::operator<<(const U64 value) -> Writer::Textual& {
 
 auto Writer::Textual::operator<<(const S8 value) -> Writer::Textual& {
   if (valid_state) {
-    valid_state = write_decimal<S8, U8>(
-        source, cursor, value, decimal_length<S8, U8>(value));
+    valid_state = write_decimal<S8, U8>(source, cursor, value, decimal_length<S8, U8>(value));
   }
 
   return *this;
@@ -215,8 +207,7 @@ auto Writer::Textual::operator<<(const S8 value) -> Writer::Textual& {
 
 auto Writer::Textual::operator<<(const S16 value) -> Writer::Textual& {
   if (valid_state) {
-    valid_state = write_decimal<S16, U16>(
-        source, cursor, value, decimal_length<S16, U16>(value));
+    valid_state = write_decimal<S16, U16>(source, cursor, value, decimal_length<S16, U16>(value));
   }
 
   return *this;
@@ -224,8 +215,7 @@ auto Writer::Textual::operator<<(const S16 value) -> Writer::Textual& {
 
 auto Writer::Textual::operator<<(const S32 value) -> Writer::Textual& {
   if (valid_state) {
-    valid_state = write_decimal<S32, U32>(
-        source, cursor, value, decimal_length<S32, U32>(value));
+    valid_state = write_decimal<S32, U32>(source, cursor, value, decimal_length<S32, U32>(value));
   }
 
   return *this;
@@ -233,8 +223,7 @@ auto Writer::Textual::operator<<(const S32 value) -> Writer::Textual& {
 
 auto Writer::Textual::operator<<(const S64 value) -> Writer::Textual& {
   if (valid_state) {
-    valid_state = write_decimal<S64, U64>(
-        source, cursor, value, decimal_length<S64, U64>(value));
+    valid_state = write_decimal<S64, U64>(source, cursor, value, decimal_length<S64, U64>(value));
   }
 
   return *this;
@@ -259,8 +248,8 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
   }
 
   constexpr R64 signed_limit = 9'223'372'036'854'775'808.0;
-  if (!__builtin_isfinite(real) || real >= signed_limit ||
-      real < -signed_limit) {
+  const Bool finite = __builtin_isfinite(real);
+  if (!finite || real >= signed_limit || real < -signed_limit) {
     valid_state = False;
     return;
   }
@@ -268,8 +257,7 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
   constexpr auto max_length = 32;
   S64 decimal_portion = S64(real);
   auto length = decimal_length<S64, U64>(decimal_portion);
-  valid_state &=
-      write_decimal<S64, U64>(source, cursor, decimal_portion, length);
+  valid_state &= write_decimal<S64, U64>(source, cursor, decimal_portion, length);
 
   valid_state &= cursor < source.get_size();
   if (!valid_state) {
@@ -320,6 +308,7 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
     } else {
       value = U8(fract);
       fract -= value;
+
       // A remainder just below one belongs to the current digit when increment
       // does not require carrying through earlier output. A nine keeps that
       // remainder for the next digit instead.

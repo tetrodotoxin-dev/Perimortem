@@ -1,10 +1,12 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/system/process/args.hpp"
 
 #ifdef TOOLCHAIN_LINUX
+
 #include <unistd.h>
+
 #endif
 
 #include "perimortem/core/algorithm/search.hpp"
@@ -35,8 +37,7 @@ static auto process_name() -> View::Bytes {
 #ifdef TOOLCHAIN_LINUX
 
   thread_local static U8 path_buffer[512];
-  S64 size = readlink(
-      "/proc/self/exe", Data::cast<char>(path_buffer), sizeof(path_buffer));
+  S64 size = readlink("/proc/self/exe", Data::cast<char>(path_buffer), sizeof(path_buffer));
   if (size > 0 && Count(size) < sizeof(path_buffer)) {
     return basename(View::Bytes(path_buffer[0], Count(size)));
   }
@@ -50,9 +51,12 @@ static auto process_name() -> View::Bytes {
 // Positional arguments use an empty name. Leading dashes introduce an option.
 // Text after the first equals sign becomes its value, while an option without
 // an equals sign receives `true`.
-static auto parse_argument(View::Bytes argument)
-    -> Storage::Pair<View::Bytes, View::Bytes> {
-  if (argument.is_empty() || argument[0] != '-') {
+static auto parse_argument(View::Bytes argument) -> Storage::Pair<View::Bytes, View::Bytes> {
+  if (argument.is_empty()) {
+    return {View::Bytes(), argument};
+  }
+
+  if (argument[0] != '-') {
     return {View::Bytes(), argument};
   }
 
@@ -61,7 +65,11 @@ static auto parse_argument(View::Bytes argument)
     argument = argument.slice(1);
   }
 
-  if (argument.is_empty() || argument[0] == '=') {
+  if (argument.is_empty()) {
+    return {authored, "true"_view};
+  }
+
+  if (argument[0] == '=') {
     return {authored, "true"_view};
   }
 
@@ -106,7 +114,8 @@ static auto format_help(
 
   label_width += 2;
 
-  Managed::Bytes output{arena};
+  Managed::Bytes output(arena);
+
   output.concat("usage: "_view);
   output.concat(command);
   output.concat(" [arguments]\n\n"_view);
@@ -117,17 +126,17 @@ static auto format_help(
 
   output.concat("arguments:\n"_view);
 
-  const auto append_config =
-      [&output, label_width](const View::Bytes& key, const View::Bytes& value) {
-        if (key == "help"_view) {
-          return;
-        }
+  const auto append_config = [&output, label_width](
+                                 const View::Bytes& key, const View::Bytes& value) {
+    if (key == "help"_view) {
+      return;
+    }
 
-        append_help_label(output, key);
-        output.append(U8(' '), label_width - help_label_size(key));
-        output.concat(value);
-        output.append('\n');
-      };
+    append_help_label(output, key);
+    output.append(U8(' '), label_width - help_label_size(key));
+    output.concat(value);
+    output.append('\n');
+  };
 
   config.visit(append_config);
 
@@ -146,16 +155,17 @@ auto Process::Args::parse(
   for (Count i = 1; i < arguments.get_size(); i++) {
     View::Bytes authored_argument = arena.copy(argument_data[i]);
     auto argument = parse_argument(authored_argument);
-    if (argument.key != "help"_view && !config.contains(argument.key)) {
+    const Bool help = argument.key == "help"_view;
+    const Bool configured = help || config.contains(argument.key);
+    if (!configured) [[unlikely]] {
       Diagnostics::Message<256> error_message(Diagnostics::Log::Level::Error);
       error_message << "unrecognized arg"_view << ' ' << authored_argument;
       return Values(arena);
     }
 
-    const auto append_value =
-        [&argument](Managed::Vector<View::Bytes>& grouped_values) {
-          grouped_values.insert(argument.value);
-        };
+    const auto append_value = [&argument](Managed::Vector<View::Bytes>& grouped_values) {
+      grouped_values.insert(argument.value);
+    };
 
     const auto create_values = [&] {
       Managed::Vector<View::Bytes> grouped_values(arena);
@@ -174,9 +184,11 @@ auto Process::Args::log_help(
     View::Bytes summary,
     const Managed::Map<View::Bytes, View::Bytes>& config,
     View::Vector<View::Bytes> arguments) -> void {
-  View::Bytes command{};
-  if (!arguments.is_empty() && !arguments.get_data()[0].is_empty()) {
-    command = basename(arguments.get_data()[0]);
+  View::Bytes command = View::Bytes();
+
+  const auto first_argument = arguments.is_empty() ? View::Bytes() : arguments.get_data()[0];
+  if (!first_argument.is_empty()) {
+    command = basename(first_argument);
   } else {
     command = process_name();
   }

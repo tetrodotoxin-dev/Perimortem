@@ -43,7 +43,6 @@ namespace Perimortem::System::Filesystem {
 template <typename bytes_type = Memory::Global::Bytes>
 class Path {
  public:
-
 #ifdef TOOLCHAIN_WINDOWS
 
   static constexpr U8 native_separator = '\\';
@@ -55,10 +54,9 @@ class Path {
 #endif
 
   // Each table index selects the same captured anchor for every Bytes type.
-  static constexpr Core::Storage::Pair<Core::View::Bytes, U8>
-      anchor_prefixes[] = {
-        {"[root]:"_view, 0}, {"[temp]:"_view, 1}, {"[home]:"_view, 2},
-        {"[work]:"_view, 3}, {"[exec]:"_view, 4},
+  static constexpr Core::Storage::Pair<Core::View::Bytes, U8> anchor_prefixes[] = {
+    {"[root]:"_view, 0}, {"[temp]:"_view, 1}, {"[home]:"_view, 2},
+    {"[work]:"_view, 3}, {"[exec]:"_view, 4},
   };
 
   // Longer matches win. Equal matches prefer temp, home, work, then exec,
@@ -76,9 +74,7 @@ class Path {
   // select the destination Bytes allocator, such as an Arena for Managed Bytes.
   // Explicit construction prevents implicit copies across storage types.
   template <typename other_bytes_type, typename... configuration_type>
-  explicit Path(
-      const Path<other_bytes_type>& source,
-      configuration_type&... configuration)
+  explicit Path(const Path<other_bytes_type>& source, configuration_type&... configuration)
     requires(__is_constructible(bytes_type, configuration_type&...))
       : Path(source.get_view(), configuration...) {}
 
@@ -98,8 +94,7 @@ class Path {
   // Arena containers use this constructor to materialize a Path in their own
   // Arena before the source Arena can be reset.
   template <typename configuration_type>
-    requires(
-        __is_constructible(bytes_type, configuration_type&, const bytes_type&))
+    requires(__is_constructible(bytes_type, configuration_type&, const bytes_type&))
   Path(configuration_type& configuration, const Path& source)
       : native(configuration, source.native) {}
 
@@ -107,9 +102,8 @@ class Path {
   // input is rejected before allocating storage for the native location.
   template <typename... configuration_type>
     requires(__is_constructible(bytes_type, configuration_type&...))
-  static auto decode(
-      Core::View::Bytes source,
-      configuration_type&... configuration) -> Core::Storage::Option<Path> {
+  static auto decode(Core::View::Bytes source, configuration_type&... configuration)
+      -> Core::Storage::Option<Path> {
     const auto parts = perimortem_filesystem_path_prepare(source);
     if (!parts.root.data) {
       return {};
@@ -120,8 +114,7 @@ class Path {
     bytes_type native(configuration...);
     native.forgetful_resize(parts.root.size + parts.suffix.size + 2);
 
-    const auto path =
-        perimortem_filesystem_path_write(parts, native.get_access());
+    const auto path = perimortem_filesystem_path_write(parts, native.get_access());
     native.resize(path.native.size + 1);
     return Path(Core::Data::take(native));
   }
@@ -149,8 +142,7 @@ class Path {
   // unchanged. Empty input succeeds without changing the path. The suffix may
   // refer to this Path.
   auto append(Core::View::Bytes relative) -> Bool {
-    auto parts = perimortem_filesystem_path_prepare_append(
-        get_view().get_abi(), relative);
+    auto parts = perimortem_filesystem_path_prepare_append(get_view().get_abi(), relative);
     if (!parts.root.data) {
       return False;
     }
@@ -174,8 +166,7 @@ class Path {
     // `concat` preserves aliased suffixes across growth. Reacquire both ranges
     // afterward so the shared writer sees the container's current allocation.
     parts.root = native.get_view().slice(0, root_size);
-    parts.suffix =
-        native.get_view().slice(start, native.get_size() - start - 1);
+    parts.suffix = native.get_view().slice(start, native.get_size() - start - 1);
     perimortem_filesystem_path_write(parts, native.get_access());
     return True;
   }
@@ -185,8 +176,7 @@ class Path {
   // Detatching always stops at the filesystem root and calls at the root
   // leave it unchanged. The allocated buffer is retained for later appends.
   auto detach(Count layers) -> void {
-    const auto path =
-        perimortem_filesystem_path_detach(native.get_access(), layers);
+    const auto path = perimortem_filesystem_path_detach(native.get_access(), layers);
     native.resize(path.native.size + 1);
   }
 

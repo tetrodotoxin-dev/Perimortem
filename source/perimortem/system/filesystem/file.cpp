@@ -24,8 +24,7 @@ static auto describe_failure(
     Perimortem::Core::View::Bytes stage) -> void {
   const auto native = path.get_native().get_view();
   const auto selected = native.slice(0, 512);
-  warning << "System::Filesystem::File "_view << operation
-          << " failed. path="_view << selected;
+  warning << "System::Filesystem::File "_view << operation << " failed. path="_view << selected;
   if (selected.get_size() != native.get_size()) {
     warning << "..."_view;
   }
@@ -59,14 +58,13 @@ static auto log_transfer_failure(
     S32 error) -> void {
   Diagnostics::Message<768> warning(Diagnostics::Log::Level::Warning);
   describe_failure(warning, path, operation, "content"_view);
-  warning << " transferred="_view << transferred << " expected="_view
-          << expected;
+  warning << " transferred="_view << transferred << " expected="_view << expected;
 
-  const Perimortem::Core::View::Bytes reason =
-      stream_error  ? "stream_error"_view
-      : end_of_file ? "eof"_view
-                    : "short_transfer"_view;
+  const Perimortem::Core::View::Bytes reason = stream_error  ? "stream_error"_view
+                                               : end_of_file ? "eof"_view
+                                                             : "short_transfer"_view;
   warning << " reason="_view << reason;
+
   // EOF and a short transfer can leave errno from an earlier operation.
   // Report it only when stdio also identifies a stream error.
   if (stream_error) {
@@ -75,6 +73,7 @@ static auto log_transfer_failure(
 }
 
 static auto open_read(Filesystem::View::Path path) -> FILE* {
+
   // Get the path in it's native form. By default we only explicitly support
   // ASCII and UTF-8 paths. On Windows it's up to users to set their codepage to
   // UTF-8 if they need support beyond ASCII. Perimortem doesn't perform
@@ -95,6 +94,7 @@ static auto close_file(
     FILE* file,
     Filesystem::View::Path path,
     Perimortem::Core::View::Bytes operation) -> Bool {
+
   // Buffered writes can succeed before the host rejects their final flush.
   // Closure therefore participates in success rather than just cleanup.
   const S32 closed = fclose(file);
@@ -105,8 +105,8 @@ static auto close_file(
   return closed == 0;
 }
 
-static auto read_size(FILE* file, Filesystem::View::Path path, Count& size)
-    -> Bool {
+static auto read_size(FILE* file, Filesystem::View::Path path, Count& size) -> Bool {
+
   // Size and content come from the same opened stream. A separate Entry query
   // could observe a replacement at this path while this stream still reads
   // the previous file. This still permits concurrent changes to that file.
@@ -149,10 +149,7 @@ static auto read_size(FILE* file, Filesystem::View::Path path, Count& size)
 
 // A shrinking file fails when the stream cannot fill the supplied buffer,
 // so a successful read contains only bytes obtained from the stream.
-static auto read_file(
-    FILE* file,
-    Filesystem::View::Path path,
-    Access::Bytes data) -> Bool {
+static auto read_file(FILE* file, Filesystem::View::Path path, Access::Bytes data) -> Bool {
   if (data.is_empty()) {
     return True;
   }
@@ -165,8 +162,8 @@ static auto read_file(
   const Bool complete = transferred == expected && !stream_error;
   if (!complete) [[unlikely]] {
     log_transfer_failure(
-        path, "read"_view, Count(transferred), Count(expected), stream_error,
-        end_of_file, transfer_error);
+        path, "read"_view, Count(transferred), Count(expected), stream_error, end_of_file,
+        transfer_error);
   }
 
   return complete;
@@ -225,9 +222,7 @@ auto Filesystem::File::read(Allocator::Arena& arena, View::Path path)
   return data.get_view();
 }
 
-auto Filesystem::File::write(
-    Perimortem::Core::View::Bytes data,
-    View::Path path) -> Bool {
+auto Filesystem::File::write(Perimortem::Core::View::Bytes data, View::Path path) -> Bool {
   const auto native = path.get_native().get_view();
 
   FILE* file = fopen(Data::cast<const char>(native.get_data()), "wb");
@@ -246,8 +241,7 @@ auto Filesystem::File::write(
     written = transferred == size && !stream_error;
     if (!written) [[unlikely]] {
       log_transfer_failure(
-          path, "write"_view, Count(transferred), Count(size), stream_error,
-          False, transfer_error);
+          path, "write"_view, Count(transferred), Count(size), stream_error, False, transfer_error);
     }
   }
 
@@ -256,6 +250,7 @@ auto Filesystem::File::write(
 }
 
 auto Filesystem::File::copy(View::Path source, View::Path destination) -> Bool {
+
   // Retain all source bytes before truncating the destination. This permits
   // copying onto the same file and preserves the destination if reading fails.
   Allocator::Arena arena;
@@ -264,6 +259,7 @@ auto Filesystem::File::copy(View::Path source, View::Path destination) -> Bool {
   };
 
   const auto failed = []() -> Bool { return False; };
+
   return read(arena, source).visit(write_copy, failed);
 }
 

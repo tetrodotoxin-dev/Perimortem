@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/diagnostics/source.hpp"
@@ -28,8 +28,7 @@ auto Diagnostics::Source::get_file() const -> View::Bytes {
     return file;
   }
 
-  return View::NullTerminated(location.get_file(), max_source_name_size)
-      .get_view();
+  return View::NullTerminated(location.get_file(), max_source_name_size).get_view();
 }
 
 auto Diagnostics::Source::get_function() const -> View::Bytes {
@@ -37,6 +36,5 @@ auto Diagnostics::Source::get_function() const -> View::Bytes {
     return function;
   }
 
-  return View::NullTerminated(location.get_function(), max_source_name_size)
-      .get_view();
+  return View::NullTerminated(location.get_function(), max_source_name_size).get_view();
 }

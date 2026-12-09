@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -23,11 +23,10 @@ class Bounds {
   constexpr Bounds(Point<type, dimensions> origin, Size<type, dimensions> size)
       : origin(origin), size(size) {}
 
-  constexpr auto get_origin() const -> Point<type, dimensions> {
-    return origin;
-  }
+  constexpr auto get_origin() const -> Point<type, dimensions> { return origin; }
 
   constexpr auto get_size() const -> Size<type, dimensions> { return size; }
+
   constexpr auto is_empty() const -> Bool { return size.is_empty(); }
 
   // Reject coordinates before the origin first. Subtraction in an unsigned

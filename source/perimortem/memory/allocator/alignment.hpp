@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -27,8 +27,7 @@ class Alignment {
       return 0;
     }
 
-    const Count bytes =
-        count > Count(-1) / sizeof(type) ? Count(-1) : count * sizeof(type);
+    const Count bytes = count > Count(-1) / sizeof(type) ? Count(-1) : count * sizeof(type);
     if constexpr (required_alignment <= source_alignment) {
       return bytes;
     } else {
@@ -41,25 +40,20 @@ class Alignment {
   static auto apply(Allocation<U8> storage) -> Allocation<type> {
     if constexpr (required_alignment <= source_alignment) {
       return Allocation<type>(
-          Core::Data::cast<type>(storage.get_data()),
-          storage.get_capacity() / sizeof(type));
+          Core::Data::cast<type>(storage.get_data()), storage.get_capacity() / sizeof(type));
     } else {
       U8* original = storage.get_data();
       if (!original) {
         return Allocation<type>(
-            Core::Data::cast<type>(storage.get_data()),
-            storage.get_capacity() / sizeof(type));
+            Core::Data::cast<type>(storage.get_data()), storage.get_capacity() / sizeof(type));
       }
 
       const CppSize address = Core::Data::bit_cast<CppSize>(original);
-      const Count offset =
-          Core::Data::align<required_alignment>(address + sizeof(U8*)) -
-          address;
+      const Count offset = Core::Data::align<required_alignment>(address + sizeof(U8*)) - address;
       U8* aligned = original + offset;
       Core::Data::copy(aligned - sizeof(U8*), &original);
       return Allocation<type>(
-          Core::Data::cast<type>(aligned),
-          (storage.get_capacity() - offset) / sizeof(type));
+          Core::Data::cast<type>(aligned), (storage.get_capacity() - offset) / sizeof(type));
     }
   }
 
@@ -72,8 +66,7 @@ class Alignment {
       }
 
       U8* original = nullptr;
-      Core::Data::copy(
-          Core::Data::cast<U8>(&original), data - sizeof(U8*), sizeof(U8*));
+      Core::Data::copy(Core::Data::cast<U8>(&original), data - sizeof(U8*), sizeof(U8*));
       return original;
     }
   }

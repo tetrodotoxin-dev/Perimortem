@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -32,9 +32,8 @@ class Deflate {
   // `capacity_hint` reserves output storage when the decompressed size is known
   // ahead of time, eliminating reallocation cascades on large inputs without
   // changing the accepted stream extent.
-  static EXPORTED(PERIMORTEM) auto inflate(
-      Core::View::Bytes source,
-      Count capacity_hint = 0) -> Core::Storage::Option<Memory::Thread::Bytes>;
+  static EXPORTED(PERIMORTEM) auto inflate(Core::View::Bytes source, Count capacity_hint = 0)
+      -> Core::Storage::Option<Memory::Thread::Bytes>;
 
   // Applies the same structural validation as `inflate` without computing
   // Adler32 over the decompressed payload. Callers explicitly accept undetected
@@ -46,9 +45,8 @@ class Deflate {
   // Compresses every source value into a zlib wrapped DEFLATE stream. Even an
   // empty source produces the required wrapper and final block. `Level::None`
   // stores raw blocks while higher levels apply LZ77 and Huffman coding.
-  static EXPORTED(PERIMORTEM) auto deflate(
-      Core::View::Bytes source,
-      Level level = Level::Default) -> Memory::Thread::Bytes;
+  static EXPORTED(PERIMORTEM) auto deflate(Core::View::Bytes source, Level level = Level::Default)
+      -> Memory::Thread::Bytes;
 };
 
 }  // namespace Perimortem::Compression

@@ -1,9 +1,7 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/memory/thread/map.hpp"
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
@@ -14,10 +12,12 @@
 #include "perimortem/memory/managed/map.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/process/thread.hpp"
+#include "toolchain/validation/test.hpp"
 #include "validation/tests/memory/arena_retained_value.hpp"
 #include "validation/tests/memory/global_allocation_value.hpp"
 #include "validation/tests/memory/probe_key.hpp"
-#include "validation/tests/value.hpp"
+#include "validation/tests/move_only_value.hpp"
+#include "validation/tests/tracked_value.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -34,7 +34,9 @@ static auto expect_selected(
     Storage::Option<value_type&> selected,
     visitor_type visitor,
     Test::TestResult& result) -> void {
-  selected.visit(visitor, [&] { EXPECT(false); });
+  auto none_visitor = [&] { EXPECT(false); };
+
+  selected.visit(visitor, none_visitor);
 }
 
 // Map policies share insertion, lookup, replacement, removal, traversal, copy,
@@ -71,18 +73,23 @@ static auto check_map_contract(
 
   auto found = values.find(2);
   ASSERT(found);
-  expect_selected(found, [&](S32 value) { EXPECT_EQ(value, 3); }, result);
+
+  auto check_found = [&](S32 value) { EXPECT_EQ(value, 3); };
+
+  expect_selected(found, check_found, result);
   EXPECT(!values.find(8));
 
   const auto& fixed = values;
-  static_assert(
-      __is_same(decltype(fixed.find(1)), Storage::Option<const S32&>));
+  static_assert(__is_same(decltype(fixed.find(1)), Storage::Option<const S32&>));
   static_assert(__is_same(decltype(fixed[1]), Storage::Option<const S32&>));
-  expect_selected(fixed[1], [&](S32 value) { EXPECT_EQ(value, 2); }, result);
+  auto check_fixed = [&](S32 value) { EXPECT_EQ(value, 2); };
+
+  expect_selected(fixed[1], check_fixed, result);
   EXPECT(!fixed[8]);
 
-  expect_selected(
-      values.assign(1, 4), [&](S32 value) { EXPECT_EQ(value, 4); }, result);
+  auto check_assigned = [&](S32 value) { EXPECT_EQ(value, 4); };
+
+  expect_selected(values.assign(1, 4), check_assigned, result);
   EXPECT(!values.assign(8, 4));
   EXPECT_EQ(values.find_or_create(1), 4);
   EXPECT_EQ(values.get_size(), Count(3));
@@ -91,24 +98,31 @@ static auto check_map_contract(
   Count visited = 0;
   S32 key_sum = 0;
   S32 value_sum = 0;
-  values.visit([&](const S32& key, S32& value) {
+  auto update_values = [&](const S32& key, S32& value) {
     visited++;
     key_sum += key;
     value_sum += value;
     value++;
-  });
+  };
+
+  values.visit(update_values);
 
   EXPECT_EQ(visited, Count(4));
   EXPECT_EQ(key_sum, 15);
   EXPECT_EQ(value_sum, 12);
-  expect_selected(values[1], [&](S32 value) { EXPECT_EQ(value, 5); }, result);
+
+  auto check_updated = [&](S32 value) { EXPECT_EQ(value, 5); };
+
+  expect_selected(values[1], check_updated, result);
 
   Count fixed_visited = 0;
   S32 fixed_value_sum = 0;
-  fixed.visit([&](const S32&, const S32& value) {
+  auto sum_fixed = [&](const S32&, const S32& value) {
     fixed_visited++;
     fixed_value_sum += value;
-  });
+  };
+
+  fixed.visit(sum_fixed);
 
   EXPECT_EQ(fixed_visited, Count(4));
   EXPECT_EQ(fixed_value_sum, 16);
@@ -116,16 +130,24 @@ static auto check_map_contract(
   auto copied = values;
   EXPECT(copied.assign(1, 9));
   EXPECT(copied.insert(16, 32));
-  expect_selected(values[1], [&](S32 value) { EXPECT_EQ(value, 5); }, result);
+
+  auto check_rehashed = [&](S32 value) { EXPECT_EQ(value, 5); };
+
+  expect_selected(values[1], check_rehashed, result);
   EXPECT(!values.contains(16));
 
   auto assigned = create(0);
   assigned = values;
   EXPECT_EQ(assigned.get_size(), values.get_size());
   EXPECT(assigned.assign(1, 64));
-  expect_selected(values[1], [&](S32 value) { EXPECT_EQ(value, 5); }, result);
-  expect_selected(
-      assigned[1], [&](S32 value) { EXPECT_EQ(value, 64); }, result);
+
+  auto check_source = [&](S32 value) { EXPECT_EQ(value, 5); };
+
+  expect_selected(values[1], check_source, result);
+
+  auto check_copy = [&](S32 value) { EXPECT_EQ(value, 64); };
+
+  expect_selected(assigned[1], check_copy, result);
 
   EXPECT(values.remove(2));
   EXPECT(!values.remove(2));
@@ -136,7 +158,10 @@ static auto check_map_contract(
   EXPECT(values.is_empty());
   EXPECT_EQ(values.get_capacity(), retained_capacity);
   EXPECT(values.insert(32, 64));
-  expect_selected(values[32], [&](S32 value) { EXPECT_EQ(value, 64); }, result);
+
+  auto check_reinserted = [&](S32 value) { EXPECT_EQ(value, 64); };
+
+  expect_selected(values[32], check_reinserted, result);
 
   values.reset();
   values.reset();
@@ -183,11 +208,11 @@ static auto check_map_contract(
   auto replaced = move_values.assign(1, Data::take(replacement));
   ASSERT(replaced);
   EXPECT_EQ(replacement.get_value(), 0);
+
+  auto check_move_only = [&](const MoveOnlyValue<S32>& value) { EXPECT_EQ(value.get_value(), 32); };
+
   expect_selected(
-      replaced,
-      [&](const MoveOnlyValue<S32>& value) {
-        EXPECT_EQ(value.get_value(), 32);
-      },
+      replaced, check_move_only,
 
       result);
 
@@ -196,6 +221,7 @@ static auto check_map_contract(
   // while the table repeatedly crosses its growth boundaries.
   constexpr Count model_size = 127;
   S32 expected[model_size] = {};
+
   auto sequenced = create(0);
   for (Count cycle = 0; cycle < 8; cycle++) {
     for (Count key = 0; key < model_size; key++) {
@@ -230,8 +256,10 @@ static auto check_map_contract(
     for (Count key = 0; key < model_size; key++) {
       auto current = sequenced.find(S32(key));
       ASSERT(current);
-      expect_selected(
-          current, [&](S32 value) { EXPECT_EQ(value, expected[key]); }, result);
+
+      auto visitor = [&](S32 value) { EXPECT_EQ(value, expected[key]); };
+
+      expect_selected(current, visitor, result);
     }
 
     if (cycle % 2 == 0) {
@@ -265,23 +293,24 @@ static constexpr Bool supports_find_or_create =
     };
 
 template <typename key_type, typename value_type>
-static constexpr Bool supports_insert = requires(
-    Thread::Map<key_type, value_type>& values,
-    key_type& key,
-    value_type& value) { values.insert(Data::take(key), Data::take(value)); };
+static constexpr Bool supports_insert =
+    requires(Thread::Map<key_type, value_type>& values, key_type& key, value_type& value) {
+      values.insert(Data::take(key), Data::take(value));
+    };
 
 static_assert(!supports_find_or_create<S32, NonAssignableValue>);
 
 template <typename map_type>
 static constexpr Bool supports_copy_assignment =
-    requires(map_type& destination, const map_type& source) {
-      destination = source;
-    };
+    requires(map_type& destination, const map_type& source) { destination = source; };
 
-using MoveOnlyValueMap = Thread::Map<S32, MoveOnlyValue<S32>>;
-static_assert(!__is_constructible(MoveOnlyValueMap, const MoveOnlyValueMap&));
-static_assert(!supports_copy_assignment<MoveOnlyValueMap>);
-static_assert(__is_constructible(MoveOnlyValueMap, MoveOnlyValueMap&&));
+static_assert(!__is_constructible(
+    Thread::Map<S32, MoveOnlyValue<S32>>,
+    const Thread::Map<S32, MoveOnlyValue<S32>>&));
+static_assert(!supports_copy_assignment<Thread::Map<S32, MoveOnlyValue<S32>>>);
+static_assert(__is_constructible(
+    Thread::Map<S32, MoveOnlyValue<S32>>,
+    Thread::Map<S32, MoveOnlyValue<S32>>&&));
 
 static_assert(!supports_find_or_create<MoveOnlyValue<S32>, S32>);
 static_assert(!supports_insert<MoveOnlyValue<S32>, S32>);
@@ -320,14 +349,16 @@ VALIDATION_TEST(ThreadMap, visit_structural_mutation) {
 
   Bool mutated = False;
   S32 removed_key = 0;
-  values.visit([&](const S32& key, S32&) {
+  auto visitor = [&](const S32& key, S32&) {
     if (!mutated) {
       mutated = True;
       removed_key = key;
       values.insert(S32(capacity), S32(capacity));
       values.remove(removed_key);
     }
-  });
+  };
+
+  values.visit(visitor);
 
   EXPECT(mutated);
   EXPECT_EQ(values.get_size(), capacity);
@@ -341,11 +372,14 @@ VALIDATION_TEST(ThreadMap, capability_contract) {
   EXPECT(empty.is_empty());
   EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
 
+  auto create = [](Count capacity) { return Thread::Map<S32, S32>(capacity); };
+
+  auto create_move_values = [](Count capacity) {
+    return Thread::Map<S32, MoveOnlyValue<S32>>(capacity);
+  };
+
   check_map_contract(
-      [](Count capacity) { return Thread::Map<S32, S32>(capacity); },
-      [](Count capacity) {
-        return Thread::Map<S32, MoveOnlyValue<S32>>(capacity);
-      },
+      create, create_move_values,
 
       result);
 }
@@ -356,17 +390,17 @@ VALIDATION_TEST(ThreadMap, nonassignable_value_replacement) {
   NonAssignableValue second(8);
 
   EXPECT(values.insert(1, first));
-  expect_selected(
-      values.assign(1, second),
-      [&](const NonAssignableValue& value) { EXPECT_EQ(value.get_value(), 8); },
-      result);
+
+  auto check_replaced = [&](const NonAssignableValue& value) { EXPECT_EQ(value.get_value(), 8); };
+
+  expect_selected(values.assign(1, second), check_replaced, result);
 
   auto assigned = values.assign(1, first);
   ASSERT(assigned);
-  expect_selected(
-      assigned,
-      [&](const NonAssignableValue& value) { EXPECT_EQ(value.get_value(), 4); },
-      result);
+
+  auto check_reassigned = [&](const NonAssignableValue& value) { EXPECT_EQ(value.get_value(), 4); };
+
+  expect_selected(assigned, check_reassigned, result);
 }
 
 VALIDATION_TEST(ThreadMap, replacement_materializes_before_retirement) {
@@ -374,19 +408,20 @@ VALIDATION_TEST(ThreadMap, replacement_materializes_before_retirement) {
   values.insert(1, "keep"_view);
 
   View::Bytes alias;
-  expect_selected(
-      values[1],
-      [&](const AliasedReplacementValue& value) { alias = value.get_view(); },
-      result);
+  auto retain_view = [&](const AliasedReplacementValue& value) { alias = value.get_view(); };
+
+  expect_selected(values[1], retain_view, result);
 
   auto replaced = values.assign(1, alias);
 
   ASSERT(replaced);
+
+  auto check_retained = [&](const AliasedReplacementValue& value) {
+    ASSERT_TEXT(value.get_view(), "keep"_view);
+  };
+
   expect_selected(
-      replaced,
-      [&](const AliasedReplacementValue& value) {
-        ASSERT_TEXT(value.get_view(), "keep"_view);
-      },
+      replaced, check_retained,
 
       result);
 }
@@ -403,9 +438,10 @@ VALIDATION_TEST(ThreadMap, sentinel_reuse) {
   EXPECT(!values.insert(ProbeKey(Count(-1), 16), 32));
   EXPECT(values.insert(ProbeKey(Count(-1), 24), 24));
   EXPECT_EQ(values.get_capacity(), capacity);
-  expect_selected(
-      values[ProbeKey(Count(-1), 24)],
-      [&](Count value) { EXPECT_EQ(value, Count(24)); }, result);
+
+  auto visitor = [&](Count value) { EXPECT_EQ(value, Count(24)); };
+
+  expect_selected(values[ProbeKey(Count(-1), 24)], visitor, result);
 }
 
 VALIDATION_TEST(ThreadMap, duplicate_empty_keys) {
@@ -418,9 +454,10 @@ VALIDATION_TEST(ThreadMap, duplicate_empty_keys) {
   }
 
   EXPECT_EQ(empty_map.get_size(), 1);
-  expect_selected(
-      empty_map[Thread::Bytes()], [&](S32 value) { EXPECT_EQ(value, i); },
-      result);
+
+  auto visitor = [&](S32 value) { EXPECT_EQ(value, i); };
+
+  expect_selected(empty_map[Thread::Bytes()], visitor, result);
 }
 
 VALIDATION_TEST(ThreadMap, key_construction) {
@@ -434,9 +471,9 @@ VALIDATION_TEST(ThreadMap, key_construction) {
 
     EXPECT_EQ(custom_map.get_size(), 100);
     for (Count i = 0; i < 100; i++) {
-      expect_selected(
-          custom_map[TrackedValue(i, counts)],
-          [&](S32 value) { ASSERT_EQ(value, i); }, result);
+      auto visitor = [&](S32 value) { ASSERT_EQ(value, i); };
+
+      expect_selected(custom_map[TrackedValue(i, counts)], visitor, result);
     }
   }
 
@@ -454,11 +491,10 @@ VALIDATION_TEST(ThreadMap, value_construction) {
 
     EXPECT_EQ(custom_map.get_size(), 100);
     for (Count i = 0; i < 100; i++) {
+      auto visitor = [&](const TrackedValue& value) { ASSERT(value == TrackedValue(i, counts)); };
+
       expect_selected(
-          custom_map[i],
-          [&](const TrackedValue& value) {
-            ASSERT(value == TrackedValue(i, counts));
-          },
+          custom_map[i], visitor,
 
           result);
     }
@@ -472,7 +508,7 @@ VALIDATION_TEST(ThreadMap, dynamic_keys) {
   Thread::Bytes hello("Hello"_view);
   Thread::Bytes world("World"_view);
   Thread::Bytes longer("Longer test string"_view);
-  Thread::Bytes text{};
+  Thread::Bytes text = Thread::Bytes();
 
   text_map.insert(hello, 0);
   text_map.insert(world, 1);
@@ -486,26 +522,37 @@ VALIDATION_TEST(ThreadMap, dynamic_keys) {
 
   text_map.insert(longer, 2);
 
-  expect_selected(
-      text_map[hello], [&](S32 value) { ASSERT_EQ(value, 0); }, result);
-  expect_selected(
-      text_map[world], [&](S32 value) { ASSERT_EQ(value, 1); }, result);
-  expect_selected(
-      text_map[longer], [&](S32 value) { ASSERT_EQ(value, 2); }, result);
+  auto check_hello = [&](S32 value) { ASSERT_EQ(value, 0); };
+
+  expect_selected(text_map[hello], check_hello, result);
+
+  auto check_world = [&](S32 value) { ASSERT_EQ(value, 1); };
+
+  expect_selected(text_map[world], check_world, result);
+
+  auto check_longer = [&](S32 value) { ASSERT_EQ(value, 2); };
+
+  expect_selected(text_map[longer], check_longer, result);
   for (U8 ch = 'A'; ch < 'z'; ch++) {
     text.get_access().get_data()[0] = ch;
-    expect_selected(
-        text_map[text], [&](S32 value) { ASSERT_EQ(value, 2 + ch); }, result);
+
+    auto visitor = [&](S32 value) { ASSERT_EQ(value, 2 + ch); };
+
+    expect_selected(text_map[text], visitor, result);
   }
 
-  expect_selected(
-      text_map[longer], [&](S32 value) { ASSERT_EQ(value, 2); }, result);
+  auto check_retained_longer = [&](S32 value) { ASSERT_EQ(value, 2); };
+
+  expect_selected(text_map[longer], check_retained_longer, result);
 
   auto copied = text_map;
-  expect_selected(
-      copied[hello], [&](S32 value) { ASSERT_EQ(value, 0); }, result);
-  expect_selected(
-      copied[longer], [&](S32 value) { ASSERT_EQ(value, 2); }, result);
+  auto check_copied_hello = [&](S32 value) { ASSERT_EQ(value, 0); };
+
+  expect_selected(copied[hello], check_copied_hello, result);
+
+  auto check_copied_longer = [&](S32 value) { ASSERT_EQ(value, 2); };
+
+  expect_selected(copied[longer], check_copied_longer, result);
 }
 
 VALIDATION_TEST(ThreadMap, dynamic_value) {
@@ -515,41 +562,49 @@ VALIDATION_TEST(ThreadMap, dynamic_value) {
   text_map.insert(1, Thread::Bytes("World"_view));
   text_map.insert(2, Thread::Bytes("Longer test string"_view));
 
+  auto check_hello = [&](const Thread::Bytes& value) {
+    ASSERT_TEXT(value.get_view(), "Hello"_view);
+  };
+
   expect_selected(
-      text_map[0],
-      [&](const Thread::Bytes& value) {
-        ASSERT_TEXT(value.get_view(), "Hello"_view);
-      },
+      text_map[0], check_hello,
 
       result);
+
+  auto check_world = [&](const Thread::Bytes& value) {
+    ASSERT_TEXT(value.get_view(), "World"_view);
+  };
+
   expect_selected(
-      text_map[1],
-      [&](const Thread::Bytes& value) {
-        ASSERT_TEXT(value.get_view(), "World"_view);
-      },
+      text_map[1], check_world,
 
       result);
+
+  auto check_longer = [&](const Thread::Bytes& value) {
+    ASSERT_TEXT(value.get_view(), "Longer test string"_view);
+  };
+
   expect_selected(
-      text_map[2],
-      [&](const Thread::Bytes& value) {
-        ASSERT_TEXT(value.get_view(), "Longer test string"_view);
-      },
+      text_map[2], check_longer,
 
       result);
 
   auto copied = text_map;
+  auto check_copied_hello = [&](const Thread::Bytes& value) {
+    ASSERT_TEXT(value.get_view(), "Hello"_view);
+  };
+
   expect_selected(
-      copied[0],
-      [&](const Thread::Bytes& value) {
-        ASSERT_TEXT(value.get_view(), "Hello"_view);
-      },
+      copied[0], check_copied_hello,
 
       result);
+
+  auto check_copied_longer = [&](const Thread::Bytes& value) {
+    ASSERT_TEXT(value.get_view(), "Longer test string"_view);
+  };
+
   expect_selected(
-      copied[2],
-      [&](const Thread::Bytes& value) {
-        ASSERT_TEXT(value.get_view(), "Longer test string"_view);
-      },
+      copied[2], check_copied_longer,
 
       result);
 }
@@ -563,23 +618,27 @@ VALIDATION_TEST(ThreadMap, insertion_alias) {
   }
 
   const Thread::Bytes* alias = nullptr;
-  expect_selected(
-      values[0], [&](const Thread::Bytes& value) { alias = &value; }, result);
+  auto retain_address = [&](const Thread::Bytes& value) { alias = &value; };
+
+  expect_selected(values[0], retain_address, result);
   ASSERT(alias != nullptr);
   values.insert(S32(capacity), *alias);
 
+  auto check_original = [&](const Thread::Bytes& value) {
+    ASSERT_TEXT(value.get_view(), "retained"_view);
+  };
+
   expect_selected(
-      values[0],
-      [&](const Thread::Bytes& value) {
-        ASSERT_TEXT(value.get_view(), "retained"_view);
-      },
+      values[0], check_original,
 
       result);
+
+  auto check_copied = [&](const Thread::Bytes& value) {
+    ASSERT_TEXT(value.get_view(), "retained"_view);
+  };
+
   expect_selected(
-      values[S32(capacity)],
-      [&](const Thread::Bytes& value) {
-        ASSERT_TEXT(value.get_view(), "retained"_view);
-      },
+      values[S32(capacity)], check_copied,
 
       result);
 }
@@ -590,20 +649,22 @@ VALIDATION_TEST(ThreadMap, default_insertion_alias) {
   values.insert(source_key, Thread::Bytes("derived key"_view));
 
   const Thread::Bytes* alias = nullptr;
-  expect_selected(
-      values[source_key], [&](const Thread::Bytes& value) { alias = &value; },
-      result);
+  auto retain_address = [&](const Thread::Bytes& value) { alias = &value; };
+
+  expect_selected(values[source_key], retain_address, result);
   ASSERT(alias != nullptr);
 
   Thread::Bytes& inserted = values.find_or_create(*alias);
 
   EXPECT(inserted.is_empty());
   EXPECT(values.contains(Thread::Bytes("derived key"_view)));
+
+  auto check_key = [&](const Thread::Bytes& value) {
+    ASSERT_TEXT(value.get_view(), "derived key"_view);
+  };
+
   expect_selected(
-      values[source_key],
-      [&](const Thread::Bytes& value) {
-        ASSERT_TEXT(value.get_view(), "derived key"_view);
-      },
+      values[source_key], check_key,
 
       result);
 }
@@ -617,19 +678,22 @@ VALIDATION_TEST(ThreadMap, rvalue_insert_alias) {
   }
 
   Thread::Bytes* alias = nullptr;
-  expect_selected(
-      values[0], [&](Thread::Bytes& value) { alias = &value; }, result);
+  auto retain_address = [&](Thread::Bytes& value) { alias = &value; };
+
+  expect_selected(values[0], retain_address, result);
   ASSERT(alias != nullptr);
   values.insert(S32(capacity), Data::take(*alias));
 
+  auto check_moved_from = [&](const Thread::Bytes& value) { EXPECT(value.is_empty()); };
+
+  expect_selected(values[0], check_moved_from, result);
+
+  auto check_transferred = [&](const Thread::Bytes& value) {
+    ASSERT_TEXT(value.get_view(), "transferred"_view);
+  };
+
   expect_selected(
-      values[0], [&](const Thread::Bytes& value) { EXPECT(value.is_empty()); },
-      result);
-  expect_selected(
-      values[S32(capacity)],
-      [&](const Thread::Bytes& value) {
-        ASSERT_TEXT(value.get_view(), "transferred"_view);
-      },
+      values[S32(capacity)], check_transferred,
 
       result);
 }
@@ -644,13 +708,19 @@ VALIDATION_TEST(ThreadMap, assignment) {
 
   destination = source;
 
-  expect_selected(source[1], [](S32& value) { value = 8; }, result);
+  auto change_source = [](S32& value) { value = 8; };
+
+  expect_selected(source[1], change_source, result);
 
   EXPECT_EQ(destination.get_size(), Count(2));
-  expect_selected(
-      destination[1], [&](S32 value) { EXPECT_EQ(value, 2); }, result);
-  expect_selected(
-      destination[3], [&](S32 value) { EXPECT_EQ(value, 4); }, result);
+
+  auto check_existing = [&](S32 value) { EXPECT_EQ(value, 2); };
+
+  expect_selected(destination[1], check_existing, result);
+
+  auto check_new = [&](S32 value) { EXPECT_EQ(value, 4); };
+
+  expect_selected(destination[3], check_new, result);
 }
 
 VALIDATION_TEST(ThreadMap, move_assignment) {
@@ -664,8 +734,10 @@ VALIDATION_TEST(ThreadMap, move_assignment) {
   destination = Data::take(source);
 
   EXPECT_EQ(destination.get_size(), Count(2));
-  expect_selected(
-      destination[1], [&](S32 value) { EXPECT_EQ(value, 2); }, result);
+
+  auto visitor = [&](S32 value) { EXPECT_EQ(value, 2); };
+
+  expect_selected(destination[1], visitor, result);
 }
 
 VALIDATION_TEST(ThreadMap, leak_test) {
@@ -673,7 +745,8 @@ VALIDATION_TEST(ThreadMap, leak_test) {
 
   {
     Thread::Map<Thread::Bytes, Thread::Bytes> memory_intensive;
-    Thread::Bytes source{};
+    Thread::Bytes source = Thread::Bytes();
+
     for (Count i = 0; i < 100; i++) {
       source.append('A');
 
@@ -716,11 +789,14 @@ static auto create_global_map(void*) -> void {
 }
 
 VALIDATION_TEST(GlobalMap, capability_contract) {
+  auto create = [](Count capacity) { return Global::Map<S32, S32>(capacity); };
+
+  auto create_move_values = [](Count capacity) {
+    return Global::Map<S32, MoveOnlyValue<S32>>(capacity);
+  };
+
   check_map_contract(
-      [](Count capacity) { return Global::Map<S32, S32>(capacity); },
-      [](Count capacity) {
-        return Global::Map<S32, MoveOnlyValue<S32>>(capacity);
-      },
+      create, create_move_values,
 
       result);
 }
@@ -732,10 +808,11 @@ VALIDATION_TEST(GlobalMap, cross_thread_reallocation) {
   global_map_counts = {};
 
   auto started = Process::Thread::start("global.map"_view, create_global_map);
-  started.visit(
-      [](Process::Thread& thread) { thread.join(); },
+  auto value_visitor = [](Process::Thread& thread) { thread.join(); };
 
-      [&](Process::Thread::StartFailure) { EXPECT(false); });
+  auto error_visitor = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+  started.visit(value_visitor, error_visitor);
 
   EXPECT_EQ(transferred_map.get_size(), Count(128));
   EXPECT_EQ(global_map_counts.copies, Count(0));
@@ -743,12 +820,14 @@ VALIDATION_TEST(GlobalMap, cross_thread_reallocation) {
   for (U32 key = 0; key < 128; key++) {
     auto found = transferred_map.find(key);
     ASSERT(found);
+
+    auto visitor = [&](const GlobalAllocationValue& value) {
+      EXPECT_EQ(value.get_value(), key);
+      EXPECT(value.has_valid_location());
+    };
+
     expect_selected(
-        found,
-        [&](const GlobalAllocationValue& value) {
-          EXPECT_EQ(value.get_value(), key);
-          EXPECT(value.has_valid_location());
-        },
+        found, visitor,
 
         result);
   }
@@ -778,13 +857,18 @@ VALIDATION_TEST(ManagedMap, text_keys) {
   values.insert("Longer test string"_view, 3);
 
   EXPECT(values.contains("Hello"_view));
-  expect_selected(
-      values["Hello"_view], [&](S32 value) { EXPECT_EQ(value, 1); }, result);
-  expect_selected(
-      values["World"_view], [&](S32 value) { EXPECT_EQ(value, 2); }, result);
-  expect_selected(
-      values["Longer test string"_view],
-      [&](S32 value) { EXPECT_EQ(value, 3); }, result);
+
+  auto check_hello = [&](S32 value) { EXPECT_EQ(value, 1); };
+
+  expect_selected(values["Hello"_view], check_hello, result);
+
+  auto check_world = [&](S32 value) { EXPECT_EQ(value, 2); };
+
+  expect_selected(values["World"_view], check_world, result);
+
+  auto check_longer = [&](S32 value) { EXPECT_EQ(value, 3); };
+
+  expect_selected(values["Longer test string"_view], check_longer, result);
 }
 
 VALIDATION_TEST(ManagedMap, cross_arena_copy_assignment) {
@@ -799,11 +883,18 @@ VALIDATION_TEST(ManagedMap, cross_arena_copy_assignment) {
 
   EXPECT(&destination.get_arena() == &destination_arena);
   EXPECT_EQ(destination.get_size(), Count(1));
-  expect_selected(
-      destination[1], [&](S32 value) { EXPECT_EQ(value, 2); }, result);
-  expect_selected(source[1], [](S32& value) { value = 8; }, result);
-  expect_selected(
-      destination[1], [&](S32 value) { EXPECT_EQ(value, 2); }, result);
+
+  auto check_before = [&](S32 value) { EXPECT_EQ(value, 2); };
+
+  expect_selected(destination[1], check_before, result);
+
+  auto change_source = [](S32& value) { value = 8; };
+
+  expect_selected(source[1], change_source, result);
+
+  auto check_independent = [&](S32 value) { EXPECT_EQ(value, 2); };
+
+  expect_selected(destination[1], check_independent, result);
 }
 
 VALIDATION_TEST(ManagedMap, rvalue_assignment_copies) {
@@ -825,26 +916,30 @@ VALIDATION_TEST(ManagedMap, nested_values_use_destination_arena) {
   Allocator::Arena destination_arena;
   Managed::Map<Managed::Bytes, Managed::Bytes> source(source_arena);
   source.insert(
-      Managed::Bytes(source_arena, "key"_view),
-      Managed::Bytes(source_arena, "value"_view));
+      Managed::Bytes(source_arena, "key"_view), Managed::Bytes(source_arena, "value"_view));
 
   Managed::Map<Managed::Bytes, Managed::Bytes> destination(destination_arena);
   destination = source;
 
   Count visited = 0;
-  destination.visit([&](const Managed::Bytes& key, Managed::Bytes& value) {
+  auto check_allocators = [&](const Managed::Bytes& key, Managed::Bytes& value) {
     visited++;
     EXPECT(&key.get_arena() == &destination_arena);
     EXPECT(&value.get_arena() == &destination_arena);
-  });
+  };
+
+  destination.visit(check_allocators);
 
   EXPECT_EQ(visited, Count(1));
 
   source_arena.reset();
-  destination.visit([&](const Managed::Bytes& key, Managed::Bytes& value) {
+
+  auto check_contents = [&](const Managed::Bytes& key, Managed::Bytes& value) {
     EXPECT_EQ(key.get_view(), "key"_view);
     EXPECT_EQ(value.get_view(), "value"_view);
-  });
+  };
+
+  destination.visit(check_contents);
 }
 
 VALIDATION_TEST(ManagedMap, nested_insert_uses_destination_arena) {
@@ -857,13 +952,14 @@ VALIDATION_TEST(ManagedMap, nested_insert_uses_destination_arena) {
   EXPECT(destination.insert(key, value));
   source_arena.reset();
 
-  destination.visit(
-      [&](const Managed::Bytes& stored_key, Managed::Bytes& stored_value) {
-        EXPECT(&stored_key.get_arena() == &destination_arena);
-        EXPECT(&stored_value.get_arena() == &destination_arena);
-        EXPECT_EQ(stored_key.get_view(), "key"_view);
-        EXPECT_EQ(stored_value.get_view(), "value"_view);
-      });
+  auto visitor = [&](const Managed::Bytes& stored_key, Managed::Bytes& stored_value) {
+    EXPECT(&stored_key.get_arena() == &destination_arena);
+    EXPECT(&stored_value.get_arena() == &destination_arena);
+    EXPECT_EQ(stored_key.get_view(), "key"_view);
+    EXPECT_EQ(stored_value.get_view(), "value"_view);
+  };
+
+  destination.visit(visitor);
 }
 
 VALIDATION_TEST(ManagedMap, capability_contract) {
@@ -873,11 +969,14 @@ VALIDATION_TEST(ManagedMap, capability_contract) {
   EXPECT(empty.is_empty());
   EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
 
+  auto create = [&](Count capacity) { return Managed::Map<S32, S32>(arena, capacity); };
+
+  auto create_move_values = [&](Count capacity) {
+    return Managed::Map<S32, MoveOnlyValue<S32>>(arena, capacity);
+  };
+
   check_map_contract(
-      [&](Count capacity) { return Managed::Map<S32, S32>(arena, capacity); },
-      [&](Count capacity) {
-        return Managed::Map<S32, MoveOnlyValue<S32>>(arena, capacity);
-      },
+      create, create_move_values,
 
       result);
 
@@ -892,8 +991,9 @@ VALIDATION_TEST(ManagedMap, capability_contract) {
   ASSERT(retained);
 
   S32* retained_value = nullptr;
-  expect_selected(
-      retained, [&](S32& value) { retained_value = &value; }, result);
+  auto retain_address = [&](S32& value) { retained_value = &value; };
+
+  expect_selected(retained, retain_address, result);
   ASSERT(retained_value != nullptr);
 
   Managed::Map<S32, S32> moved(Data::take(values));
@@ -903,9 +1003,10 @@ VALIDATION_TEST(ManagedMap, capability_contract) {
 
   auto moved_value = moved.find(1);
   ASSERT(moved_value);
-  expect_selected(
-      moved_value, [&](S32& value) { EXPECT(&value == retained_value); },
-      result);
+
+  auto check_retained_address = [&](S32& value) { EXPECT(&value == retained_value); };
+
+  expect_selected(moved_value, check_retained_address, result);
 }
 
 VALIDATION_TEST(ManagedMap, replacement_skips_destructor) {
@@ -917,11 +1018,11 @@ VALIDATION_TEST(ManagedMap, replacement_skips_destructor) {
     ArenaRetainedValue second(2, counts);
 
     EXPECT(values.insert(1, first));
+
+    auto visitor = [&](const ArenaRetainedValue& value) { EXPECT_EQ(value.get_value(), Count(2)); };
+
     expect_selected(
-        values.assign(1, second),
-        [&](const ArenaRetainedValue& value) {
-          EXPECT_EQ(value.get_value(), Count(2));
-        },
+        values.assign(1, second), visitor,
 
         result);
     EXPECT_EQ(counts.destructions, Count(0));
@@ -941,10 +1042,9 @@ VALIDATION_TEST(ManagedMap, growth_preserves_old_values) {
     auto retained = values.find(1);
     ASSERT(retained);
     const ArenaRetainedValue* retained_location = nullptr;
-    expect_selected(
-        retained,
-        [&](const ArenaRetainedValue& value) { retained_location = &value; },
-        result);
+    auto visitor = [&](const ArenaRetainedValue& value) { retained_location = &value; };
+
+    expect_selected(retained, visitor, result);
     ASSERT(retained_location != nullptr);
 
     for (Count value = 2; value < 64; value++) {

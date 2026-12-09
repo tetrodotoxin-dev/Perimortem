@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -14,13 +14,13 @@ namespace Perimortem::Core::Algorithm {
 // runtime lookup tables and provide neither cryptographic protection nor a
 // persistent identity contract.
 class Hash {
+
   // `memcpy` produces the preferred runtime loads but cannot run during
   // constant evaluation. Clang does not replace the equivalent byte shifts with
   // those loads, so `if consteval` keeps the slower sequence out of runtime
   // code.
   template <Count chunks>
-  static constexpr auto memcpy_64(U64 (&result)[chunks], const U8* data)
-      -> void {
+  static constexpr auto memcpy_64(U64 (&result)[chunks], const U8* data) -> void {
     if consteval {
       for (Count chunk = 0; chunk < chunks; chunk++) {
         result[chunk] = 0;
@@ -106,8 +106,8 @@ class Hash {
     // largest pipeline stall, but improves distribution for longer keys in the
     // benchmark corpus.
     [[clang::code_align(32)]]
-    for (Count processed = 0; processed + block_stride <= block_count;
-         processed += block_stride) {
+    for (Count processed = 0; processed + block_stride <= block_count; processed += block_stride) {
+
       // `memcpy_64` expresses potentially unaligned loads without selecting a
       // host instruction set. Explicit SSE loads were slightly slower while
       // processing two blocks in local benchmarks.
@@ -193,13 +193,21 @@ class Hash {
   }
 
   constexpr Hash(S8 numeric) : value(hash_numeric(U64(numeric))) {}
+
   constexpr Hash(S16 numeric) : value(hash_numeric(U64(numeric))) {}
+
   constexpr Hash(S32 numeric) : value(hash_numeric(U64(numeric))) {}
+
   constexpr Hash(S64 numeric) : value(hash_numeric(U64(numeric))) {}
+
   constexpr Hash(U8 numeric) : value(hash_numeric(U64(numeric))) {}
+
   constexpr Hash(U16 numeric) : value(hash_numeric(U64(numeric))) {}
+
   constexpr Hash(U32 numeric) : value(hash_numeric(U64(numeric))) {}
+
   constexpr Hash(U64 numeric) : value(hash_numeric(U64(numeric))) {}
+
   // Pointer identity is hashed from its complete object representation. No
   // numeric address escapes this operation or becomes a serializable value.
   template <typename pointer_type>

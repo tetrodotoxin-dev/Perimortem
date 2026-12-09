@@ -1,11 +1,10 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "toolchain/toolchain.hpp"
-
 #include "perimortem/core/identity/uuid.hpp"
+#include "toolchain/toolchain.hpp"
 
 namespace Perimortem::System {
 

@@ -1,14 +1,13 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/algorithm/hash.hpp"
 
-#include "toolchain/toolchain.hpp"
-#include "toolchain/validation/benchmark.hpp"
-
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/system/random.hpp"
+#include "toolchain/toolchain.hpp"
+#include "toolchain/validation/benchmark.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
@@ -63,14 +62,14 @@ VALIDATION_BENCHMARK(HashBench, u64_x8192) {
 
 template <Count hash_length>
 static auto compute_hash() -> void {
+
   // Slide the window by one byte per iteration so the optimizer cannot prove
   // all calls return the same value and fold the XOR chain to zero.
   constexpr Count max_offset = 8;
   U64 accumulator = 0;
   for (Count i = 0; i < hash_batch; i++) {
     Count offset = (max_offset > 0) ? (i % (max_offset + 1)) : 0;
-    accumulator ^=
-        Algorithm::Hash(hash_buffer.slice(offset, hash_length)).get_value();
+    accumulator ^= Algorithm::Hash(hash_buffer.slice(offset, hash_length)).get_value();
   }
 
   Benchmark::prevent_optimization(accumulator);

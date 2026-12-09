@@ -1,9 +1,7 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/memory/global/bytes.hpp"
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
@@ -12,6 +10,7 @@
 #include "perimortem/memory/managed/bytes.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/process/thread.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -21,13 +20,13 @@ using namespace Toolchain::Validation;
 static_assert(__is_constructible(Thread::Bytes));
 static_assert(__is_constructible(Thread::Bytes, View::Bytes));
 static_assert(
-    sizeof(Thread::Bytes) ==
-    Data::align<alignof(Count)>(sizeof(U8*)) + sizeof(Count) * 2);
-static_assert([] {
+    sizeof(Thread::Bytes) == Data::align<alignof(Count)>(sizeof(U8*)) + sizeof(Count) * 2);
+constexpr auto empty_thread_bytes = [] {
   Thread::Bytes bytes;
-  return bytes.is_empty() && bytes.get_capacity() == 0 &&
-         bytes.get_access().get_data() == nullptr;
-}());
+  return bytes.is_empty() && bytes.get_capacity() == 0 && bytes.get_access().get_data() == nullptr;
+};
+
+static_assert(empty_thread_bytes());
 
 static Harness ThreadBytes = {
   .name = "Thread::Bytes",
@@ -37,10 +36,9 @@ static Harness ThreadBytes = {
 // belong to the Bytes capability. The factories supply each policy's
 // construction requirements so every wrapper runs the same capability contract.
 template <typename reserve_type, typename view_type>
-static auto check_bytes_contract(
-    reserve_type reserve,
-    view_type from_view,
-    Test::TestResult& result) -> void {
+static auto
+    check_bytes_contract(reserve_type reserve, view_type from_view, Test::TestResult& result)
+        -> void {
   auto empty = from_view(View::Bytes());
   EXPECT(empty.is_empty());
   EXPECT_EQ(empty.get_capacity(), Count(0));
@@ -90,15 +88,28 @@ static auto check_bytes_contract(
   auto bytes = from_view("abc"_view);
   const auto& fixed_bytes = bytes;
   static_assert(__is_same(decltype(bytes[0]), Storage::Option<U8&>));
-  static_assert(
-      __is_same(decltype(fixed_bytes[0]), Storage::Option<const U8&>));
+  static_assert(__is_same(decltype(fixed_bytes[0]), Storage::Option<const U8&>));
   ASSERT(bytes[2]);
-  bytes[2].visit([&](U8 value) { EXPECT_EQ(value, U8('c')); }, []() {});
-  fixed_bytes[1].visit([&](U8 value) { EXPECT_EQ(value, U8('b')); }, []() {});
+
+  auto check_dynamic = [&](U8 value) { EXPECT_EQ(value, U8('c')); };
+
+  auto missing_dynamic = []() {};
+
+  bytes[2].visit(check_dynamic, missing_dynamic);
+
+  auto check_fixed = [&](U8 value) { EXPECT_EQ(value, U8('b')); };
+
+  auto missing_fixed = []() {};
+
+  fixed_bytes[1].visit(check_fixed, missing_fixed);
   EXPECT(!bytes[3]);
   EXPECT(!bytes[Count(-1)]);
 
-  bytes[1].visit([](U8& value) { value = U8('B'); }, []() {});
+  auto replace_byte = [](U8& value) { value = U8('B'); };
+
+  auto missing_replace_byte = []() {};
+
+  bytes[1].visit(replace_byte, missing_replace_byte);
   EXPECT_EQ(bytes.get_view(), "aBc"_view);
   bytes.set(U8('x'));
   EXPECT_EQ(bytes.get_view(), "xxx"_view);
@@ -190,10 +201,9 @@ static auto check_bytes_contract(
       EXPECT_EQ(reframed.get_size(), requested_size);
       for (Count index = 0; index < requested_size; index++) {
         const S64 source_index = S64(index) + start;
-        const U8 expected =
-            source_index >= 0 && Count(source_index) < reframe_source.get_size()
-                ? reframe_source[Count(source_index)]
-                : U8(0);
+        const U8 expected = source_index >= 0 && Count(source_index) < reframe_source.get_size()
+                                ? reframe_source[Count(source_index)]
+                                : U8(0);
         EXPECT_EQ(reframed.get_access().get_data()[index], expected);
       }
 
@@ -211,8 +221,7 @@ static auto check_bytes_contract(
   growing_reframe = "abc"_view;
 
   const Count requested_size = growing_reframe.get_capacity() + 2;
-  const U8* growing_reframe_allocation =
-      growing_reframe.get_access().get_data();
+  const U8* growing_reframe_allocation = growing_reframe.get_access().get_data();
   growing_reframe.reframe(-1, requested_size);
   EXPECT(growing_reframe.get_access().get_data() != growing_reframe_allocation);
   EXPECT_EQ(growing_reframe.get_size(), requested_size);
@@ -291,9 +300,11 @@ static auto check_bytes_contract(
 }
 
 VALIDATION_TEST(ThreadBytes, capability_contract) {
-  check_bytes_contract(
-      [](Count capacity) { return Thread::Bytes(capacity); },
-      [](View::Bytes values) { return Thread::Bytes(values); }, result);
+  auto reserve = [](Count capacity) { return Thread::Bytes(capacity); };
+
+  auto from_view = [](View::Bytes values) { return Thread::Bytes(values); };
+
+  check_bytes_contract(reserve, from_view, result);
 }
 
 VALIDATION_TEST(ThreadBytes, null_state) {
@@ -332,11 +343,10 @@ VALIDATION_TEST(ThreadBytes, move_assignment) {
     EXPECT(source.is_empty());
     EXPECT_EQ(source.get_capacity(), Count(0));
     EXPECT(!source.get_access().get_data());
-    EXPECT_EQ(
-        Allocator::Bibliotheca::allocated_memory(),
-        allocated - target_capacity);
+    EXPECT_EQ(Allocator::Bibliotheca::allocated_memory(), allocated - target_capacity);
 
     source.append(U8('r'));
+
     Thread::Bytes moved(Data::take(source));
     EXPECT_EQ(moved.get_view(), "r"_view);
     EXPECT_EQ(source.get_capacity(), Count(0));
@@ -349,13 +359,13 @@ VALIDATION_TEST(ThreadBytes, move_assignment) {
 static_assert(__is_constructible(Global::Bytes));
 static_assert(__is_constructible(Global::Bytes, View::Bytes));
 static_assert(
-    sizeof(Global::Bytes) ==
-    Data::align<alignof(Count)>(sizeof(U8*)) + sizeof(Count) * 2);
-static_assert([] {
+    sizeof(Global::Bytes) == Data::align<alignof(Count)>(sizeof(U8*)) + sizeof(Count) * 2);
+constexpr auto empty_global_bytes = [] {
   Global::Bytes bytes;
-  return bytes.is_empty() && bytes.get_capacity() == 0 &&
-         bytes.get_access().get_data() == nullptr;
-}());
+  return bytes.is_empty() && bytes.get_capacity() == 0 && bytes.get_access().get_data() == nullptr;
+};
+
+static_assert(empty_global_bytes());
 
 static Harness GlobalBytes = {
   .name = "Global::Bytes",
@@ -369,18 +379,20 @@ static auto create_global_bytes(void*) -> void {
 }
 
 VALIDATION_TEST(GlobalBytes, capability_contract) {
-  check_bytes_contract(
-      [](Count capacity) { return Global::Bytes(capacity); },
-      [](View::Bytes values) { return Global::Bytes(values); }, result);
+  auto reserve = [](Count capacity) { return Global::Bytes(capacity); };
+
+  auto from_view = [](View::Bytes values) { return Global::Bytes(values); };
+
+  check_bytes_contract(reserve, from_view, result);
 }
 
 VALIDATION_TEST(GlobalBytes, cross_thread_transfer) {
-  auto started =
-      Process::Thread::start("global.bytes"_view, create_global_bytes);
-  started.visit(
-      [](Process::Thread& thread) { thread.join(); },
+  auto started = Process::Thread::start("global.bytes"_view, create_global_bytes);
+  auto value_visitor = [](Process::Thread& thread) { thread.join(); };
 
-      [&](Process::Thread::StartFailure) { EXPECT(false); });
+  auto error_visitor = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+  started.visit(value_visitor, error_visitor);
 
   EXPECT_EQ(transferred_bytes.get_view(), "thread owned"_view);
   transferred_bytes.append(U8('!'));
@@ -394,8 +406,7 @@ VALIDATION_TEST(GlobalBytes, cross_thread_transfer) {
 
 static_assert(!__is_constructible(Managed::Bytes));
 static_assert(__is_constructible(Managed::Bytes, Allocator::Arena&));
-static_assert(
-    __is_constructible(Managed::Bytes, Allocator::Arena&, View::Bytes));
+static_assert(__is_constructible(Managed::Bytes, Allocator::Arena&, View::Bytes));
 
 static Harness ManagedBytes = {
   .name = "Managed::Bytes",
@@ -408,10 +419,11 @@ VALIDATION_TEST(ManagedBytes, capability_contract) {
   EXPECT(empty.is_empty());
   EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
 
-  check_bytes_contract(
-      [&](Count capacity) { return Managed::Bytes(arena, capacity); },
-      [&](View::Bytes values) { return Managed::Bytes(arena, values); },
-      result);
+  auto reserve = [&](Count capacity) { return Managed::Bytes(arena, capacity); };
+
+  auto from_view = [&](View::Bytes values) { return Managed::Bytes(arena, values); };
+
+  check_bytes_contract(reserve, from_view, result);
 }
 
 VALIDATION_TEST(ManagedBytes, value_semantics) {

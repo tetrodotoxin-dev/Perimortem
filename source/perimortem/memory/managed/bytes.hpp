@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -29,39 +29,35 @@ class Bytes final : public Container::Bytes<Allocator::Managed> {
 
  public:
   Bytes() = delete;
+
   // An Arena selects the allocation and lifetime policy rather than supplying
   // byte values. Explicit construction prevents an Arena argument from
   // implicitly creating an empty Bytes object.
   constexpr explicit Bytes(Allocator::Arena& selected_arena)
-      : Container::Bytes<Allocator::Managed>(
-            Allocator::Managed(selected_arena)) {}
+      : Container::Bytes<Allocator::Managed>(Allocator::Managed(selected_arena)) {}
+
   Bytes(Allocator::Arena& selected_arena, Count reserved_capacity)
-      : Container::Bytes<Allocator::Managed>(
-            Allocator::Managed(selected_arena)) {
+      : Container::Bytes<Allocator::Managed>(Allocator::Managed(selected_arena)) {
     Container::Bytes<Allocator::Managed>::ensure_capacity(reserved_capacity);
   }
 
   Bytes(Allocator::Arena& selected_arena, Core::View::Bytes view)
-      : Container::Bytes<Allocator::Managed>(
-            Allocator::Managed(selected_arena)) {
+      : Container::Bytes<Allocator::Managed>(Allocator::Managed(selected_arena)) {
     Container::Bytes<Allocator::Managed>::copy(view);
   }
 
   Bytes(Allocator::Arena& selected_arena, const Bytes& rhs)
-      : Container::Bytes<Allocator::Managed>(
-            Allocator::Managed(selected_arena)) {
+      : Container::Bytes<Allocator::Managed>(Allocator::Managed(selected_arena)) {
     Container::Bytes<Allocator::Managed>::copy(rhs.get_view());
   }
 
   Bytes(const Bytes& rhs)
-      : Container::Bytes<Allocator::Managed>(
-            Allocator::Managed(rhs.get_arena())) {
+      : Container::Bytes<Allocator::Managed>(Allocator::Managed(rhs.get_arena())) {
     Container::Bytes<Allocator::Managed>::copy(rhs.get_view());
   }
 
   constexpr Bytes(Bytes&& rhs)
-      : Container::Bytes<Allocator::Managed>(
-            Allocator::Managed(rhs.get_arena())) {
+      : Container::Bytes<Allocator::Managed>(Allocator::Managed(rhs.get_arena())) {
     Container::Bytes<Allocator::Managed>::take(Core::Data::take(rhs));
   }
 

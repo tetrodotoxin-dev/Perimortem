@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -23,6 +23,7 @@ class Bytes final : public Container::Bytes<Allocator::Thread> {
 
  public:
   constexpr Bytes() = default;
+
   // Capacity construction can allocate without changing size.
   // Explicit construction prevents an integer from silently reserving storage.
   explicit Bytes(Count reserved_capacity) {
@@ -31,17 +32,11 @@ class Bytes final : public Container::Bytes<Allocator::Thread> {
 
   // Copies the source values into a new Bibliotheca block. Explicit
   // construction exposes the possible allocation at the call site.
-  explicit Bytes(Core::View::Bytes view) {
-    Container::Bytes<Allocator::Thread>::copy(view);
-  }
+  explicit Bytes(Core::View::Bytes view) { Container::Bytes<Allocator::Thread>::copy(view); }
 
-  Bytes(const Bytes& rhs) {
-    Container::Bytes<Allocator::Thread>::copy(rhs.get_view());
-  }
+  Bytes(const Bytes& rhs) { Container::Bytes<Allocator::Thread>::copy(rhs.get_view()); }
 
-  constexpr Bytes(Bytes&& rhs) {
-    Container::Bytes<Allocator::Thread>::take(Core::Data::take(rhs));
-  }
+  constexpr Bytes(Bytes&& rhs) { Container::Bytes<Allocator::Thread>::take(Core::Data::take(rhs)); }
 
   constexpr ~Bytes() = default;
 

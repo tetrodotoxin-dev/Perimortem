@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "validation/tests/log.hpp"
@@ -15,14 +15,11 @@ static Storage::Bytes<2048> captured;
 static Count captured_size;
 static Count capture_count;
 
-static auto capture(
-    Diagnostics::Log::Level level,
-    View::Bytes message,
-    const Diagnostics::Source&) -> void {
+static auto capture(Diagnostics::Log::Level level, View::Bytes message, const Diagnostics::Source&)
+    -> void {
   captured_level = level;
-  captured_size = message.get_size() < captured.get_size()
-                      ? message.get_size()
-                      : captured.get_size();
+  captured_size =
+      message.get_size() < captured.get_size() ? message.get_size() : captured.get_size();
   captured = message;
   ++capture_count;
 }

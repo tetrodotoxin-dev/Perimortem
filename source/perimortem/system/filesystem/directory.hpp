@@ -78,10 +78,7 @@ class Directory {
   // so resetting the container releases their bytes together.
   // Rollback removes values but does not reclaim bytes from an Arena.
   // Collection uses enumerate's observation rules and creates no snapshot.
-  template <
-      typename bytes_type,
-      typename allocator_type,
-      typename... allocation_type>
+  template <typename bytes_type, typename allocator_type, typename... allocation_type>
   static auto list(
       View::Path path,
       Memory::Container::Vector<Path<bytes_type>, allocator_type>& output,
@@ -102,9 +99,7 @@ class Directory {
   }
 
  private:
-  static EXPORTED(PERIMORTEM) auto enumerate_entries(
-      View::Path path,
-      Callback& callback) -> Bool;
+  static EXPORTED(PERIMORTEM) auto enumerate_entries(View::Path path, Callback& callback) -> Bool;
 };
 
 }  // namespace Perimortem::System::Filesystem

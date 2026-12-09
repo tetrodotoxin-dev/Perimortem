@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/serialization/formats/uuid.hpp"
@@ -22,14 +22,15 @@ static constexpr auto nibbler(__m128i packed_uuid) -> __m256i {
   const auto nibble_high = _mm_srli_epi64(packed_uuid, 4);
   const auto two_byte_pack = _mm256_and_si256(
       _mm256_set_m128i(
-          _mm_unpackhi_epi8(packed_uuid, nibble_high),
-          _mm_unpacklo_epi8(packed_uuid, nibble_high)),
+          _mm_unpackhi_epi8(packed_uuid, nibble_high), _mm_unpacklo_epi8(packed_uuid, nibble_high)),
       nibble_mask);
 
   // Mirroring each lane places the high nibble before the low nibble.
   const auto mirror = _mm256_set_epi8(
+
       // Lower
       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+
       // Upper
       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
   return _mm256_shuffle_epi8(two_byte_pack, mirror);
@@ -68,21 +69,20 @@ static constexpr auto convert_to_nibble(__m256i ascii) -> __m256i {
 // twelve digits.
 static auto load_dashed_ascii(const U8* source) -> __m256i {
   const auto buffer = _mm256_loadu_si256(Data::cast<const __m256i_u>(source));
-  const auto offset_buffer =
-      _mm256_loadu_si256(Data::cast<const __m256i_u>(source + 4));
+  const auto offset_buffer = _mm256_loadu_si256(Data::cast<const __m256i_u>(source + 4));
 
   const auto packing_shuffle = _mm256_set_epi8(
-      null, null, null, null, 15, 14, 13, 12, 11, 10, 9, 8, 6, 5, 4, 3, null,
-      null, 15, 14, 12, 11, 10, 9, 7, 6, 5, 4, 3, 2, 1, 0);
+      null, null, null, null, 15, 14, 13, 12, 11, 10, 9, 8, 6, 5, 4, 3, null, null, 15, 14, 12, 11,
+      10, 9, 7, 6, 5, 4, 3, 2, 1, 0);
   const auto packed_bytes = _mm256_shuffle_epi8(buffer, packing_shuffle);
 
   const auto dash_shuffle = _mm256_set_epi8(
+
       // Lane 1
-      15, 14, 13, 12, null, null, null, null, null, null, null, null, null,
-      null, null, null,
+      15, 14, 13, 12, null, null, null, null, null, null, null, null, null, null, null, null,
+
       // Lane 2
-      13, 12, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null);
+      13, 12, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
   const auto dash_fill = _mm256_shuffle_epi8(offset_buffer, dash_shuffle);
   return _mm256_or_si256(packed_bytes, dash_fill);
 }
@@ -99,23 +99,21 @@ static auto valid_hexadecimal(__m256i ascii) -> Bool {
   const auto lowercase = _mm256_and_si256(
       _mm256_cmpgt_epi8(ascii, _mm256_set1_epi8('a' - 1)),
       _mm256_cmpgt_epi8(_mm256_set1_epi8('f' + 1), ascii));
-  const auto valid =
-      _mm256_or_si256(digits, _mm256_or_si256(uppercase, lowercase));
+  const auto valid = _mm256_or_si256(digits, _mm256_or_si256(uppercase, lowercase));
   return U32(_mm256_movemask_epi8(valid)) == U32(-1);
 }
 
-static constexpr auto deserialize_ascii(
-    __m256i ascii_buffer,
-    perimortem_uuid& value) -> void {
+static constexpr auto deserialize_ascii(__m256i ascii_buffer, perimortem_uuid& value) -> void {
   const auto nibbles = convert_to_nibble(ascii_buffer);
   auto nibble_high = _mm256_slli_epi16(nibbles, 12);
   auto spaced_bytes = _mm256_or_si256(nibbles, nibble_high);
   const auto packing_shuffle = _mm256_set_epi8(
+
       // Lower
       null, null, null, null, null, null, null, null, 1, 3, 5, 7, 9, 11, 13, 15,
+
       // Upper
-      null, null, null, null, null, null, null, null, 1, 3, 5, 7, 9, 11, 13,
-      15);
+      null, null, null, null, null, null, null, null, 1, 3, 5, 7, 9, 11, 13, 15);
   auto packed_bytes = _mm256_shuffle_epi8(spaced_bytes, packing_shuffle);
 
   value.low = _mm256_extract_epi64(packed_bytes, 2);
@@ -124,15 +122,13 @@ static constexpr auto deserialize_ascii(
 
 #endif
 
-auto Formats::Uuid::parse(const Storage::Bytes<36>& uuid_string)
-    -> Identity::Uuid {
-  perimortem_uuid result{};
+auto Formats::Uuid::parse(const Storage::Bytes<36>& uuid_string) -> Identity::Uuid {
+  perimortem_uuid result = perimortem_uuid();
 
 #ifdef __AVX2__
 
   const auto* source = uuid_string.get_view().get_data();
-  if (source[8] != '-' || source[13] != '-' || source[18] != '-' ||
-      source[23] != '-') {
+  if (source[8] != '-' || source[13] != '-' || source[18] != '-' || source[23] != '-') {
     return Identity::Uuid();
   }
 
@@ -178,15 +174,13 @@ auto Formats::Uuid::validate(View::Bytes source) -> Bool {
 #ifdef __AVX2__
 
   if (source.get_size() == 32) {
-    const auto ascii =
-        _mm256_loadu_si256(Data::cast<const __m256i_u>(source.get_data()));
+    const auto ascii = _mm256_loadu_si256(Data::cast<const __m256i_u>(source.get_data()));
     return valid_hexadecimal(ascii);
   }
 
   if (source.get_size() == 36) {
     const auto* data = source.get_data();
-    if (data[8] != '-' || data[13] != '-' || data[18] != '-' ||
-        data[23] != '-') {
+    if (data[8] != '-' || data[13] != '-' || data[18] != '-' || data[23] != '-') {
       return False;
     }
 
@@ -214,8 +208,7 @@ auto Formats::Uuid::validate(View::Bytes source) -> Bool {
 
   if (source.get_size() == 36) {
     for (Count index = 0; index < source.get_size(); index++) {
-      const Bool separator =
-          index == 8 || index == 13 || index == 18 || index == 23;
+      const Bool separator = index == 8 || index == 13 || index == 18 || index == 23;
       if (separator ? source[index] != '-' : !is_hex(source[index])) {
         return False;
       }
@@ -229,14 +222,13 @@ auto Formats::Uuid::validate(View::Bytes source) -> Bool {
 #endif
 }
 
-auto Formats::Uuid::parse(const Storage::Bytes<32>& uuid_string)
-    -> Identity::Uuid {
-  perimortem_uuid result{};
+auto Formats::Uuid::parse(const Storage::Bytes<32>& uuid_string) -> Identity::Uuid {
+  perimortem_uuid result = perimortem_uuid();
 
 #ifdef __AVX2__
 
-  const auto ascii_buffer = _mm256_loadu_si256(
-      Data::cast<const __m256i_u>(uuid_string.get_view().get_data()));
+  const auto ascii_buffer =
+      _mm256_loadu_si256(Data::cast<const __m256i_u>(uuid_string.get_view().get_data()));
   if (!valid_hexadecimal(ascii_buffer)) {
     return Identity::Uuid();
   }
@@ -279,13 +271,17 @@ auto Formats::Uuid::serialize(Identity::Uuid source) -> Storage::Bytes<36> {
   // The lane local shuffle inserts four dash slots and leaves six characters
   // for scalar stores: two at the lane boundary and the final four characters.
   const auto dash_spacing = _mm256_set_epi8(
+
       // Lane 1
       11, 10, 9, 8, 7, 6, 5, 4, null, 3, 2, 1, 0, null, null, null,
+
       // Lane 2
       13, 12, null, 11, 10, 9, 8, null, 7, 6, 5, 4, 3, 2, 1, 0);
   const auto dashes = _mm256_set_epi8(
+
       // Lane 1
       0, 0, 0, 0, 0, 0, 0, 0, '-', 0, 0, 0, 0, '-', 0, 0,
+
       // Lane 2
       0, 0, '-', 0, 0, 0, 0, '-', 0, 0, 0, 0, 0, 0, 0, 0);
   auto spaced_ascii = _mm256_shuffle_epi8(ascii, dash_spacing);

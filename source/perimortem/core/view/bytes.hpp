@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "toolchain/toolchain.hpp"
-
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/bytes.h"
+#include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Core::View {
 
@@ -31,12 +30,11 @@ class Bytes {
   // A C record cannot express the reference constraint. A null address or zero
   // count therefore produces the canonical empty View.
   constexpr Bytes(perimortem_view_bytes source)
-      : value(
-            source.size == 0 ? nullptr : source.data,
-            source.data ? source.size : 0) {}
+      : value(source.size == 0 ? nullptr : source.data, source.data ? source.size : 0) {}
 
   template <Count extent>
-  constexpr Bytes(const U8 (&source)[extent]) : value{source, extent} {}
+  constexpr Bytes(const U8 (&source)[extent]) : value(source, extent) {}
+
   template <Count extent>
   constexpr Bytes(const U8 (&&)[extent]) = delete;
 
@@ -44,12 +42,11 @@ class Bytes {
   // caller keeps that complete range accessible throughout use of the View.
   constexpr Bytes(const U8& source, Count source_size)
       : value(source_size == 0 ? nullptr : &source, source_size) {}
+
   constexpr Bytes(const U8&&, Count) = delete;
 
   Bytes(const char& source, Count source_size)
-      : value(
-            source_size == 0 ? nullptr : Core::Data::cast<const U8>(&source),
-            source_size) {}
+      : value(source_size == 0 ? nullptr : Core::Data::cast<const U8>(&source), source_size) {}
 
   Bytes(const char&&, Count) = delete;
 
@@ -69,23 +66,19 @@ class Bytes {
     return True;
   }
 
-  constexpr auto operator!=(const Bytes& other) const -> Bool {
-    return !operator==(other);
-  }
+  constexpr auto operator!=(const Bytes& other) const -> Bool { return !operator==(other); }
 
   constexpr auto operator[](Count index) const -> U8 {
     return index < value.size ? value.data[index] : U8();
   }
 
-  constexpr auto slice(Count start, Count requested_size = Count(-1)) const
-      -> Bytes {
+  constexpr auto slice(Count start, Count requested_size = Count(-1)) const -> Bytes {
     if (start >= value.size) {
       return Bytes();
     }
 
     const Count available = value.size - start;
-    const Count selected_size =
-        requested_size < available ? requested_size : available;
+    const Count selected_size = requested_size < available ? requested_size : available;
     if (selected_size == 0) {
       return Bytes();
     }
@@ -94,11 +87,13 @@ class Bytes {
   }
 
   constexpr auto is_empty() const -> Bool { return value.size == 0; }
+
   constexpr auto get_size() const -> Count { return value.size; }
+
   constexpr auto get_data() const -> const U8* { return value.data; }
 
  private:
-  perimortem_view_bytes value{};
+  perimortem_view_bytes value = perimortem_view_bytes();
 };
 
 // C and C++ exchange the same pointer and size record by value. Bytes adds

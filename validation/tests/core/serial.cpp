@@ -1,15 +1,14 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/reader/serial.hpp"
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/vector.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/writer/serial.hpp"
+#include "toolchain/validation/test.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;
@@ -84,15 +83,19 @@ VALIDATION_TEST(CoreSerialReader, small_blobs) {
 }
 
 VALIDATION_TEST(CoreSerialReader, large_blob) {
-  Storage::Bytes<500> expected([](Count i) -> U8 { return i; });
-  Storage::Bytes<503> source([](Count i) -> U8 {
+  auto payload = [](Count i) -> U8 { return i; };
+
+  Storage::Bytes<500> expected(payload);
+  auto encoded = [](Count i) -> U8 {
     // Header
     if (i < 3) {
       return "\x22\xF4\x01"_view[i];
     }
 
     return (i - 3);
-  });
+  };
+
+  Storage::Bytes<503> source(encoded);
 
   Reader::Serial reader(source);
 
@@ -170,8 +173,7 @@ VALIDATION_TEST(CoreSerialReader, negative_blob) {
   EXPECT_EQ(reader.read_blob(), View::Bytes());
   EXPECT_EQ(reader.get_location(), Count(-1));
 
-  constexpr auto error_message =
-      "Serial read found a negative blob size at byte location 0."_view;
+  constexpr auto error_message = "Serial read found a negative blob size at byte location 0."_view;
   EXPECT(Log::error_contains(error_message));
 }
 
@@ -263,15 +265,19 @@ VALIDATION_TEST(CoreSerialWriter, small_blobs) {
 }
 
 VALIDATION_TEST(CoreSerialWriter, large_blob) {
-  Storage::Bytes<500> source([](Count i) -> U8 { return i; });
-  Storage::Bytes<503> expected([](Count i) -> U8 {
+  auto payload = [](Count i) -> U8 { return i; };
+
+  Storage::Bytes<500> source(payload);
+  auto encoded = [](Count i) -> U8 {
     // Header
     if (i < 3) {
       return "\x22\xF4\x01"_view[i];
     }
 
     return (i - 3);
-  });
+  };
+
+  Storage::Bytes<503> expected(encoded);
 
   Storage::Bytes<expected.get_size()> buffer;
   Writer::Serial writer(buffer);

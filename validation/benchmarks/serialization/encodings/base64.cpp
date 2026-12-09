@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/serialization/encodings/base64.hpp"
 
+#include "perimortem/core/view/null_terminated.hpp"
 #include "toolchain/toolchain.hpp"
 #include "toolchain/validation/benchmark.hpp"
-
-#include "perimortem/core/view/null_terminated.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -58,10 +57,11 @@ VALIDATION_BENCHMARK(Base64Bench, decode_1k_x1024) {
   Count size = 0;
   for (Count i = 0; i < base64_batch; i++) {
     auto decoded = Encodings::Base64::decode(base64_1kb);
-    decoded.visit(
-        [&](Thread::Bytes& bytes) { size += bytes.get_size(); },
+    auto value_visitor = [&](Thread::Bytes& bytes) { size += bytes.get_size(); };
 
-        [] {});
+    auto none_visitor = [] {};
+
+    decoded.visit(value_visitor, none_visitor);
   }
 
   Benchmark::prevent_optimization(size);

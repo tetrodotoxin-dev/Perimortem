@@ -1,10 +1,7 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/algorithm/sort.hpp"
-
-#include "toolchain/toolchain.hpp"
-#include "toolchain/validation/benchmark.hpp"
 
 #include "perimortem/core/access/vector.hpp"
 #include "perimortem/core/storage/vector.hpp"
@@ -12,6 +9,8 @@
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/random.hpp"
+#include "toolchain/toolchain.hpp"
+#include "toolchain/validation/benchmark.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -51,7 +50,7 @@ class SortWord {
   }
 
  private:
-  View::Bytes view{};
+  View::Bytes view = View::Bytes();
 };
 
 static Storage::Vector<Count, 1 << 6> count_64;
@@ -110,20 +109,17 @@ VALIDATION_BENCHMARK(Sort16kInt, int_16k_items) {
 }
 
 static constexpr Storage::Vector<View::Bytes, 24> keyword_seeds = {{
-  "as"_view,      "if"_view,      "for"_view,     "new"_view,     "via"_view,
-  "else"_view,    "func"_view,    "init"_view,    "self"_view,    "true"_view,
-  "alias"_view,   "error"_view,   "debug"_view,   "false"_view,   "using"_view,
-  "while"_view,   "entity"_view,  "object"_view,  "return"_view,  "struct"_view,
-  "library"_view, "on_load"_view, "package"_view, "warning"_view,
+  "as"_view,     "if"_view,     "for"_view,     "new"_view,     "via"_view,     "else"_view,
+  "func"_view,   "init"_view,   "self"_view,    "true"_view,    "alias"_view,   "error"_view,
+  "debug"_view,  "false"_view,  "using"_view,   "while"_view,   "entity"_view,  "object"_view,
+  "return"_view, "struct"_view, "library"_view, "on_load"_view, "package"_view, "warning"_view,
 }};
 
 static constexpr Count permute_count = 16;
 static constexpr Count word_width = 12;
 
-static Storage::Bytes<keyword_seeds.get_size() * word_width * permute_count>
-    generated_strings;
-static Storage::Vector<SortWord, keyword_seeds.get_size() * permute_count>
-    word_pool;
+static Storage::Bytes<keyword_seeds.get_size() * word_width * permute_count> generated_strings;
+static Storage::Vector<SortWord, keyword_seeds.get_size() * permute_count> word_pool;
 
 // Generates a larger batch of test words off of a set of source seed
 // words by appending "_xx" to each one and writing it into a buffer.
@@ -161,6 +157,7 @@ static auto populate_words() -> void {
 // favoring an ordered or reverse ordered case.
 template <typename word_array>
 static auto fill_words(word_array& target) -> void {
+
   // Randomly selects 4 Byte::View chunks to fill the array with.
   for (Count i = 0; i < target.get_size(); i += 4) {
     U64 random_indexes = Random::generate();

@@ -1,13 +1,12 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/system/random.hpp"
 
 #include <time.h>
 
-#include "toolchain/validation/test.hpp"
-
 #include "perimortem/core/view/null_terminated.hpp"
+#include "toolchain/validation/test.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;
@@ -32,9 +31,7 @@ VALIDATION_TEST(SystemRandom, generate_stream) {
 
   const View::Bytes diagnostic = Log::captured_message();
   EXPECT(Log::captured_count() <= Count(1));
-  EXPECT(
-      diagnostic.is_empty() ||
-      Log::warning_contains("System::Random seed "_view));
+  EXPECT(diagnostic.is_empty() || Log::warning_contains("System::Random seed "_view));
 }
 
 VALIDATION_TEST(SystemRandom, generate_uuid_v4) {

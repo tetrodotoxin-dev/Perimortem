@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/reader/textual.hpp"
@@ -27,10 +27,9 @@ static constexpr auto get_digit(U8 character) -> U8 {
   return U8(-1);
 }
 
-static auto
-    parse_unsigned(View::Bytes source, Count& cursor, U8 radix, U64 limit)
-        -> U64 {
-  if (radix < 2 || radix > 16 || cursor >= source.get_size()) [[unlikely]] {
+static auto parse_unsigned(View::Bytes source, Count& cursor, U8 radix, U64 limit) -> U64 {
+  const Count source_size = source.get_size();
+  if (radix < 2 || radix > 16 || cursor >= source_size) [[unlikely]] {
     cursor = Count(-1);
     return 0;
   }
@@ -61,6 +60,7 @@ static auto
 }
 
 static auto skip_whitespace(View::Bytes source, Count& cursor) -> void {
+
   // Outer loop already does a bounds check so grab the raw pointer.
   auto text = source.get_data();
   while (cursor < source.get_size()) {
@@ -155,7 +155,8 @@ auto Reader::Textual::read_r32() -> R32 {
   }
 
   R32 value = R32(wide);
-  if (!__builtin_isfinite(value) || (wide != 0 && value == 0)) [[unlikely]] {
+  const Bool finite = __builtin_isfinite(value);
+  if (!finite || (wide != 0 && value == 0)) [[unlikely]] {
     cursor = Count(-1);
     return 0;
   }
@@ -176,7 +177,13 @@ auto Reader::Textual::read_r64() -> R64 {
     cursor++;
   }
 
-  if (!has_content() || get_digit(source[cursor]) > 9) [[unlikely]] {
+  if (!has_content()) [[unlikely]] {
+    cursor = Count(-1);
+    return 0;
+  }
+
+  const U8 first_digit = get_digit(source[cursor]);
+  if (first_digit > 9) [[unlikely]] {
     cursor = Count(-1);
     return 0;
   }

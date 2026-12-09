@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -37,8 +37,7 @@ class Log {
   // Receives one unformatted message and its resolved Source synchronously. A
   // custom Sink completes any required persistence before returning because Log
   // has no separate callback for flushing external state.
-  using Sink =
-      void (*)(Level level, Core::View::Bytes message, const Source& location);
+  using Sink = void (*)(Level level, Core::View::Bytes message, const Source& location);
 
   // Persists canonical entries in one file selected on first use. Its filename
   // combines at most 64 display-name bytes with monotonic time and a process
@@ -47,20 +46,16 @@ class Log {
   // file outside the current process overwrites that file. If the file cannot
   // be opened, `file_sink` reports that failure through `color_sink` and
   // permanently sends that thread's later entries there.
-  static EXPORTED(PERIMORTEM) auto file_sink(
-      Level level,
-      Core::View::Bytes message,
-      const Source& location) -> void;
+  static EXPORTED(PERIMORTEM) auto
+      file_sink(Level level, Core::View::Bytes message, const Source& location) -> void;
 
   // Writes the message without a Perimortem header or Source. Debug, Info and
   // Warning select stdout while Error and Fatal select stderr. The shared
   // output Mutex keeps the complete message and its terminating newline
   // contiguous with respect to every other supplied terminal Sink and flushes
   // the selected stream before releasing the lock.
-  static EXPORTED(PERIMORTEM) auto plain_sink(
-      Level level,
-      Core::View::Bytes message,
-      const Source& location) -> void;
+  static EXPORTED(PERIMORTEM) auto
+      plain_sink(Level level, Core::View::Bytes message, const Source& location) -> void;
 
   // Writes one canonical entry wrapped in an ANSI color selected by level.
   // Debug is grey, Warning is yellow, Error and Fatal are red, and Info retains
@@ -68,26 +63,20 @@ class Log {
   // same boundary as `plain_sink`. The shared output Mutex keeps the header,
   // message, newline and color reset contiguous and flushes the selected stream
   // before releasing the lock.
-  static EXPORTED(PERIMORTEM) auto color_sink(
-      Level level,
-      Core::View::Bytes message,
-      const Source& location) -> void;
+  static EXPORTED(PERIMORTEM) auto
+      color_sink(Level level, Core::View::Bytes message, const Source& location) -> void;
 
   // Writes one canonical entry to stderr and flushes before returning. Protocol
   // processes use this sink to keep stdout free for their transport. The shared
   // output Mutex keeps the complete entry contiguous with terminal diagnostics
   // from other threads.
-  static EXPORTED(PERIMORTEM) auto stderr_sink(
-      Level level,
-      Core::View::Bytes message,
-      const Source& location) -> void;
+  static EXPORTED(PERIMORTEM) auto
+      stderr_sink(Level level, Core::View::Bytes message, const Source& location) -> void;
 
   // Sends each entry to both `color_sink` and `file_sink`, preserving
   // interactive output together with a persistent record.
-  static EXPORTED(PERIMORTEM) auto debug_sink(
-      Level level,
-      Core::View::Bytes message,
-      const Source& location) -> void;
+  static EXPORTED(PERIMORTEM) auto
+      debug_sink(Level level, Core::View::Bytes message, const Source& location) -> void;
 
   // Selects the Sink invoked by later messages on this thread. A
   // System::Process::Thread copies its spawning thread's selection during
@@ -101,8 +90,7 @@ class Log {
   // or the thread exits. Canonical headers and file labels use at most the
   // first 64 bytes. Changing the name after the first file entry does not
   // retarget the open file.
-  static EXPORTED(PERIMORTEM) auto set_thread_name(Core::View::Bytes name)
-      -> void;
+  static EXPORTED(PERIMORTEM) auto set_thread_name(Core::View::Bytes name) -> void;
 
   // Sets the minimum level that will be forwarded to the Sink on this thread.
   // Messages below this level are dropped before formatting.
@@ -117,10 +105,8 @@ class Log {
   // Source and invokes its Sink. An empty message becomes `<EMPTY MESSAGE>`.
   // Level::Fatal enters the termination path after the Sink returns, even when
   // filtering or a null Sink prevents publication.
-  static EXPORTED(PERIMORTEM) auto log(
-      Level level,
-      Core::View::Bytes message,
-      const Source& location) -> void;
+  static EXPORTED(PERIMORTEM) auto
+      log(Level level, Core::View::Bytes message, const Source& location) -> void;
 
   // The named severity entry points capture the caller's Source during constant
   // evaluation and then use the same filtering, attribution and Sink path.

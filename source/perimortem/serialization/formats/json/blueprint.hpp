@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -32,9 +32,7 @@ class Blueprint {
    public:
     constexpr Array(Core::View::Vector<Blueprint> values) : values(values) {}
 
-    constexpr auto get_values() const -> Core::View::Vector<Blueprint> {
-      return values;
-    }
+    constexpr auto get_values() const -> Core::View::Vector<Blueprint> { return values; }
 
    private:
     Core::View::Vector<Blueprint> values;
@@ -42,69 +40,68 @@ class Blueprint {
 
   class Object {
    public:
-    constexpr Object(Core::View::Vector<Blueprint> members)
-        : members(members) {}
+    constexpr Object(Core::View::Vector<Blueprint> members) : members(members) {}
 
-    constexpr auto get_members() const -> Core::View::Vector<Blueprint> {
-      return members;
-    }
+    constexpr auto get_members() const -> Core::View::Vector<Blueprint> { return members; }
 
    private:
     Core::View::Vector<Blueprint> members;
   };
 
-  using Value = Core::Storage::
-      Union<Core::View::Bytes, Array, Object, Node, S64, R64, Bool>;
-
  public:
   Blueprint() = default;
   Blueprint(Core::View::Bytes text) : value(text) {}
+
   // Normalize every nonboolean integer to the S64 alternative so visitors do
   // not distinguish representable source widths. Bool retains the JSON boolean
   // alternative.
   template <typename Integer>
     requires(
-        __is_integral(Integer) && !__is_same(Integer, bool) &&
-        sizeof(Integer) <= sizeof(S64) &&
+        __is_integral(Integer) && !__is_same(Integer, bool) && sizeof(Integer) <= sizeof(S64) &&
         (__is_signed(Integer) || sizeof(Integer) < sizeof(S64)))
   Blueprint(Integer number) : value(S64(number)) {}
+
   template <typename Integer>
     requires(__is_integral(Integer) && !__is_same(Integer, bool) &&
              (sizeof(Integer) > sizeof(S64) ||
               (!__is_signed(Integer) && sizeof(Integer) == sizeof(S64))))
   Blueprint(Integer) = delete;
   Blueprint(R64 real) : value(real) {}
+
   Blueprint(R32 real) : Blueprint(R64(real)) {}
+
   Blueprint(Bool flag) : value(flag) {}
+
   Blueprint(const Node& node) : value(node) {}
 
   Blueprint(Core::View::Bytes member_name, Core::View::Bytes text)
       : name(member_name), value(text) {}
+
   template <typename Integer>
     requires(__is_integral(Integer) && !__is_same(Integer, bool) &&
              sizeof(Integer) <= sizeof(S64) &&
              (__is_signed(Integer) || sizeof(Integer) < sizeof(S64)))
   Blueprint(Core::View::Bytes member_name, Integer number)
       : name(member_name), value(S64(number)) {}
+
   template <typename Integer>
     requires(__is_integral(Integer) && !__is_same(Integer, bool) &&
              (sizeof(Integer) > sizeof(S64) ||
               (!__is_signed(Integer) && sizeof(Integer) == sizeof(S64))))
   Blueprint(Core::View::Bytes, Integer) = delete;
-  Blueprint(Core::View::Bytes member_name, R64 real)
-      : name(member_name), value(real) {}
-  Blueprint(Core::View::Bytes member_name, R32 real)
-      : Blueprint(member_name, R64(real)) {}
-  Blueprint(Core::View::Bytes member_name, Bool flag)
-      : name(member_name), value(flag) {}
-  Blueprint(Core::View::Bytes member_name, const Node& node)
-      : name(member_name), value(node) {}
+  Blueprint(Core::View::Bytes member_name, R64 real) : name(member_name), value(real) {}
+
+  Blueprint(Core::View::Bytes member_name, R32 real) : Blueprint(member_name, R64(real)) {}
+
+  Blueprint(Core::View::Bytes member_name, Bool flag) : name(member_name), value(flag) {}
+
+  Blueprint(Core::View::Bytes member_name, const Node& node) : name(member_name), value(node) {}
+
   Blueprint(Core::View::Bytes member_name, Blueprint child)
       : name(member_name), value(child.value) {}
 
   static constexpr auto array() -> Blueprint;
-  static constexpr auto array(Core::View::Vector<Blueprint> values)
-      -> Blueprint;
+  static constexpr auto array(Core::View::Vector<Blueprint> values) -> Blueprint;
 
   template <Count N>
   static constexpr auto array(const Blueprint (&values)[N]) -> Blueprint {
@@ -112,8 +109,7 @@ class Blueprint {
   }
 
   static constexpr auto object() -> Blueprint;
-  static constexpr auto object(Core::View::Vector<Blueprint> members)
-      -> Blueprint;
+  static constexpr auto object(Core::View::Vector<Blueprint> members) -> Blueprint;
 
   template <Count N>
   static constexpr auto object(const Blueprint (&members)[N]) -> Blueprint {
@@ -124,23 +120,23 @@ class Blueprint {
 
   // Copies every described value into the supplied Arena. Arrays and objects
   // retain their explicit factory shape, including when they contain no values.
-  EXPORTED(PERIMORTEM) auto construct(Memory::Allocator::Arena& arena) const
-      -> Node;
+  EXPORTED(PERIMORTEM) auto construct(Memory::Allocator::Arena& arena) const -> Node;
 
  private:
   constexpr Blueprint(Array array) : value(array) {}
+
   constexpr Blueprint(Object object) : value(object) {}
 
-  Core::View::Bytes name{};
-  Value value;
+  Core::View::Bytes name = Core::View::Bytes();
+
+  Core::Storage::Union<Core::View::Bytes, Array, Object, Node, S64, R64, Bool> value;
 };
 
 constexpr auto Blueprint::array() -> Blueprint {
   return array(Core::View::Vector<Blueprint>());
 }
 
-constexpr auto Blueprint::array(Core::View::Vector<Blueprint> values)
-    -> Blueprint {
+constexpr auto Blueprint::array(Core::View::Vector<Blueprint> values) -> Blueprint {
   return Blueprint(Array(values));
 }
 
@@ -148,8 +144,7 @@ constexpr auto Blueprint::object() -> Blueprint {
   return object(Core::View::Vector<Blueprint>());
 }
 
-constexpr auto Blueprint::object(Core::View::Vector<Blueprint> members)
-    -> Blueprint {
+constexpr auto Blueprint::object(Core::View::Vector<Blueprint> members) -> Blueprint {
   return Blueprint(Object(members));
 }
 

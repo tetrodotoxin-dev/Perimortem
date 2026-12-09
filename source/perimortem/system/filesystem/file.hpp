@@ -25,16 +25,13 @@ class File {
 
   // Reads into the caller Arena and returns a View to the allocated bytes.
   // Stream sizing, transfer and closure follow the Global Bytes overload.
-  static EXPORTED(PERIMORTEM) auto read(
-      Memory::Allocator::Arena& arena,
-      View::Path path) -> Core::Storage::Option<Core::View::Bytes>;
+  static EXPORTED(PERIMORTEM) auto read(Memory::Allocator::Arena& arena, View::Path path)
+      -> Core::Storage::Option<Core::View::Bytes>;
 
   // Creates or truncates the selected file and writes the complete source.
   // Success includes stream closure, including an empty write that truncates
   // the file. False reports a logged open, content or close failure.
-  static EXPORTED(PERIMORTEM) auto write(
-      Core::View::Bytes data,
-      View::Path path) -> Bool;
+  static EXPORTED(PERIMORTEM) auto write(Core::View::Bytes data, View::Path path) -> Bool;
 
   // Copies the complete source content before opening the destination for
   // replacement. A read failure leaves the destination untouched. A write
@@ -42,9 +39,7 @@ class File {
   // the same location is valid because source bytes are retained through the
   // write. Metadata is not copied. The read uses the stream and size
   // limits of File::read and retains its temporary allocation until return.
-  static EXPORTED(PERIMORTEM) auto copy(
-      View::Path source,
-      View::Path destination) -> Bool;
+  static EXPORTED(PERIMORTEM) auto copy(View::Path source, View::Path destination) -> Bool;
 
   // Delegates removal to the host without preclassifying the selected
   // filesystem object. This preserves native link and directory behavior. The

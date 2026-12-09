@@ -1,9 +1,7 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/memory/thread/set.hpp"
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/algorithm/hash.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
@@ -14,10 +12,12 @@
 #include "perimortem/memory/managed/set.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/process/thread.hpp"
+#include "toolchain/validation/test.hpp"
 #include "validation/tests/memory/arena_retained_value.hpp"
 #include "validation/tests/memory/global_allocation_value.hpp"
 #include "validation/tests/memory/probe_key.hpp"
-#include "validation/tests/value.hpp"
+#include "validation/tests/move_only_value.hpp"
+#include "validation/tests/tracked_value.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -34,7 +34,9 @@ static auto expect_selected(
     Storage::Option<value_type&> selected,
     visitor_type visitor,
     Test::TestResult& result) -> void {
-  selected.visit(visitor, [&] { EXPECT(false); });
+  auto none_visitor = [&] { EXPECT(false); };
+
+  selected.visit(visitor, none_visitor);
 }
 
 // Set policies share insertion, lookup, removal, traversal, copy, capacity, and
@@ -58,8 +60,7 @@ static auto check_set_contract(
   EXPECT_EQ(initial.get_capacity(), initial_capacity);
 
   auto values = create(32);
-  static_assert(
-      __is_same(decltype(values.find(1)), Storage::Option<const S32&>));
+  static_assert(__is_same(decltype(values.find(1)), Storage::Option<const S32&>));
 
   EXPECT(values.insert(1));
   EXPECT(values.insert(2));
@@ -71,16 +72,24 @@ static auto check_set_contract(
 
   auto found = values.find(2);
   ASSERT(found);
-  expect_selected(found, [&](S32 value) { EXPECT_EQ(value, 2); }, result);
+
+  auto check_found = [&](S32 value) { EXPECT_EQ(value, 2); };
+
+  expect_selected(found, check_found, result);
   EXPECT(!values.find(8));
 
   const auto& fixed = values;
   auto fixed_found = fixed.find(4);
   ASSERT(fixed_found);
-  expect_selected(fixed_found, [&](S32 value) { EXPECT_EQ(value, 4); }, result);
+
+  auto check_fixed = [&](S32 value) { EXPECT_EQ(value, 4); };
+
+  expect_selected(fixed_found, check_fixed, result);
 
   S32 sum = 0;
-  values.visit([&sum](const S32& value) { sum += value; });
+  auto sum_values = [&sum](const S32& value) { sum += value; };
+
+  values.visit(sum_values);
   EXPECT_EQ(sum, 7);
 
   auto copied = values;
@@ -184,28 +193,23 @@ static auto check_set_contract(
 
 template <typename key_type>
 static constexpr Bool supports_copy_insert =
-    requires(Thread::Set<key_type>& values, const key_type& key) {
-      values.insert(key);
-    };
+    requires(Thread::Set<key_type>& values, const key_type& key) { values.insert(key); };
 
 template <typename key_type>
 static constexpr Bool supports_move_insert =
-    requires(Thread::Set<key_type>& values, key_type& key) {
-      values.insert(Data::take(key));
-    };
+    requires(Thread::Set<key_type>& values, key_type& key) { values.insert(Data::take(key)); };
 
 template <typename set_type>
 static constexpr Bool supports_copy_assignment =
-    requires(set_type& destination, const set_type& source) {
-      destination = source;
-    };
+    requires(set_type& destination, const set_type& source) { destination = source; };
 
-using MoveOnlySet = Thread::Set<MoveOnlyValue<S32>>;
 static_assert(!supports_copy_insert<MoveOnlyValue<S32>>);
 static_assert(supports_move_insert<MoveOnlyValue<S32>>);
-static_assert(!__is_constructible(MoveOnlySet, const MoveOnlySet&));
-static_assert(!supports_copy_assignment<MoveOnlySet>);
-static_assert(__is_constructible(MoveOnlySet, MoveOnlySet&&));
+static_assert(
+    !__is_constructible(Thread::Set<MoveOnlyValue<S32>>, const Thread::Set<MoveOnlyValue<S32>>&));
+static_assert(!supports_copy_assignment<Thread::Set<MoveOnlyValue<S32>>>);
+static_assert(
+    __is_constructible(Thread::Set<MoveOnlyValue<S32>>, Thread::Set<MoveOnlyValue<S32>>&&));
 
 // Structural mutation can rebuild probe storage during the callback. The
 // contract guarantees safe mutation and a valid resulting Set without
@@ -219,14 +223,16 @@ VALIDATION_TEST(ThreadSet, visit_structural_mutation) {
 
   Bool mutated = False;
   S32 removed_key = 0;
-  values.visit([&](const S32& key) {
+  auto visitor = [&](const S32& key) {
     if (!mutated) {
       mutated = True;
       removed_key = key;
       values.insert(S32(capacity));
       values.remove(removed_key);
     }
-  });
+  };
+
+  values.visit(visitor);
 
   EXPECT(mutated);
   EXPECT_EQ(values.get_size(), capacity);
@@ -240,10 +246,13 @@ VALIDATION_TEST(ThreadSet, capability_contract) {
   EXPECT(empty.is_empty());
   EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
 
-  check_set_contract(
-      [](Count capacity) { return Thread::Set<S32>(capacity); },
-      [](Count capacity) { return Thread::Set<MoveOnlyValue<S32>>(capacity); },
-      result);
+  auto create = [](Count capacity) { return Thread::Set<S32>(capacity); };
+
+  auto create_move_values = [](Count capacity) {
+    return Thread::Set<MoveOnlyValue<S32>>(capacity);
+  };
+
+  check_set_contract(create, create_move_values, result);
 }
 
 VALIDATION_TEST(ThreadSet, remove_collisions) {
@@ -374,12 +383,14 @@ VALIDATION_TEST(ThreadSet, pointer_keys) {
 
   auto found = values.find(&second);
   ASSERT(found);
+
+  auto visitor = [&](const StableObjectKey& key) {
+    EXPECT(key.get_object() == &second);
+    EXPECT_EQ(key.get_object()->get_id(), 2);
+  };
+
   expect_selected(
-      found,
-      [&](const StableObjectKey& key) {
-        EXPECT(key.get_object() == &second);
-        EXPECT_EQ(key.get_object()->get_id(), 2);
-      },
+      found, visitor,
 
       result);
 
@@ -412,7 +423,8 @@ VALIDATION_TEST(ThreadSet, leak_test) {
 
   {
     Thread::Set<Thread::Bytes> memory_intensive;
-    Thread::Bytes source{};
+    Thread::Bytes source = Thread::Bytes();
+
     for (Count i = 0; i < 100; i++) {
       source.append('A');
       memory_intensive.insert(source);
@@ -468,31 +480,37 @@ static auto create_global_set(void*) -> void {
 }
 
 VALIDATION_TEST(GlobalSet, capability_contract) {
-  check_set_contract(
-      [](Count capacity) { return Global::Set<S32>(capacity); },
-      [](Count capacity) { return Global::Set<MoveOnlyValue<S32>>(capacity); },
-      result);
+  auto create = [](Count capacity) { return Global::Set<S32>(capacity); };
+
+  auto create_move_values = [](Count capacity) {
+    return Global::Set<MoveOnlyValue<S32>>(capacity);
+  };
+
+  check_set_contract(create, create_move_values, result);
 }
 
 VALIDATION_TEST(GlobalSet, cross_thread_reallocation) {
   global_set_counts = {};
 
   auto started = Process::Thread::start("global.set"_view, create_global_set);
-  started.visit(
-      [](Process::Thread& thread) { thread.join(); },
+  auto value_visitor = [](Process::Thread& thread) { thread.join(); };
 
-      [&](Process::Thread::StartFailure) { EXPECT(false); });
+  auto error_visitor = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+  started.visit(value_visitor, error_visitor);
 
   EXPECT_EQ(transferred_set.get_size(), Count(1024));
   EXPECT_EQ(global_set_counts.copies, Count(0));
   EXPECT(global_set_counts.moves > transferred_set.get_size());
 
   Count visited = 0;
-  transferred_set.visit([&](const GlobalAllocationValue& value) {
+  auto visitor = [&](const GlobalAllocationValue& value) {
     visited++;
     EXPECT(value.has_valid_location());
     EXPECT(value.get_value() < 1024);
-  });
+  };
+
+  transferred_set.visit(visitor);
 
   EXPECT_EQ(visited, Count(1024));
 
@@ -552,17 +570,22 @@ VALIDATION_TEST(ManagedSet, nested_values_use_destination_arena) {
   destination = source;
 
   Count visited = 0;
-  destination.visit([&](const Managed::Bytes& value) {
+  auto check_allocator = [&](const Managed::Bytes& value) {
     visited++;
     EXPECT(&value.get_arena() == &destination_arena);
-  });
+  };
+
+  destination.visit(check_allocator);
 
   EXPECT_EQ(visited, Count(1));
 
   source_arena.reset();
-  destination.visit([&](const Managed::Bytes& value) {
+
+  auto check_contents = [&](const Managed::Bytes& value) {
     EXPECT_EQ(value.get_view(), "nested"_view);
-  });
+  };
+
+  destination.visit(check_contents);
 }
 
 VALIDATION_TEST(ManagedSet, nested_insert_uses_destination_arena) {
@@ -574,10 +597,12 @@ VALIDATION_TEST(ManagedSet, nested_insert_uses_destination_arena) {
   EXPECT(destination.insert(value));
   source_arena.reset();
 
-  destination.visit([&](const Managed::Bytes& stored_value) {
+  auto visitor = [&](const Managed::Bytes& stored_value) {
     EXPECT(&stored_value.get_arena() == &destination_arena);
     EXPECT_EQ(stored_value.get_view(), "nested"_view);
-  });
+  };
+
+  destination.visit(visitor);
 }
 
 VALIDATION_TEST(ManagedSet, capability_contract) {
@@ -587,11 +612,14 @@ VALIDATION_TEST(ManagedSet, capability_contract) {
   EXPECT(empty.is_empty());
   EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
 
+  auto create = [&](Count capacity) { return Managed::Set<S32>(arena, capacity); };
+
+  auto create_move_values = [&](Count capacity) {
+    return Managed::Set<MoveOnlyValue<S32>>(arena, capacity);
+  };
+
   check_set_contract(
-      [&](Count capacity) { return Managed::Set<S32>(arena, capacity); },
-      [&](Count capacity) {
-        return Managed::Set<MoveOnlyValue<S32>>(arena, capacity);
-      },
+      create, create_move_values,
 
       result);
 
@@ -606,8 +634,9 @@ VALIDATION_TEST(ManagedSet, capability_contract) {
   ASSERT(retained);
 
   const S32* retained_key = nullptr;
-  expect_selected(
-      retained, [&](const S32& value) { retained_key = &value; }, result);
+  auto retain_address = [&](const S32& value) { retained_key = &value; };
+
+  expect_selected(retained, retain_address, result);
   ASSERT(retained_key != nullptr);
 
   Managed::Set<S32> moved(Data::take(values));
@@ -617,9 +646,10 @@ VALIDATION_TEST(ManagedSet, capability_contract) {
 
   auto moved_key = moved.find(4);
   ASSERT(moved_key);
-  expect_selected(
-      moved_key, [&](const S32& value) { EXPECT(&value == retained_key); },
-      result);
+
+  auto check_retained_address = [&](const S32& value) { EXPECT(&value == retained_key); };
+
+  expect_selected(moved_key, check_retained_address, result);
 }
 
 VALIDATION_TEST(ManagedSet, growth_preserves_old_values) {
@@ -633,10 +663,9 @@ VALIDATION_TEST(ManagedSet, growth_preserves_old_values) {
     auto retained = values.find(first);
     ASSERT(retained);
     const ArenaRetainedValue* retained_location = nullptr;
-    expect_selected(
-        retained,
-        [&](const ArenaRetainedValue& value) { retained_location = &value; },
-        result);
+    auto visitor = [&](const ArenaRetainedValue& value) { retained_location = &value; };
+
+    expect_selected(retained, visitor, result);
     ASSERT(retained_location != nullptr);
 
     for (Count value = 2; value < 64; value++) {

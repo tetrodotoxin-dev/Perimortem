@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -18,8 +18,7 @@ class ArenaRetainedValue {
     Count destructions = 0;
   };
 
-  ArenaRetainedValue(Count value, Counts& counts)
-      : value(value), counts(&counts) {}
+  ArenaRetainedValue(Count value, Counts& counts) : value(value), counts(&counts) {}
 
   ArenaRetainedValue(const ArenaRetainedValue& source)
       : value(source.value), counts(source.counts) {
@@ -31,12 +30,12 @@ class ArenaRetainedValue {
   ~ArenaRetainedValue() { counts->destructions++; }
 
   constexpr auto get_value() -> Count& { return value; }
+
   constexpr auto get_value() const -> Count { return value; }
+
   constexpr auto has_valid_location() const -> Bool { return location == this; }
 
-  constexpr auto hash() const -> U64 {
-    return Core::Algorithm::Hash(value).get_value();
-  }
+  constexpr auto hash() const -> U64 { return Core::Algorithm::Hash(value).get_value(); }
 
   constexpr auto operator==(const ArenaRetainedValue& rhs) const -> Bool {
     return value == rhs.value;

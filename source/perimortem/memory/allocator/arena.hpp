@@ -1,14 +1,13 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
-
-#include "toolchain/memory/lifetime.hpp"
 
 #include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/access/vector.hpp"
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/bytes.hpp"
+#include "toolchain/memory/lifetime.hpp"
 
 namespace Perimortem::Memory::Allocator {
 
@@ -45,6 +44,7 @@ class Arena {
   auto operator=(Arena&&) -> Arena& = delete;
 
   inline auto allocate(Count bytes_requested) -> Core::Access::Bytes {
+
     // Fetch a new page if we are full due to either running out of our current
     // page, or needing to allocate an object larger than our page size.
     //
@@ -75,10 +75,10 @@ class Arena {
   template <typename type>
   auto reserve(Count size) -> Core::Access::Vector<type> {
     static_assert(alignof(type) <= arena_alignment);
+
     // Keep an overflowing element count on the allocation failure path rather
     // than returning a small buffer with a large advertised range.
-    const Count bytes =
-        size > Count(-1) / sizeof(type) ? Count(-1) : sizeof(type) * size;
+    const Count bytes = size > Count(-1) / sizeof(type) ? Count(-1) : sizeof(type) * size;
     auto ptr = allocate(bytes).get_data();
     return Core::Access::Vector<type>(Core::Data::cast<type>(ptr), size);
   }
@@ -100,7 +100,9 @@ class Arena {
   auto construct(const type& source) -> type&
     requires(__is_constructible(type, const type&))
   {
-    return construct_from<type>([&source] { return type(source); });
+    auto callback = [&source] { return type(source); };
+
+    return construct_from<type>(callback);
   }
 
   // Allocates `sizeof(type)` bytes from this Arena and begins one value
@@ -110,8 +112,9 @@ class Arena {
   auto construct(type&& source) -> type&
     requires(__is_constructible(type, type &&))
   {
-    return construct_from<type>(
-        [&source] { return type(Core::Data::take(source)); });
+    auto callback = [&source] { return type(Core::Data::take(source)); };
+
+    return construct_from<type>(callback);
   }
 
   // Allocates one object from the exact value returned by `factory`.
@@ -124,8 +127,7 @@ class Arena {
     static_assert(alignof(type) <= arena_alignment);
     static_assert(__is_same(type, decltype(factory())));
     U8* ptr = allocate(sizeof(type)).get_data();
-    return Toolchain::Memory::Lifetime::construct<type>(
-        ptr, Core::Data::take(factory));
+    return Toolchain::Memory::Lifetime::construct<type>(ptr, Core::Data::take(factory));
   }
 
   // Copies every source value into this Arena. The returned View remains

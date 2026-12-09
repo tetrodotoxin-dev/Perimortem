@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "toolchain/memory/lifetime.hpp"
-
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/storage/option.hpp"
+#include "toolchain/memory/lifetime.hpp"
 
 namespace Perimortem::Core::Storage {
 
@@ -27,12 +26,8 @@ namespace Perimortem::Core::Storage {
 template <typename... value_types>
 class Union {
  private:
-  static_assert(
-      sizeof...(value_types) != 0,
-      "Union requires at least one provided type.");
-  static_assert(
-      sizeof...(value_types) < 255,
-      "Union supports at most 254 types plus null.");
+  static_assert(sizeof...(value_types) != 0, "Union requires at least one provided type.");
+  static_assert(sizeof...(value_types) < 255, "Union supports at most 254 types plus null.");
 
   template <typename value_type>
   static consteval auto type_count() -> Count {
@@ -57,9 +52,7 @@ class Union {
 
   static consteval auto storage_alignment() -> Count {
     Count alignment = 0;
-    ((alignment =
-          alignment < alignof(value_types) ? alignof(value_types) : alignment),
-     ...);
+    ((alignment = alignment < alignof(value_types) ? alignof(value_types) : alignment), ...);
     return alignment;
   }
 
@@ -67,9 +60,7 @@ class Union {
   static consteval auto type_tag() -> U8 {
     U8 result = 0;
     U8 candidate = 1;
-    ((result = __is_same(value_type, value_types) ? candidate : result,
-      candidate++),
-     ...);
+    ((result = __is_same(value_type, value_types) ? candidate : result, candidate++), ...);
     return result;
   }
 
@@ -92,14 +83,15 @@ class Union {
 
   template <typename value_type, typename Candidate>
   constexpr auto construct(Candidate& candidate) -> value_type& {
-    value_type& value = Toolchain::Memory::Lifetime::construct<value_type>(
-        storage, [&candidate] {
-          if constexpr (__is_lvalue_reference(Candidate)) {
-            return value_type(candidate);
-          } else {
-            return value_type(Data::take(candidate));
-          }
-        });
+    auto callback = [&candidate] {
+      if constexpr (__is_lvalue_reference(Candidate)) {
+        return value_type(candidate);
+      } else {
+        return value_type(Data::take(candidate));
+      }
+    };
+
+    value_type& value = Toolchain::Memory::Lifetime::construct<value_type>(storage, callback);
 
     tag = type_tag<value_type>();
     return value;
@@ -119,8 +111,7 @@ class Union {
   constexpr auto construct_active(Source& source) -> void {
     if (source.tag == type_tag<value_type>()) {
       if constexpr (__is_same(Source, const Union)) {
-        construct<value_type, const value_type&>(
-            source.template active<value_type>());
+        construct<value_type, const value_type&>(source.template active<value_type>());
       } else {
         construct<value_type, value_type>(source.template active<value_type>());
       }
@@ -133,29 +124,26 @@ class Union {
     }
   }
 
-  template <
-      typename value_type,
-      typename... Rest,
-      typename Self,
-      typename Visitor>
-  constexpr static auto visit_active(Self& self, Visitor& visitor)
-      -> decltype(auto) {
-    if (self.tag == type_tag<value_type>()) {
-      return visitor(self.template active<value_type>());
-    }
+  template <typename value_type, typename... Rest, typename Self, typename Visitor>
+  constexpr static auto visit_active(Self& self, Visitor& visitor) -> decltype(auto) {
+    if constexpr (sizeof...(Rest) == 0) {
 
-    if constexpr (sizeof...(Rest) != 0) {
+      // Excluding the earlier alternatives leaves this type selected by the tag.
+      return visitor(self.template active<value_type>());
+    } else {
+      if (self.tag == type_tag<value_type>()) {
+        return visitor(self.template active<value_type>());
+      }
+
       return visit_active<Rest...>(self, visitor);
     }
-
-    __builtin_unreachable();
   }
 
   template <typename Self, typename... Cases>
   constexpr static auto dispatch(Self& self, Cases... cases) -> decltype(auto) {
     struct Visitor : Cases... {
       using Cases::operator()...;
-    } visitor{Data::take(cases)...};
+    } visitor(Data::take(cases)...);
 
     if (self.is_null()) {
       return visitor();
@@ -243,16 +231,14 @@ class Union {
   template <typename value_type>
   constexpr auto is() const -> Bool {
     static_assert(
-        type_count<value_type>() == 1,
-        "Requested value type is not a Union alternative.");
+        type_count<value_type>() == 1, "Requested value type is not a Union alternative.");
     return tag == type_tag<value_type>();
   }
 
   template <typename value_type>
   constexpr auto find() -> Option<value_type&> {
     static_assert(
-        type_count<value_type>() == 1,
-        "Requested value type is not a Union alternative.");
+        type_count<value_type>() == 1, "Requested value type is not a Union alternative.");
     if (!is<value_type>()) {
       return {};
     }
@@ -263,8 +249,7 @@ class Union {
   template <typename value_type>
   constexpr auto find() const -> Option<const value_type&> {
     static_assert(
-        type_count<value_type>() == 1,
-        "Requested value type is not a Union alternative.");
+        type_count<value_type>() == 1, "Requested value type is not a Union alternative.");
     if (!is<value_type>()) {
       return {};
     }

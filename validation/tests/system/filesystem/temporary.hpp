@@ -5,11 +5,10 @@
 
 #include <stdio.h>
 
-#include "toolchain/validation/test.hpp"
-
 #include "perimortem/system/filesystem/directory.hpp"
 #include "perimortem/system/filesystem/path.hpp"
 #include "perimortem/system/random.hpp"
+#include "toolchain/validation/test.hpp"
 
 namespace Perimortem::Tests {
 
@@ -19,15 +18,14 @@ auto remove_tree(System::Filesystem::View::Path path) -> Bool;
 // Creates a unique temporary tree and removes it after the callback returns.
 // Assertions that return from the callback still allow its cleanup to run.
 template <typename callback_type>
-auto with_directory(
-    callback_type callback,
-    Toolchain::Validation::Test::TestResult& result) -> void {
+auto with_directory(callback_type callback, Toolchain::Validation::Test::TestResult& result)
+    -> void {
   const auto missing = [&] { EXPECT(False); };
+
   const auto create = [&](System::Filesystem::Path<>& root) {
     char name[80];
-    const S32 size = snprintf(
-        name, sizeof(name), "perimortem-\xe7\x95\x8c-%016llx",
-        System::Random::generate());
+    const S32 size =
+        snprintf(name, sizeof(name), "perimortem-\xe7\x95\x8c-%016llx", System::Random::generate());
     ASSERT(size > 0);
     ASSERT(Count(size) < sizeof(name));
     ASSERT(root.append(Core::View::Bytes(name[0], Count(size))));

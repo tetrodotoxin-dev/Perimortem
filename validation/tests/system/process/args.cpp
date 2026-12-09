@@ -1,9 +1,7 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/system/process/args.hpp"
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/algorithm/search.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
@@ -12,6 +10,7 @@
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
 #include "perimortem/memory/managed/map.hpp"
+#include "toolchain/validation/test.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;
@@ -35,10 +34,11 @@ static Harness SystemArgs = {
       },
 };
 
-using Configs = Managed::Map<View::Bytes, View::Bytes>;
-
-static auto test_config(Allocator::Arena& arena) -> Configs {
-  Configs config(arena);
+static auto test_config(Allocator::Arena& arena) -> ::Perimortem::Memory::Managed::
+    Map<::Perimortem::Core::View::Bytes, ::Perimortem::Core::View::Bytes> {
+  ::Perimortem::Memory::Managed::Map<
+      ::Perimortem::Core::View::Bytes, ::Perimortem::Core::View::Bytes>
+      config(arena);
   config.insert("fast"_view, "Enable fast path."_view);
   config.insert("output"_view, "Output file."_view);
   config.insert("dep"_view, "Dependency file."_view);
@@ -54,20 +54,19 @@ static auto parse(Allocator::Arena& arena, View::Vector<View::Bytes> arguments)
 
 static auto values_for(const Process::Args::Values& args, View::Bytes name)
     -> View::Vector<View::Bytes> {
-  return args.find(name).visit(
-      [](const auto& values) { return values.get_view(); },
-      []() { return View::Vector<View::Bytes>(); });
+  auto reference_visitor = [](const auto& values) { return values.get_view(); };
+
+  auto none_visitor = []() { return View::Vector<View::Bytes>(); };
+
+  return args.find(name).visit(reference_visitor, none_visitor);
 }
 
-static auto value_count(const Process::Args::Values& args, View::Bytes name)
-    -> Count {
+static auto value_count(const Process::Args::Values& args, View::Bytes name) -> Count {
   return values_for(args, name).get_size();
 }
 
-static auto value_at(
-    const Process::Args::Values& args,
-    View::Bytes name,
-    Count index = 0) -> View::Bytes {
+static auto value_at(const Process::Args::Values& args, View::Bytes name, Count index = 0)
+    -> View::Bytes {
   View::Vector<View::Bytes> values = values_for(args, name);
   if (index >= values.get_size()) {
     return View::Bytes();
@@ -84,8 +83,7 @@ static constexpr View::Bytes help_prefix =
 static constexpr Storage::Vector<View::Bytes, 6> help_entries = {
   {"  -dep      Dependency file.\n"_view, "  -threads  Thread count.\n"_view,
    "  -output   Output file.\n"_view, "  -ratio    Ratio value.\n"_view,
-   "  -fast     Enable fast path.\n"_view,
-   "  -help     Show this help.\n"_view}};
+   "  -fast     Enable fast path.\n"_view, "  -help     Show this help.\n"_view}};
 
 static auto matches_help(View::Bytes message) -> Bool {
   if (Algorithm::Search::match(message, help_prefix) != 0) {
@@ -107,8 +105,8 @@ static auto matches_help(View::Bytes message) -> Bool {
 
 VALIDATION_TEST(SystemArgs, basic_parse) {
   constexpr Storage::Vector<View::Bytes, 6> raw = {
-    {"demo"_view, "-fast"_view, "-output=out.a"_view, "-dep=dep.ttx"_view,
-     "-threads=-8"_view, "-ratio=0.25"_view}};
+    {"demo"_view, "-fast"_view, "-output=out.a"_view, "-dep=dep.ttx"_view, "-threads=-8"_view,
+     "-ratio=0.25"_view}};
 
   Allocator::Arena arena;
 
@@ -124,11 +122,12 @@ VALIDATION_TEST(SystemArgs, basic_parse) {
 }
 
 VALIDATION_TEST(SystemArgs, help_text) {
-  constexpr Storage::Vector<View::Bytes, 2> raw = {
-    {"/tmp/demo"_view, "-help"_view}};
+  constexpr Storage::Vector<View::Bytes, 2> raw = {{"/tmp/demo"_view, "-help"_view}};
 
   Allocator::Arena arena;
-  Configs config = test_config(arena);
+  ::Perimortem::Memory::Managed::Map<
+      ::Perimortem::Core::View::Bytes, ::Perimortem::Core::View::Bytes>
+      config = test_config(arena);
   config.insert("help"_view, "Ignored replacement."_view);
 
   Process::Args::Values parsed = Process::Args::parse(arena, config, raw);
@@ -139,11 +138,12 @@ VALIDATION_TEST(SystemArgs, help_text) {
 }
 
 VALIDATION_TEST(SystemArgs, double_dash_help) {
-  constexpr Storage::Vector<View::Bytes, 2> raw = {
-    {"demo"_view, "--help"_view}};
+  constexpr Storage::Vector<View::Bytes, 2> raw = {{"demo"_view, "--help"_view}};
 
   Allocator::Arena arena;
-  Configs config = test_config(arena);
+  ::Perimortem::Memory::Managed::Map<
+      ::Perimortem::Core::View::Bytes, ::Perimortem::Core::View::Bytes>
+      config = test_config(arena);
 
   Process::Args::Values parsed = Process::Args::parse(arena, config, raw);
   ASSERT(parsed.contains("help"_view));
@@ -167,8 +167,7 @@ VALIDATION_TEST(SystemArgs, help_keeps_parsing) {
 }
 
 VALIDATION_TEST(SystemArgs, empty_value) {
-  constexpr Storage::Vector<View::Bytes, 2> raw = {
-    {"demo"_view, "-output="_view}};
+  constexpr Storage::Vector<View::Bytes, 2> raw = {{"demo"_view, "-output="_view}};
 
   Allocator::Arena arena;
 
@@ -234,7 +233,9 @@ VALIDATION_TEST(SystemArgs, positional_values) {
     {"demo"_view, "first.ttx"_view, "second.ttx"_view}};
 
   Allocator::Arena arena;
-  Configs config(arena);
+  ::Perimortem::Memory::Managed::Map<
+      ::Perimortem::Core::View::Bytes, ::Perimortem::Core::View::Bytes>
+      config(arena);
   config.insert(""_view, "Source file."_view);
 
   Process::Args::Values parsed = Process::Args::parse(arena, config, raw);
@@ -244,15 +245,17 @@ VALIDATION_TEST(SystemArgs, positional_values) {
 
   Process::Args::log_help(arena, View::Bytes(), config, raw);
   EXPECT(
-      Algorithm::Search::match(
-          Log::captured_message(), "  <value>  Source file.\n"_view) !=
+      Algorithm::Search::match(Log::captured_message(), "  <value>  Source file.\n"_view) !=
       Count(-1));
 }
 
 VALIDATION_TEST(SystemArgs, dash_only) {
   constexpr Storage::Vector<View::Bytes, 2> raw = {{"demo"_view, "--"_view}};
+
   Allocator::Arena arena;
-  Configs config = test_config(arena);
+  ::Perimortem::Memory::Managed::Map<
+      ::Perimortem::Core::View::Bytes, ::Perimortem::Core::View::Bytes>
+      config = test_config(arena);
   config.insert(""_view, "Source file."_view);
 
   Diagnostics::Log::set_level(Diagnostics::Log::Level::Error);

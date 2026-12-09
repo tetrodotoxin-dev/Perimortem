@@ -1,13 +1,12 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
-
-#include "toolchain/toolchain.hpp"
-#include "toolchain/validation/benchmark.hpp"
 
 #include "perimortem/core/storage/vector.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
 #include "perimortem/memory/allocator/bibliotheca.hpp"
 #include "perimortem/system/random.hpp"
+#include "toolchain/toolchain.hpp"
+#include "toolchain/validation/benchmark.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -55,8 +54,7 @@ template <Count frame_alloc_count, Count size_minimum, Count size_mask>
 static auto frame_stability() -> void {
   Storage::Vector<U8*, frame_alloc_count> ptrs;
   for (Count i = 0; i < frame_alloc_count; i++) {
-    auto alloc = Allocator::Bibliotheca::check_out(
-        (Random::generate() & size_mask) + size_minimum);
+    auto alloc = Allocator::Bibliotheca::check_out((Random::generate() & size_mask) + size_minimum);
     ptrs[i] = alloc.get_data();
   }
 
@@ -67,10 +65,9 @@ static auto frame_stability() -> void {
   Benchmark::prevent_optimization(ptrs[0]);
 }
 
-#define STABILITY_BENCH(prefix, count, min_bytes, max_mask)     \
-  VALIDATION_BENCHMARK(                                         \
-      AllocatorBench, frame_##prefix##_##count##_allocations) { \
-    frame_stability<count, min_bytes, max_mask>();              \
+#define STABILITY_BENCH(prefix, count, min_bytes, max_mask)                      \
+  VALIDATION_BENCHMARK(AllocatorBench, frame_##prefix##_##count##_allocations) { \
+    frame_stability<count, min_bytes, max_mask>();                               \
   }
 
 STABILITY_BENCH(small, 1024, 64, 0xFF);
@@ -80,24 +77,18 @@ STABILITY_BENCH(varied, 1024, 64, 0xFFFF);
 // Keeps one fixed allocation window live while each iteration replaces its
 // oldest block. This measures reuse under steady allocator churn instead of a
 // frame that obtains every block before returning any of them.
-template <
-    Count frame_alloc_count,
-    Count window_count,
-    Count size_minimum,
-    Count size_mask>
+template <Count frame_alloc_count, Count window_count, Count size_minimum, Count size_mask>
 static auto frame_stability_interleaved() -> void {
   constexpr Count window = frame_alloc_count / window_count;
   Storage::Vector<U8*, frame_alloc_count> ptrs;
 
   for (Count i = 0; i < window; i++) {
-    ptrs[i] = Allocator::Bibliotheca::check_out(
-                  (Random::generate() & size_mask) + size_minimum)
+    ptrs[i] = Allocator::Bibliotheca::check_out((Random::generate() & size_mask) + size_minimum)
                   .get_data();
   }
 
   for (Count i = window; i < frame_alloc_count; i++) {
-    ptrs[i] = Allocator::Bibliotheca::check_out(
-                  (Random::generate() & size_mask) + size_minimum)
+    ptrs[i] = Allocator::Bibliotheca::check_out((Random::generate() & size_mask) + size_minimum)
                   .get_data();
     Allocator::Bibliotheca::remit(ptrs[i - window]);
   }
@@ -109,10 +100,9 @@ static auto frame_stability_interleaved() -> void {
   Benchmark::prevent_optimization(ptrs[0]);
 }
 
-#define INTERLEAVED_BENCH(count, windows)                                      \
-  VALIDATION_BENCHMARK(                                                        \
-      AllocatorBench, frame_##windows##_interleaved##_##count##_allocations) { \
-    frame_stability_interleaved<count, windows, 64, 0xFF>();                   \
+#define INTERLEAVED_BENCH(count, windows)                                                       \
+  VALIDATION_BENCHMARK(AllocatorBench, frame_##windows##_interleaved##_##count##_allocations) { \
+    frame_stability_interleaved<count, windows, 64, 0xFF>();                                    \
   }
 
 INTERLEAVED_BENCH(16384, 8);

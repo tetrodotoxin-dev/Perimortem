@@ -1,13 +1,12 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "toolchain/compile/allocation.hpp"
-
 #include "perimortem/core/access/vector.hpp"
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/vector.hpp"
+#include "toolchain/compile/allocation.hpp"
 
 namespace Perimortem::Memory::Compile {
 
@@ -55,9 +54,7 @@ class Range {
     return allocation.get_data()[index];
   }
 
-  consteval auto operator[](Count index) -> type& {
-    return allocation.get_data()[index];
-  }
+  consteval auto operator[](Count index) -> type& { return allocation.get_data()[index]; }
 
   constexpr auto get_view() const -> Core::View::Vector<type> {
     if (get_size() == 0) {

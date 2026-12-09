@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -36,8 +36,7 @@ class Png {
   //   mandelbrot       43 MB/s        	30 MB/s
   //   zoneplate       143 MB/s        105 MB/s
   //
-  static EXPORTED(PERIMORTEM) auto decode(Core::View::Bytes source)
-      -> Memory::Matrix<Rgba8>;
+  static EXPORTED(PERIMORTEM) auto decode(Core::View::Bytes source) -> Memory::Matrix<Rgba8>;
 
   // Encodes a two dimensional Rgba8 View to a PNG byte stream. Adaptive
   // filtering scores each row under all five filter types and writes the lowest

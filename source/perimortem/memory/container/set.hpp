@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -34,9 +34,8 @@ namespace Perimortem::Memory::Container {
 // and replace for stored values. The container owns the table layout.
 template <typename key_type, typename allocator_type>
 class Set : private allocator_type {
-  static constexpr Count allocation_alignment = alignof(key_type) > alignof(U32)
-                                                    ? alignof(key_type)
-                                                    : alignof(U32);
+  static constexpr Count allocation_alignment = alignof(key_type) > alignof(U32) ? alignof(key_type)
+                                                                                 : alignof(U32);
 
  public:
   auto ensure_capacity(Count requested_capacity) -> void {
@@ -50,8 +49,7 @@ class Set : private allocator_type {
       return;
     }
 
-    U32 requested_buckets =
-        bucket_count == 0 ? initial_bucket_count : bucket_count;
+    U32 requested_buckets = bucket_count == 0 ? initial_bucket_count : bucket_count;
     while (requested_capacity > capacity_for_bucket_count(requested_buckets)) {
       if (requested_buckets == U32(1) << 31) {
         __builtin_trap();
@@ -69,6 +67,7 @@ class Set : private allocator_type {
     requires(__is_constructible(key_type, const key_type&))
   {
     const auto copy_key = [&key] { return key_type(key); };
+
     return insert_key(key, copy_key);
   }
 
@@ -80,6 +79,7 @@ class Set : private allocator_type {
     requires(__is_constructible(key_type, key_type &&))
   {
     const auto move_key = [&key] { return key_type(Core::Data::take(key)); };
+
     return insert_key(key, move_key);
   }
 
@@ -128,8 +128,7 @@ class Set : private allocator_type {
 
   // The returned reference designates the stored key until a call to
   // `ensure_capacity()`, `insert()`, `remove()`, `clear()`, or `reset()`.
-  auto find(const key_type& key) const
-      -> Core::Storage::Option<const key_type&> {
+  auto find(const key_type& key) const -> Core::Storage::Option<const key_type&> {
     const Count bucket = find_bucket(key, get_hash(key));
     if (bucket == Count(-1)) {
       return {};
@@ -160,19 +159,19 @@ class Set : private allocator_type {
   }
 
   constexpr auto get_size() const -> Count { return size; }
-  constexpr auto get_capacity() const -> Count {
-    return capacity_for_bucket_count(bucket_count);
-  }
+
+  constexpr auto get_capacity() const -> Count { return capacity_for_bucket_count(bucket_count); }
 
   constexpr auto is_empty() const -> Bool { return size == 0; }
 
  protected:
   constexpr Set() = default;
+
   // Explicit construction keeps an allocator argument from silently creating
   // an independent container with its own storage.
 
-  constexpr explicit Set(allocator_type allocator)
-      : allocator_type(Core::Data::take(allocator)) {}
+  constexpr explicit Set(allocator_type allocator) : allocator_type(Core::Data::take(allocator)) {}
+
   Set(const Set&) = delete;
   Set(Set&&) = delete;
 
@@ -211,8 +210,8 @@ class Set : private allocator_type {
 
   auto reset_storage() -> void {
     clear();
-    get_allocator().template deallocate<allocation_alignment>(Allocation<U8>(
-        Core::Data::cast<U8>(hashes), allocation_size(bucket_count)));
+    get_allocator().template deallocate<allocation_alignment>(
+        Allocation<U8>(Core::Data::cast<U8>(hashes), allocation_size(bucket_count)));
     hashes = nullptr;
     keys = nullptr;
     bucket_count = 0;
@@ -222,8 +221,7 @@ class Set : private allocator_type {
   static constexpr auto allocation_size(Count capacity) -> Count {
     const Count offset = key_offset(capacity);
     constexpr Count maximum_size = Count(-1);
-    if (offset == maximum_size ||
-        capacity > (maximum_size - offset) / sizeof(key_type)) {
+    if (offset == maximum_size || capacity > (maximum_size - offset) / sizeof(key_type)) {
       return Count(-1);
     }
 
@@ -231,9 +229,8 @@ class Set : private allocator_type {
   }
 
   constexpr auto get_allocator() -> allocator_type& { return *this; }
-  constexpr auto get_allocator() const -> const allocator_type& {
-    return *this;
-  }
+
+  constexpr auto get_allocator() const -> const allocator_type& { return *this; }
 
  private:
   static constexpr auto capacity_for_bucket_count(U32 count) -> Count {
@@ -241,6 +238,7 @@ class Set : private allocator_type {
   }
 
   constexpr auto requires_rehash() const -> Bool {
+
     // Sentinels from removals count toward the load so missing key probes still
     // reach an empty control. Rehashing recovers the space they occupy.
     return Count(active_buckets) * 10 > Count(bucket_count) * 9;
@@ -277,6 +275,7 @@ class Set : private allocator_type {
 
   template <typename factory_type>
   auto construct_key(Count bucket, U32 hash, factory_type factory) -> void {
+
     // Reusing a sentinel does not consume another terminating empty control.
     const Bool activates_bucket = hashes[bucket] == 0;
     get_allocator().construct(keys + bucket, Core::Data::take(factory));
@@ -288,6 +287,7 @@ class Set : private allocator_type {
   }
 
   auto relocate_key(key_type* destination, key_type& source) -> void {
+
     // Byte copying begins the lifetime of a trivial key in raw table storage
     // without adding constructor overhead to scalar rehashing. Nontrivial keys
     // delegate their lifetime transition to the allocator.
@@ -332,6 +332,7 @@ class Set : private allocator_type {
   }
 
   auto grow(U32 new_bucket_count) -> void {
+
     // Contiguous control hashes reject most probes before loading a key.
     // Sharing their allocation with the aligned keys keeps table growth and
     // release to one allocator operation each.
@@ -339,12 +340,10 @@ class Set : private allocator_type {
     key_type* old_keys = keys;
     const U32 old_bucket_count = bucket_count;
 
-    auto allocation =
-        get_allocator().template allocate<U8, allocation_alignment>(
-            allocation_size(new_bucket_count));
+    auto allocation = get_allocator().template allocate<U8, allocation_alignment>(
+        allocation_size(new_bucket_count));
     hashes = Core::Data::cast<U32>(allocation.get_data());
-    keys = Core::Data::cast<key_type>(
-        allocation.get_data() + key_offset(new_bucket_count));
+    keys = Core::Data::cast<key_type>(allocation.get_data() + key_offset(new_bucket_count));
     bucket_count = new_bucket_count;
     active_buckets = 0;
     size = 0;
@@ -357,8 +356,7 @@ class Set : private allocator_type {
         continue;
       }
 
-      const Count destination =
-          find_bucket(old_keys[bucket], old_hashes[bucket]);
+      const Count destination = find_bucket(old_keys[bucket], old_hashes[bucket]);
       relocate_key(keys + destination, old_keys[bucket]);
       hashes[destination] = old_hashes[bucket];
       active_buckets++;
@@ -366,8 +364,8 @@ class Set : private allocator_type {
       get_allocator().destroy(old_keys + bucket, 1);
     }
 
-    get_allocator().template deallocate<allocation_alignment>(Allocation<U8>(
-        Core::Data::cast<U8>(old_hashes), allocation_size(old_bucket_count)));
+    get_allocator().template deallocate<allocation_alignment>(
+        Allocation<U8>(Core::Data::cast<U8>(old_hashes), allocation_size(old_bucket_count)));
   }
 
   static constexpr auto key_offset(Count capacity) -> Count {
@@ -387,17 +385,11 @@ class Set : private allocator_type {
     return Count(hash & (bucket_count - 1));
   }
 
-  static constexpr auto mark_occupied(U32 hash) -> U32 {
-    return hash | U32(0x80000000);
-  }
+  static constexpr auto mark_occupied(U32 hash) -> U32 { return hash | U32(0x80000000); }
 
-  constexpr auto mark_sentinel(Count bucket) -> void {
-    hashes[bucket] = U32(0x7FFFFFFF);
-  }
+  constexpr auto mark_sentinel(Count bucket) -> void { hashes[bucket] = U32(0x7FFFFFFF); }
 
-  static constexpr auto is_occupied(U32 hash) -> Bool {
-    return (hash & U32(0x80000000)) != 0;
-  }
+  static constexpr auto is_occupied(U32 hash) -> Bool { return (hash & U32(0x80000000)) != 0; }
 
   static auto get_hash(const key_type& key) -> U32 {
     return U32(Core::Algorithm::Hash(key).get_value());

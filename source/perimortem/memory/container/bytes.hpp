@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -28,13 +28,9 @@ namespace Perimortem::Memory::Container {
 template <typename allocator_type>
 class Bytes : private allocator_type {
  public:
-  auto operator==(const Bytes& rhs) const -> Bool {
-    return get_view() == rhs.get_view();
-  }
+  auto operator==(const Bytes& rhs) const -> Bool { return get_view() == rhs.get_view(); }
 
-  auto operator==(const Core::View::Bytes& rhs) const -> Bool {
-    return get_view() == rhs;
-  }
+  auto operator==(const Core::View::Bytes& rhs) const -> Bool { return get_view() == rhs; }
 
   constexpr operator Core::View::Bytes() const { return get_view(); }
 
@@ -80,18 +76,18 @@ class Bytes : private allocator_type {
   // Returns the byte at `index`, or None when the index is outside the current
   // size. The returned reference remains current until an operation changes
   // the size or replaces the allocation.
-  EXPORTED(PERIMORTEM) auto operator[](Count index)
-      -> Core::Storage::Option<U8&>;
-  EXPORTED(PERIMORTEM) auto operator[](Count index) const
-      -> Core::Storage::Option<const U8&>;
+  EXPORTED(PERIMORTEM) auto operator[](Count index) -> Core::Storage::Option<U8&>;
+  EXPORTED(PERIMORTEM) auto operator[](Count index) const -> Core::Storage::Option<const U8&>;
+
   // Writes `value` to every value within the current size. The size bounds this
   // safe `memset` operation, so no separate byte count is accepted.
   EXPORTED(PERIMORTEM) auto set(U8 value) -> void;
-  EXPORTED(PERIMORTEM) auto slice(Count start, Count size) const
-      -> Core::View::Bytes;
+  EXPORTED(PERIMORTEM) auto slice(Count start, Count size) const -> Core::View::Bytes;
 
   constexpr auto get_size() const -> Count { return size; }
+
   constexpr auto get_capacity() const -> Count { return capacity; }
+
   constexpr auto get_view() const -> Core::View::Bytes {
     if (is_empty()) {
       return Core::View::Bytes();
@@ -107,9 +103,7 @@ class Bytes : private allocator_type {
     return Core::Access::Bytes(source_block, size);
   }
 
-  auto hash() const -> U64 {
-    return Core::Algorithm::Hash(get_view()).get_value();
-  }
+  auto hash() const -> U64 { return Core::Algorithm::Hash(get_view()).get_value(); }
 
   constexpr auto is_empty() const -> Bool { return size == 0; }
 
@@ -119,6 +113,7 @@ class Bytes : private allocator_type {
 
  protected:
   constexpr Bytes() = default;
+
   // Explicit construction keeps an allocator argument from silently creating
   // an independent container with its own storage.
   constexpr explicit Bytes(allocator_type allocator)
@@ -140,9 +135,8 @@ class Bytes : private allocator_type {
   }
 
   constexpr auto get_allocator() -> allocator_type& { return *this; }
-  constexpr auto get_allocator() const -> const allocator_type& {
-    return *this;
-  }
+
+  constexpr auto get_allocator() const -> const allocator_type& { return *this; }
 
  private:
   U8* source_block = nullptr;

@@ -3,12 +3,11 @@
 
 #include "perimortem/system/filesystem/path.hpp"
 
-#include "toolchain/validation/test.hpp"
-
 #include "perimortem/memory/managed/bytes.hpp"
 #include "perimortem/memory/managed/vector.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/serialization/encodings/utf8.hpp"
+#include "toolchain/validation/test.hpp"
 #include "validation/tests/system/filesystem/path_c.h"
 
 using namespace Perimortem::Core;
@@ -23,15 +22,12 @@ static Harness SystemPath = {.name = "System::Filesystem::Path"};
 
 static_assert(!__is_constructible(Filesystem::Path<Managed::Bytes>));
 static_assert(!__is_constructible(Filesystem::View::Path));
-static_assert(
-    __is_convertible_to(const Filesystem::Path<>&, Filesystem::View::Path));
+static_assert(__is_convertible_to(const Filesystem::Path<>&, Filesystem::View::Path));
 static_assert(!__is_convertible_to(const Filesystem::Path<>&, View::Bytes));
 static_assert(!__is_convertible_to(Filesystem::View::Path, View::Bytes));
-static_assert(
-    sizeof(Filesystem::Path<Managed::Bytes>) == sizeof(Managed::Bytes));
+static_assert(sizeof(Filesystem::Path<Managed::Bytes>) == sizeof(Managed::Bytes));
 static_assert(sizeof(Filesystem::Path<>) == sizeof(Global::Bytes));
-static_assert(
-    sizeof(Filesystem::View::Path) == sizeof(perimortem_filesystem_view_path));
+static_assert(sizeof(Filesystem::View::Path) == sizeof(perimortem_filesystem_view_path));
 
 template <typename path_type>
 static constexpr auto has_default_decode() -> Bool {
@@ -49,8 +45,8 @@ VALIDATION_TEST(SystemPath, c_abi) {
   };
 
   const auto missing = [&] { EXPECT(False); };
-  Filesystem::Path<>::decode("[work]:/folder/🐡.txt"_view)
-      .visit(inspect, missing);
+
+  Filesystem::Path<>::decode("[work]:/folder/🐡.txt"_view).visit(inspect, missing);
 }
 
 VALIDATION_TEST(SystemPath, storage) {
@@ -59,11 +55,13 @@ VALIDATION_TEST(SystemPath, storage) {
     Thread::Bytes input("[work]:/folder"_view);
     Thread::Bytes suffix("file.cpp"_view);
     retained = Filesystem::Path<>::decode(input.get_view());
+
     const auto append = [&](Filesystem::Path<>& path) -> Bool {
       return path.append(suffix.get_view());
     };
 
     const auto missing = [] { return False; };
+
     ASSERT(retained.visit(append, missing));
     input.set('!');
     suffix.set('!');
@@ -99,6 +97,7 @@ VALIDATION_TEST(SystemPath, storage) {
   };
 
   const auto missing = [&] { EXPECT(False); };
+
   retained.visit(inspect, missing);
 }
 
@@ -123,13 +122,12 @@ VALIDATION_TEST(SystemPath, arenas) {
   };
 
   const auto missing = [&] { EXPECT(False); };
-  Filesystem::Path<Managed::Bytes>::decode(
-      "[work]:/original"_view, source_arena)
+
+  Filesystem::Path<Managed::Bytes>::decode("[work]:/original"_view, source_arena)
       .visit(retain, missing);
   source_arena.reset();
   ASSERT_EQ(paths.get_size(), Count(2));
-  EXPECT_EQ(
-      paths.get_view().get_data()[0].get_view().get_name(), "original"_view);
+  EXPECT_EQ(paths.get_view().get_data()[0].get_view().get_name(), "original"_view);
   EXPECT_EQ(paths.get_view().get_data()[1].get_view().get_name(), "child"_view);
 }
 
@@ -167,11 +165,11 @@ VALIDATION_TEST(SystemPath, invalid) {
   EXPECT_NOT(Filesystem::Path<>::decode("\\\\?\\UNC\\server\\share"_view));
 
 #endif
-
 }
 
 VALIDATION_TEST(SystemPath, separators) {
   const auto invalid = [&] { EXPECT(False); };
+
   const auto inspect = [&](const Filesystem::Path<>& expected) {
     const auto compare = [&](Filesystem::Path<>& path) {
       EXPECT_EQ(path, expected);
@@ -194,15 +192,11 @@ VALIDATION_TEST(SystemPath, separators) {
         Filesystem::Path<>::decode(encoded).visit(round_trip, invalid);
       };
 
-      path.get_view()
-          .encode(Access::Bytes(storage))
-          .visit(check_encoding, invalid);
+      path.get_view().encode(Access::Bytes(storage)).visit(check_encoding, invalid);
     };
 
-    Filesystem::Path<>::decode("[work]:\\one/two\\"_view)
-        .visit(compare, invalid);
-    Filesystem::Path<>::decode("[work]:/one\\two///"_view)
-        .visit(compare, invalid);
+    Filesystem::Path<>::decode("[work]:\\one/two\\"_view).visit(compare, invalid);
+    Filesystem::Path<>::decode("[work]:/one\\two///"_view).visit(compare, invalid);
   };
 
   Filesystem::Path<>::decode("[work]:/one/two"_view).visit(inspect, invalid);
@@ -210,10 +204,10 @@ VALIDATION_TEST(SystemPath, separators) {
 
 VALIDATION_TEST(SystemPath, encode) {
   const View::Bytes prefixes[] = {
-    "[temp]:/"_view, "[home]:/"_view, "[work]:/"_view, "[exec]:/"_view,
-    "[root]:/"_view};
+    "[temp]:/"_view, "[home]:/"_view, "[work]:/"_view, "[exec]:/"_view, "[root]:/"_view};
 
   const auto missing = [&] { EXPECT(False); };
+
   const auto inspect = [&](Filesystem::Path<>& path) {
     const auto native = path.get_view().get_native().get_view();
     EXPECT(Encodings::Utf8::decode(native));
@@ -238,9 +232,7 @@ VALIDATION_TEST(SystemPath, encode) {
         EXPECT(encoded[index] != '\\');
       }
 
-      const auto compare = [&](const Filesystem::Path<>& decoded) {
-        EXPECT_EQ(decoded, path);
-      };
+      const auto compare = [&](const Filesystem::Path<>& decoded) { EXPECT_EQ(decoded, path); };
 
       Filesystem::Path<>::decode(encoded).visit(compare, missing);
 
@@ -253,6 +245,7 @@ VALIDATION_TEST(SystemPath, encode) {
     path.get_view().encode(Access::Bytes(storage)).visit(check, missing);
 
     U8 small[7] = {1, 1, 1, 1, 1, 1, 1};
+
     EXPECT_NOT(path.get_view().encode(Access::Bytes(small)));
     for (const U8 byte : small) {
       EXPECT_EQ(byte, U8(1));
@@ -280,9 +273,7 @@ VALIDATION_TEST(SystemPath, encode) {
     ASSERT(sibling.append(name.get_view()));
 
     U8 output[1024];
-    const auto check = [&](View::Bytes encoded) {
-      EXPECT(encoded.slice(0, 8) != "[temp]:/"_view);
-    };
+    const auto check = [&](View::Bytes encoded) { EXPECT(encoded.slice(0, 8) != "[temp]:/"_view); };
 
     sibling.get_view().encode(Access::Bytes(output)).visit(check, missing);
   };
@@ -324,6 +315,7 @@ VALIDATION_TEST(SystemPath, append) {
   };
 
   const auto invalid = [&] { EXPECT(False); };
+
   Filesystem::Path<>::decode("[work]:/source"_view).visit(inspect, invalid);
   Filesystem::Path<>::decode("[root]:/"_view).visit(inspect, invalid);
 }
@@ -331,8 +323,7 @@ VALIDATION_TEST(SystemPath, append) {
 VALIDATION_TEST(SystemPath, detach) {
   const auto inspect = [&](const Filesystem::Path<>& path) {
     auto selected = path;
-    const auto* storage =
-        selected.get_view().get_native().get_view().get_data();
+    const auto* storage = selected.get_view().get_native().get_view().get_data();
     selected.detach(0);
     EXPECT_EQ(selected, path);
 
@@ -358,17 +349,16 @@ VALIDATION_TEST(SystemPath, detach) {
   };
 
   const auto invalid = [&] { EXPECT(False); };
+
   Filesystem::Path<>::decode("[work]:/one/two"_view).visit(inspect, invalid);
   Filesystem::Path<>::decode("[root]:/one/two"_view).visit(inspect, invalid);
 }
 
 VALIDATION_TEST(SystemPath, rejected) {
-  const View::Bytes inputs[] = {"."_view,           ".."_view,
-                                "one/../two"_view,  "one//two"_view,
-                                "/../escape/"_view, "one\0two"_view,
-                                "\xFF"_view,        "\xED\xA0\x80"_view,
-                                "file:stream"_view, "one\\..\\two"_view,
-                                "one/\\two"_view,   "C:/absolute"_view};
+  const View::Bytes inputs[] = {
+    "."_view,           ".."_view,           "one/../two"_view, "one//two"_view,
+    "/../escape/"_view, "one\0two"_view,     "\xFF"_view,       "\xED\xA0\x80"_view,
+    "file:stream"_view, "one\\..\\two"_view, "one/\\two"_view,  "C:/absolute"_view};
 
   const auto inspect = [&](Filesystem::Path<>& path) {
     const auto original = path;
@@ -381,6 +371,7 @@ VALIDATION_TEST(SystemPath, rejected) {
   };
 
   const auto invalid = [&] { EXPECT(False); };
+
   Filesystem::Path<>::decode("[work]:/source"_view).visit(inspect, invalid);
 }
 
@@ -399,6 +390,7 @@ VALIDATION_TEST(SystemPath, alias) {
   };
 
   const auto invalid = [&] { EXPECT(False); };
+
   Filesystem::Path<>::decode(input.get_view()).visit(inspect, invalid);
 }
 
@@ -407,7 +399,9 @@ VALIDATION_TEST(SystemPath, extensions) {
     "[work]:/.main"_view, "[work]:/main."_view, "[work]:/archive.tar.gz"_view};
 
   const View::Bytes expected[] = {{}, {}, "gz"_view};
+
   const auto invalid = [&] { EXPECT(False); };
+
   for (Count index = 0; index < 3; ++index) {
     const auto inspect = [&](const Filesystem::Path<>& path) {
       EXPECT_EQ(path.get_view().get_extension(), expected[index]);

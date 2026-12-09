@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -24,6 +24,7 @@ template <Data::ByteOrder stream_endian>
 class Binary {
  public:
   constexpr Binary(Core::Access::Bytes source) : source(source) {};
+
   constexpr Binary(const Binary& rhs)
       : source(rhs.source), cursor(rhs.cursor), valid_state(rhs.valid_state) {};
 
@@ -33,37 +34,21 @@ class Binary {
     cursor = location < source.get_size() ? location : source.get_size();
   }
 
-  constexpr auto operator<<(const U8 value) -> Binary& {
-    return write_unsigned(value);
-  }
+  constexpr auto operator<<(const U8 value) -> Binary& { return write_unsigned(value); }
 
-  constexpr auto operator<<(const U16 value) -> Binary& {
-    return write_unsigned(value);
-  }
+  constexpr auto operator<<(const U16 value) -> Binary& { return write_unsigned(value); }
 
-  constexpr auto operator<<(const U32 value) -> Binary& {
-    return write_unsigned(value);
-  }
+  constexpr auto operator<<(const U32 value) -> Binary& { return write_unsigned(value); }
 
-  constexpr auto operator<<(const U64 value) -> Binary& {
-    return write_unsigned(value);
-  }
+  constexpr auto operator<<(const U64 value) -> Binary& { return write_unsigned(value); }
 
-  constexpr auto operator<<(const S8 value) -> Binary& {
-    return write_unsigned(U8(value));
-  }
+  constexpr auto operator<<(const S8 value) -> Binary& { return write_unsigned(U8(value)); }
 
-  constexpr auto operator<<(const S16 value) -> Binary& {
-    return write_unsigned(U16(value));
-  }
+  constexpr auto operator<<(const S16 value) -> Binary& { return write_unsigned(U16(value)); }
 
-  constexpr auto operator<<(const S32 value) -> Binary& {
-    return write_unsigned(U32(value));
-  }
+  constexpr auto operator<<(const S32 value) -> Binary& { return write_unsigned(U32(value)); }
 
-  constexpr auto operator<<(const S64 value) -> Binary& {
-    return write_unsigned(U64(value));
-  }
+  constexpr auto operator<<(const S64 value) -> Binary& { return write_unsigned(U64(value)); }
 
   constexpr auto operator<<(const R32 value) -> Binary& {
     return write_unsigned(Data::bit_cast<U32>(value));
@@ -73,45 +58,30 @@ class Binary {
     return write_unsigned(Data::bit_cast<U64>(value));
   }
 
-  constexpr auto operator<<(const View::Bytes blob) -> Binary& {
-    return write_vector(blob);
-  }
+  constexpr auto operator<<(const View::Bytes blob) -> Binary& { return write_vector(blob); }
 
-  constexpr auto operator<<(const View::Vector<U8> blob) -> Binary& {
-    return write_vector(blob);
-  }
+  constexpr auto operator<<(const View::Vector<U8> blob) -> Binary& { return write_vector(blob); }
 
-  constexpr auto operator<<(const View::Vector<U16> blob) -> Binary& {
-    return write_vector(blob);
-  }
+  constexpr auto operator<<(const View::Vector<U16> blob) -> Binary& { return write_vector(blob); }
 
-  constexpr auto operator<<(const View::Vector<U32> blob) -> Binary& {
-    return write_vector(blob);
-  }
+  constexpr auto operator<<(const View::Vector<U32> blob) -> Binary& { return write_vector(blob); }
 
-  constexpr auto operator<<(const View::Vector<U64> blob) -> Binary& {
-    return write_vector(blob);
-  }
+  constexpr auto operator<<(const View::Vector<U64> blob) -> Binary& { return write_vector(blob); }
 
-  constexpr auto operator<<(const View::Vector<S8> blob) -> Binary& {
-    return write_vector(blob);
-  }
+  constexpr auto operator<<(const View::Vector<S8> blob) -> Binary& { return write_vector(blob); }
 
-  constexpr auto operator<<(const View::Vector<S16> blob) -> Binary& {
-    return write_vector(blob);
-  }
+  constexpr auto operator<<(const View::Vector<S16> blob) -> Binary& { return write_vector(blob); }
 
-  constexpr auto operator<<(const View::Vector<S32> blob) -> Binary& {
-    return write_vector(blob);
-  }
+  constexpr auto operator<<(const View::Vector<S32> blob) -> Binary& { return write_vector(blob); }
 
-  constexpr auto operator<<(const View::Vector<S64> blob) -> Binary& {
-    return write_vector(blob);
-  }
+  constexpr auto operator<<(const View::Vector<S64> blob) -> Binary& { return write_vector(blob); }
 
   constexpr auto get_size() const -> Count { return source.get_size(); }
+
   constexpr auto get_location() const -> Count { return cursor; }
+
   constexpr auto is_valid() const -> Bool { return valid_state; }
+
   constexpr operator View::Bytes() const {
     if (cursor == 0) {
       return View::Bytes();
@@ -136,14 +106,12 @@ class Binary {
 
     if consteval {
       for (Count i = 0; i < sizeof(T); ++i) {
-        const Count shift = stream_endian == Data::ByteOrder::Little
-                                ? i * 8
-                                : (sizeof(T) - i - 1) * 8;
+        const Count shift =
+            stream_endian == Data::ByteOrder::Little ? i * 8 : (sizeof(T) - i - 1) * 8;
         source.get_data()[cursor + i] = U8(value >> shift);
       }
     } else {
-      value =
-          Data::ensure_endian<Data::ByteOrder::Native, stream_endian>(value);
+      value = Data::ensure_endian<Data::ByteOrder::Native, stream_endian>(value);
       Data::copy(source.get_data() + cursor, value);
     }
 
@@ -157,8 +125,7 @@ class Binary {
       return *this;
     }
 
-    using element_type = typename T::data_type;
-    if (blob.get_size() > (source.get_size() - cursor) / sizeof(element_type))
+    if (blob.get_size() > (source.get_size() - cursor) / sizeof(typename T::data_type))
         [[unlikely]] {
       valid_state = False;
       return *this;
@@ -169,14 +136,12 @@ class Binary {
     // typed array through a byte pointer.
     if !consteval {
       if constexpr (
-          sizeof(element_type) == 1 ||
-          stream_endian == Data::ByteOrder::Native) {
+          sizeof(typename T::data_type) == 1 || stream_endian == Data::ByteOrder::Native) {
         if (blob.get_size()) {
-          Data::copy(
-              source.get_data() + cursor, blob.get_data(), blob.get_size());
+          Data::copy(source.get_data() + cursor, blob.get_data(), blob.get_size());
         }
 
-        cursor += sizeof(element_type) * blob.get_size();
+        cursor += sizeof(typename T::data_type) * blob.get_size();
         return *this;
       }
     }

@@ -1,11 +1,10 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "toolchain/toolchain.hpp"
-
 #include "perimortem/core/identity/uuid.h"
+#include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Core::Identity {
 
@@ -24,7 +23,8 @@ class Uuid {
   constexpr Uuid() = default;
   constexpr Uuid(const Uuid&) = default;
   constexpr Uuid(perimortem_uuid value) : value(value) {}
-  constexpr Uuid(U64 high, U64 low) : value{high, low} {}
+
+  constexpr Uuid(U64 high, U64 low) : value(high, low) {}
 
   constexpr operator perimortem_uuid() const { return value; }
 
@@ -43,12 +43,10 @@ class Uuid {
 
   constexpr auto get_value() const -> perimortem_uuid { return value; }
 
-  constexpr auto is_set() const -> Bool {
-    return value.high != 0 || value.low != 0;
-  }
+  constexpr auto is_set() const -> Bool { return value.high != 0 || value.low != 0; }
 
  private:
-  perimortem_uuid value{};
+  perimortem_uuid value = perimortem_uuid();
 };
 
 // C and C++ exchange the same two word record by value. Uuid adds methods

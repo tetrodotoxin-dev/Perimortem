@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/serialization/formats/json/node.hpp"
@@ -35,9 +35,7 @@ static auto decode_hexadecimal(U8 digit, U8& value) -> Bool {
 // Strings preserve bytes rather than assigning Unicode semantics. The short
 // JSON escapes map directly to one byte. Only `\u00XX` is accepted because
 // formatting uses it to preserve arbitrary control bytes.
-static auto
-    decode_escape(const U8* source, Count size, U8& value, Count& consumed)
-        -> Bool {
+static auto decode_escape(const U8* source, Count size, U8& value, Count& consumed) -> Bool {
   if (size == 0) {
     return False;
   }
@@ -71,8 +69,11 @@ static auto
 
     U8 upper = 0;
     U8 lower = 0;
-    if (!decode_hexadecimal(source[3], upper) ||
-        !decode_hexadecimal(source[4], lower)) {
+    if (!decode_hexadecimal(source[3], upper)) {
+      return False;
+    }
+
+    if (!decode_hexadecimal(source[4], lower)) {
       return False;
     }
 
@@ -145,8 +146,7 @@ auto Formats::Json::Node::operator[](U32 index) const -> Formats::Json::Node {
   return Formats::Json::Node();
 }
 
-auto Formats::Json::Node::operator[](const View::Bytes name) const
-    -> Formats::Json::Node {
+auto Formats::Json::Node::operator[](const View::Bytes name) const -> Formats::Json::Node {
   if (data.state == U32(State::Object) && data.size != 0) {
     const auto members = Data::cast<const Member>(data.ptr);
     for (Count i = 0; i < data.size; i++) {
@@ -267,15 +267,14 @@ static constexpr auto is_json_digit(U8 value) -> Bool {
   return value >= '0' && value <= '9';
 }
 
-static auto skip_json_whitespace(
-    View::Bytes source,
-    const U8* data,
-    Count& position,
-    Bool commas = False) -> void {
+static auto
+    skip_json_whitespace(View::Bytes source, const U8* data, Count& position, Bool commas = False)
+        -> void {
+
   // Containers enable comma skipping before each value. Consuming zero or more
   // commas makes them optional, repeatable and valid before a closing token.
-  while (position < source.get_size() && (is_json_whitespace(data[position]) ||
-                                          (commas && data[position] == ','))) {
+  while (position < source.get_size() &&
+         (is_json_whitespace(data[position]) || (commas && data[position] == ','))) {
     position++;
   }
 }
@@ -293,11 +292,10 @@ static auto parse_json_string(
     constexpr U64 quotes = 0x2222222222222222;
     constexpr U64 slashes = 0x5C5C5C5C5C5C5C5C;
     while (source.get_size() - position >= sizeof(U64)) {
-      const U64 word =
-          Data::read<Data::ByteOrder::Little, U64>(data + position);
-      const U64 special =
-          zero_byte_mask(word ^ quotes) | zero_byte_mask(word ^ slashes);
+      const U64 word = Data::read<Data::ByteOrder::Little, U64>(data + position);
+      const U64 special = zero_byte_mask(word ^ quotes) | zero_byte_mask(word ^ slashes);
       if (special != 0) {
+
         // Each matching byte contributes its high bit to the mask. Its
         // trailing zero count therefore locates the first quote or escape
         // without rescanning the preceding bytes.
@@ -321,12 +319,12 @@ static auto parse_json_string(
       }
 
       const Count encoded_size = end - start;
+
       // View parsing allocates decoded bytes. Managed parsing supplies writable
       // source storage, so decoding compacts the string inside its original
       // window without moving any later JSON bytes.
-      U8* decoded = mutable_source == nullptr
-                        ? arena.allocate(encoded_size).get_data()
-                        : mutable_source + start;
+      U8* decoded = mutable_source == nullptr ? arena.allocate(encoded_size).get_data()
+                                              : mutable_source + start;
       Count read_position = start;
       Count write_position = 0;
       while (read_position < end) {
@@ -338,9 +336,8 @@ static auto parse_json_string(
         U8 decoded_byte = 0;
         Count consumed = 0;
         if (!decode_escape(
-                data + read_position + 1, end - read_position - 1, decoded_byte,
-                consumed)) {
-          __builtin_unreachable();
+                data + read_position + 1, end - read_position - 1, decoded_byte, consumed)) {
+          return False;
         }
 
         decoded[write_position++] = decoded_byte;
@@ -359,8 +356,7 @@ static auto parse_json_string(
     U8 decoded_byte = 0;
     Count consumed = 0;
     if (!decode_escape(
-            data + position + 1, source.get_size() - position - 1, decoded_byte,
-            consumed)) {
+            data + position + 1, source.get_size() - position - 1, decoded_byte, consumed)) {
       return False;
     }
 
@@ -371,11 +367,10 @@ static auto parse_json_string(
   return False;
 }
 
-static auto parse_json_number(
-    View::Bytes source,
-    Count& position,
-    Formats::Json::Node& value) -> Bool {
+static auto parse_json_number(View::Bytes source, Count& position, Formats::Json::Node& value)
+    -> Bool {
   const U8* data = source.get_data();
+  const Count source_size = source.get_size();
   constexpr U64 signed_maximum = U64(-1) >> 1;
   constexpr U64 signed_minimum_magnitude = signed_maximum + 1;
   constexpr S64 signed_minimum = -9223372036854775807LL - 1;
@@ -384,20 +379,24 @@ static auto parse_json_number(
   if (data[position] == '-') {
     negative = True;
     position++;
-    if (position == source.get_size() || !is_json_digit(data[position])) {
+    if (position == source_size) {
+      return False;
+    }
+
+    if (!is_json_digit(data[position])) {
       return False;
     }
   }
 
-  const U64 integer_limit =
-      negative ? signed_minimum_magnitude : signed_maximum;
+  const U64 integer_limit = negative ? signed_minimum_magnitude : signed_maximum;
   U64 integer = 0;
   Count digits = 0;
+
   // The profile bounds numeric tokens to 19 magnitude digits even when leading
   // zeroes would make a longer spelling representable. Rejecting the twentieth
   // digit before multiplication keeps accumulation defined, then one final
   // comparison applies the signed range selected above.
-  while (position < source.get_size() && is_json_digit(data[position])) {
+  while (position < source_size && is_json_digit(data[position])) {
     if (digits == 19) {
       return False;
     }
@@ -411,7 +410,7 @@ static auto parse_json_number(
     return False;
   }
 
-  if (position < source.get_size() && data[position] == '.') {
+  if (position < source_size && data[position] == '.') {
     position++;
 
     // Converting the largest positive integer part can round to 2^63. Parsing
@@ -419,7 +418,7 @@ static auto parse_json_number(
     // value is outside the profile's publishable range.
     R64 selected = R64(integer);
     R64 place = 0.1;
-    while (position < source.get_size() && is_json_digit(data[position])) {
+    while (position < source_size && is_json_digit(data[position])) {
       selected += R64(data[position] - '0') * place;
       place *= 0.1;
       position++;
@@ -427,8 +426,7 @@ static auto parse_json_number(
 
     // Exponents remain outside the profile. Rejecting them here keeps numeric
     // policy independent of the root or container consuming this value.
-    if (position < source.get_size() &&
-        (data[position] == 'e' || data[position] == 'E')) {
+    if (position < source_size && (data[position] == 'e' || data[position] == 'E')) {
       return False;
     }
 
@@ -436,8 +434,7 @@ static auto parse_json_number(
     return True;
   }
 
-  if (position < source.get_size() &&
-      (data[position] == 'e' || data[position] == 'E')) {
+  if (position < source_size && (data[position] == 'e' || data[position] == 'E')) {
     return False;
   }
 
@@ -458,30 +455,30 @@ static auto parse_json_value(
     Count& position,
     Formats::Json::Node& value,
     Count depth) -> Bool {
-  using Node = Formats::Json::Node;
 
   const U8* data = source.get_data();
-  if (position == source.get_size()) {
+  const Count source_size = source.get_size();
+  if (position == source_size) {
     return False;
   }
 
   switch (data[position]) {
   case '{': {
-    if (depth == Node::nesting_limit) {
+    if (depth == Formats::Json::Node::nesting_limit) {
       return False;
     }
 
-    Managed::Vector<Node::Member> members(arena);
+    Managed::Vector<Formats::Json::Node::Member> members(arena);
     position++;
-    while (position < source.get_size()) {
+    while (position < source_size) {
       skip_json_whitespace(source, data, position, True);
-      if (position < source.get_size() && data[position] == '}') {
+      if (position < source_size && data[position] == '}') {
         position++;
         value.set(members.get_view());
         return True;
       }
 
-      if (position == source.get_size() || data[position] != '"') {
+      if (position == source_size || data[position] != '"') {
         return False;
       }
 
@@ -491,43 +488,41 @@ static auto parse_json_value(
       }
 
       skip_json_whitespace(source, data, position);
-      if (position == source.get_size() || data[position] != ':') {
+      if (position == source_size || data[position] != ':') {
         return False;
       }
 
       position++;
       skip_json_whitespace(source, data, position);
 
-      Node& child = arena.construct<Node>();
-      if (!parse_json_value(
-              arena, source, mutable_source, position, child, depth + 1)) {
+      Formats::Json::Node& child = arena.construct<Formats::Json::Node>();
+      if (!parse_json_value(arena, source, mutable_source, position, child, depth + 1)) {
         return False;
       }
 
-      members.insert(Node::Member(name, child));
+      members.insert(Formats::Json::Node::Member(name, child));
     }
 
     return False;
   }
 
   case '[': {
-    if (depth == Node::nesting_limit) {
+    if (depth == Formats::Json::Node::nesting_limit) {
       return False;
     }
 
-    Managed::Vector<Node> values(arena);
+    Managed::Vector<Formats::Json::Node> values(arena);
     position++;
-    while (position < source.get_size()) {
+    while (position < source_size) {
       skip_json_whitespace(source, data, position, True);
-      if (position < source.get_size() && data[position] == ']') {
+      if (position < source_size && data[position] == ']') {
         position++;
         value.set(values.get_view());
         return True;
       }
 
-      Node child;
-      if (!parse_json_value(
-              arena, source, mutable_source, position, child, depth + 1)) {
+      Formats::Json::Node child;
+      if (!parse_json_value(arena, source, mutable_source, position, child, depth + 1)) {
         return False;
       }
 
@@ -583,10 +578,8 @@ static auto parse_json_value(
   }
 }
 
-static auto parse_json(
-    Allocator::Arena& arena,
-    View::Bytes source,
-    U8* mutable_source = nullptr) -> Storage::Option<Formats::Json::Node> {
+static auto parse_json(Allocator::Arena& arena, View::Bytes source, U8* mutable_source = nullptr)
+    -> Storage::Option<Formats::Json::Node> {
   const U8* data = source.get_data();
   Count position = 0;
   skip_json_whitespace(source, data, position);
@@ -611,11 +604,9 @@ auto Formats::Json::Node::parse(Allocator::Arena& arena, View::Bytes source)
   return parse_json(arena, source);
 }
 
-auto Formats::Json::Node::parse(Managed::Bytes&& source)
-    -> Storage::Option<Node> {
+auto Formats::Json::Node::parse(Managed::Bytes&& source) -> Storage::Option<Node> {
   Allocator::Arena& arena = source.get_arena();
-  auto parsed =
-      parse_json(arena, source.get_view(), source.get_access().get_data());
+  auto parsed = parse_json(arena, source.get_view(), source.get_access().get_data());
   source.reset();
   return parsed;
 }
@@ -623,9 +614,7 @@ auto Formats::Json::Node::parse(Managed::Bytes&& source)
 // Common control bytes use their short JSON escapes. Remaining C0 bytes use
 // `\u00XX`, while every other byte except quote and backslash is copied without
 // interpretation. This preserves arbitrary byte strings through formatting.
-static auto write_json_string(
-    Stream::Textual<Managed::Bytes>& stream,
-    View::Bytes string) -> void {
+static auto write_json_string(Stream::Textual<Managed::Bytes>& stream, View::Bytes string) -> void {
   stream << "\""_view;
 
   constexpr auto hex_digits = "0123456789ABCDEF"_view;
@@ -683,12 +672,12 @@ static auto write_json_string(
 }
 
 auto Formats::Json::Node::format(Allocator::Arena& arena) const -> View::Bytes {
-  Managed::Bytes output{arena};
+  Managed::Bytes output(arena);
+
   Stream::Textual<Managed::Bytes> stream(output);
 
-  auto inplace_format =
-      [](this auto&& self, Stream::Textual<Managed::Bytes>& stream,
-         const Formats::Json::Node& node, Count depth) -> Bool {
+  auto inplace_format = [](this auto&& self, Stream::Textual<Managed::Bytes>& stream,
+                           const Formats::Json::Node& node, Count depth) -> Bool {
     switch (State(node.data.state)) {
     case State::Null: {
       stream << "null"_view;
@@ -759,8 +748,8 @@ auto Formats::Json::Node::format(Allocator::Arena& arena) const -> View::Bytes {
 
     case State::Real: {
       constexpr R64 signed_limit = 9'223'372'036'854'775'808.0;
-      if (!__builtin_isfinite(node.data.real) ||
-          node.data.real >= signed_limit || node.data.real < -signed_limit) {
+      const Bool finite = __builtin_isfinite(node.data.real);
+      if (!finite || node.data.real >= signed_limit || node.data.real < -signed_limit) {
         return False;
       }
 
@@ -769,7 +758,7 @@ auto Formats::Json::Node::format(Allocator::Arena& arena) const -> View::Bytes {
     }
     }
 
-    __builtin_unreachable();
+    return False;
   };
 
   if (!inplace_format(stream, *this, 0)) {

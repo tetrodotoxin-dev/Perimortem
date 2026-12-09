@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -30,8 +30,7 @@ class Bibliotheca {
   // and one active reservation. The selected size class can make capacity
   // larger than the request. The final `remit` recycles the block and ends
   // access through its pointer.
-  static EXPORTED(PERIMORTEM) auto check_out(Count requested_bytes)
-      -> Allocation;
+  static EXPORTED(PERIMORTEM) auto check_out(Count requested_bytes) -> Allocation;
 
   // Adds one reservation and returns the count that existed before the call.
   static EXPORTED(PERIMORTEM) auto reserve(U8* entry) -> Count;

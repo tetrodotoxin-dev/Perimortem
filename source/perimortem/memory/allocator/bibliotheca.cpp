@@ -1,20 +1,26 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/memory/allocator/bibliotheca.hpp"
 
 #ifdef TOOLCHAIN_WASM
+
 #include <stdlib.h>
+
 #endif
 
 #ifdef TOOLCHAIN_WINDOWS
+
 #include <memoryapi.h>
 #include <sdkddkver.h>
+
 #endif
 
 #ifdef TOOLCHAIN_LINUX
+
 #include <linux/mman.h>
 #include <sys/mman.h>
+
 #endif
 
 #include "perimortem/core/data.hpp"
@@ -58,8 +64,7 @@ class alignas(64) Slab {
     // Browser linear memory uses aligned allocations rather than mapped pages.
     // Each returned pointer still begins one Slab allocation that
     // `Slab::release` later returns as a complete unit.
-    size = Data::align<64>(
-        block_size > allocator_size ? block_size : allocator_size);
+    size = Data::align<64>(block_size > allocator_size ? block_size : allocator_size);
 
     // Count remains a 64 bit quantity on Wasm32. The allocator boundary accepts
     // a CppSize so every Slab records the exact size passed to aligned_alloc.
@@ -82,8 +87,7 @@ class alignas(64) Slab {
       size = Data::align<megabytes_2>(block_size);
     }
 
-    mapped_memory = VirtualAlloc(
-        nullptr, CppSize(size), MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    mapped_memory = VirtualAlloc(nullptr, CppSize(size), MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     if (!mapped_memory) [[unlikely]] {
       Diagnostics::Log::fatal("Unable to allocate a runtime slab."_view);
     }
@@ -100,11 +104,11 @@ class alignas(64) Slab {
 
     auto constexpr page_access = PROT_READ | PROT_WRITE;
     auto constexpr page_flags = MAP_PRIVATE | MAP_ANONYMOUS;
+
     // Request explicit 2 MB pages. A 1 GB page exceeds the ordinary slab
     // workload and depends on a much scarcer reserved page pool.
     auto constexpr huge_page = MAP_HUGETLB | MAP_HUGE_2MB;
-    mapped_memory =
-        mmap(nullptr, size, page_access, page_flags | huge_page, -1, 0);
+    mapped_memory = mmap(nullptr, size, page_access, page_flags | huge_page, -1, 0);
 
     // `MAP_HUGETLB` draws from the reserved hugetlb pool and is independent of
     // transparent huge pages. A missing 2MB pool, exhausted pool, or lacking
@@ -117,8 +121,7 @@ class alignas(64) Slab {
       mapped_memory = mmap(nullptr, size, page_access, page_flags, -1, 0);
 
       if (mapped_memory == MAP_FAILED) [[unlikely]] {
-        Diagnostics::Log::fatal(
-            "Unable to map a new slab of memory for the runtime."_view);
+        Diagnostics::Log::fatal("Unable to map a new slab of memory for the runtime."_view);
       }
 
       // Mark the fallback as eligible on hosts that restrict transparent huge
@@ -130,8 +133,7 @@ class alignas(64) Slab {
 
 #else
 
-    Diagnostics::Log::fatal(
-        "Bibliotheca is unable to allocate memory from this system."_view);
+    Diagnostics::Log::fatal("Bibliotheca is unable to allocate memory from this system."_view);
 
 #endif
 
@@ -154,8 +156,7 @@ class alignas(64) Slab {
 #elif defined(TOOLCHAIN_WINDOWS)
 
     if (!VirtualFree(slab, 0, MEM_RELEASE)) {
-      Diagnostics::Log::error(
-          "Bibliotheca failed to release a memory slab."_view);
+      Diagnostics::Log::error("Bibliotheca failed to release a memory slab."_view);
       return False;
     }
 
@@ -165,8 +166,7 @@ class alignas(64) Slab {
 
     auto success = munmap(slab, slab->mapped_size);
     if (success != 0) {
-      Diagnostics::Log::error(
-          "Bibliotheca failed to unmap a memory slab."_view);
+      Diagnostics::Log::error("Bibliotheca failed to unmap a memory slab."_view);
       return False;
     }
 
@@ -179,12 +179,12 @@ class alignas(64) Slab {
 #endif
   }
 
-  constexpr auto get_free_space() const -> Count {
-    return mapped_size - bump_ptr;
-  }
+  constexpr auto get_free_space() const -> Count { return mapped_size - bump_ptr; }
 
   constexpr auto get_ancestor() const -> Slab* { return ancestor; }
+
   constexpr auto set_ancestor(Slab* value) -> void { ancestor = value; }
+
   constexpr auto get_ancestor_slot() -> Slab*& { return ancestor; }
 
   // Bump allocation leaves size class selection and Preface construction to the
@@ -213,16 +213,16 @@ static_assert(sizeof(Slab) == 64);
 // stored immediately after each Preface.
 class Preface {
  public:
-  auto get_usable_bytes() const -> Count {
-    return Count(1) << (archive_index + min_radix);
-  }
+  auto get_usable_bytes() const -> Count { return Count(1) << (archive_index + min_radix); }
 
   // The reservation count and the next pointer are mutually exclusive states so
   // we can safely use a union here to both shrink the size and save on clearing
   // values manually.
   union {
+
     // Counts active reservations that must be remitted before reuse.
     U64 reservations;
+
     // Links blocks only while they reside on a size class free list.
     Preface* next;
   };
@@ -254,6 +254,7 @@ class Archive {
   };
 
   Collection collections[radix_range];
+
   // These counters are cumulative for the current thread. They distinguish
   // total checkout traffic from slower paths after a free list miss. A request
   // contributes only to counters for the paths it uses.
@@ -293,8 +294,7 @@ class Librarian {
       // with the candidate most likely to satisfy it. Since the list is always
       // partially sorted we only have to do one linear `bubble sort` pass.
       auto parent = &inventory;
-      while (current->get_ancestor() &&
-             free_space < current->get_ancestor()->get_free_space()) {
+      while (current->get_ancestor() && free_space < current->get_ancestor()->get_free_space()) {
         auto next = current->get_ancestor();
         current->set_ancestor(next->get_ancestor());
         next->set_ancestor(current);
@@ -330,6 +330,7 @@ class Librarian {
   }
 
   Librarian() {
+
     // Establish one inventory head so allocation never needs a null slab check.
     secret_archive.slab_requests++;
     inventory = Slab::get(Slab::allocator_size);
@@ -377,16 +378,15 @@ auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
   // that the returned capacity is at least `requested_bytes`.
   const Count archive_bucket = calculate_archive_bucket(requested_bytes);
   if (archive_bucket >= max_radix) [[unlikely]] {
-    Diagnostics::Log::fatal(
-        "Requested allocation exceeds Bibliotheca's size classes."_view);
+    Diagnostics::Log::fatal("Requested allocation exceeds Bibliotheca's size classes."_view);
   }
 
-  const Count actual_bytes =
-      archive_page_width(archive_bucket) + sizeof(Preface);
+  const Count actual_bytes = archive_page_width(archive_bucket) + sizeof(Preface);
   const Count archive_index = archive_bucket - min_radix;
 
   // An empty size class carves another block from the slab inventory.
   if (secret_archive.collections[archive_index].initial_entry == nullptr) {
+
     // Keeping the Librarian local to this branch delays its initial slab until
     // the thread's first free list miss.
     thread_local static Librarian dave;
@@ -399,8 +399,7 @@ auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
 #ifndef NDEBUG
 
     if (entry == nullptr) [[unlikely]] {
-      Diagnostics::Log::fatal(
-          "Bibliotheca was unable to allocate memory from the OS"_view);
+      Diagnostics::Log::fatal("Bibliotheca was unable to allocate memory from the OS"_view);
     }
 
     // Stamp a new header so `remit` can reject foreign or corrupted pointers.
@@ -459,8 +458,7 @@ auto Allocator::Bibliotheca::remit(U8* data) -> Count {
   // Reservations must be nonzero before `remit`. Subtracting from zero wraps
   // U64 into this high range and makes a repeated remittance fatal.
   if (entry->reservations > 1u << 30) [[unlikely]] {
-    Diagnostics::Log::fatal(
-        "Reservations for the data remitted block overflowed."_view);
+    Diagnostics::Log::fatal("Reservations for the data remitted block overflowed."_view);
   }
 
 #endif

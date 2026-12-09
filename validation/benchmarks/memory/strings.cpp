@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
-
-#include "toolchain/toolchain.hpp"
-#include "toolchain/validation/benchmark.hpp"
 
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
+#include "toolchain/toolchain.hpp"
+#include "toolchain/validation/benchmark.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -21,7 +20,8 @@ template <Count byte_length>
 static auto concat_test() -> void {
   Count size = 0;
   for (Count i = 0; i < string_batch; i++) {
-    Thread::Bytes buffer{};
+    Thread::Bytes buffer = Thread::Bytes();
+
     buffer.concat(Storage::Bytes<byte_length>());
     size += buffer.get_size();
   }
@@ -41,7 +41,8 @@ CONCAT_TEST(64);
 CONCAT_TEST(128);
 
 VALIDATION_BENCHMARK(StringBench, append_1024_bytes) {
-  Thread::Bytes buffer{};
+  Thread::Bytes buffer = Thread::Bytes();
+
   constexpr auto append_count = 1 << 10;
   for (Count i = 0; i < append_count; i++) {
     buffer.append('0');

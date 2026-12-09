@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -15,16 +15,15 @@ namespace Perimortem::Memory::Thread {
 // and destruction. Crossing a thread boundary requires copying its key value
 // pairs into Global storage.
 template <typename key_type, typename value_type>
-class Map final
-    : public Container::Map<key_type, value_type, Allocator::Thread> {
+class Map final : public Container::Map<key_type, value_type, Allocator::Thread> {
 
  public:
   constexpr Map() = default;
+
   // Capacity construction allocates without creating key value pairs. Explicit
   // construction prevents an integer from silently reserving storage.
   explicit Map(Count reserved_capacity) {
-    Container::Map<key_type, value_type, Allocator::Thread>::ensure_capacity(
-        reserved_capacity);
+    Container::Map<key_type, value_type, Allocator::Thread>::ensure_capacity(reserved_capacity);
   }
 
   Map(const Map& rhs)
@@ -36,8 +35,7 @@ class Map final
   }
 
   constexpr Map(Map&& rhs) {
-    Container::Map<key_type, value_type, Allocator::Thread>::take(
-        Core::Data::take(rhs));
+    Container::Map<key_type, value_type, Allocator::Thread>::take(Core::Data::take(rhs));
   }
 
   constexpr ~Map() = default;
@@ -58,8 +56,7 @@ class Map final
   auto operator=(Map&& rhs) -> Map& {
     if (this != &rhs) {
       Container::Map<key_type, value_type, Allocator::Thread>::reset_storage();
-      Container::Map<key_type, value_type, Allocator::Thread>::take(
-          Core::Data::take(rhs));
+      Container::Map<key_type, value_type, Allocator::Thread>::take(Core::Data::take(rhs));
     }
 
     return *this;

@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/compression/deflate.hpp"
@@ -21,9 +21,8 @@ using namespace Perimortem::Memory;
 
 // Distance codes zero through twenty nine use base distances and extra bits.
 constexpr Storage::Vector<U16, 30> distance_base = {{
-  1,    2,    3,    4,    5,    7,    9,    13,    17,    25,
-  33,   49,   65,   97,   129,  193,  257,  385,   513,   769,
-  1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+  1,   2,   3,   4,   5,   7,    9,    13,   17,   25,   33,   49,   65,    97,    129,
+  193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
 }};
 
 // RFC 1951 requires dynamic headers to transmit code length code lengths in
@@ -56,16 +55,15 @@ enum class Encodings : U16 {
 // without repeating code specific arithmetic.
 class BackReferenceEncoding {
  public:
-  constexpr BackReferenceEncoding()
-      : symbol(0), extra_bits(0), extra_value(0) {}
-  constexpr BackReferenceEncoding(
-      Count symbol,
-      U32 extra_value,
-      Count extra_bits)
+  constexpr BackReferenceEncoding() : symbol(0), extra_bits(0), extra_value(0) {}
+
+  constexpr BackReferenceEncoding(Count symbol, U32 extra_value, Count extra_bits)
       : symbol(symbol), extra_bits(extra_bits), extra_value(extra_value) {}
 
   auto get_symbol() const -> Count { return symbol; }
+
   auto get_extra_value() const -> U32 { return extra_value; }
+
   auto get_extra_bits() const -> Count { return extra_bits; }
 
   // Length codes 257 through 285 use base lengths and extra bits.
@@ -75,8 +73,7 @@ class BackReferenceEncoding {
   }};
 
   static constexpr Storage::Vector<U8, 29> length_extra_bits = {{
-    0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
-    2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
   }};
 
   // Builds a table indexed by match length minus `Lz77::min_match`. Runtime
@@ -96,8 +93,7 @@ class BackReferenceEncoding {
       }
 
       table[i - Lz77::min_match] = BackReferenceEncoding(
-          length_symbol_offset + code, U32(i - length_base[code]),
-          length_extra_bits[code]);
+          length_symbol_offset + code, U32(i - length_base[code]), length_extra_bits[code]);
     }
 
     return table;
@@ -122,11 +118,8 @@ class Token {
  public:
   Token() = default;
   Token(U8 literal_value)
-      : length(0),
-        extra_value(0),
-        distance_symbol(0),
-        extra_bits(0),
-        literal(literal_value) {}
+      : length(0), extra_value(0), distance_symbol(0), extra_bits(0), literal(literal_value) {}
+
   Token(Count match_length, const BackReferenceEncoding& distance_encoding)
       : length(U16(match_length)),
         extra_value(U16(distance_encoding.get_extra_value())),
@@ -137,9 +130,13 @@ class Token {
   auto is_match() const -> Bool { return length >= U16(Lz77::min_match); }
 
   auto get_length() const -> Count { return Count(length); }
+
   auto get_distance_symbol() const -> Count { return Count(distance_symbol); }
+
   auto get_extra_value() const -> U32 { return U32(extra_value); }
+
   auto get_extra_bits() const -> Count { return Count(extra_bits); }
+
   auto get_literal() const -> U8 { return literal; }
 
  private:
@@ -157,11 +154,14 @@ class Token {
 class RleEntry {
  public:
   RleEntry() : extra_value(0), symbol(0), extra_bits(0) {}
+
   RleEntry(U8 symbol, U8 extra_bits, U32 extra_value)
       : extra_value(extra_value), symbol(symbol), extra_bits(extra_bits) {}
 
   auto get_symbol() const -> U8 { return symbol; }
+
   auto get_extra_bits() const -> U8 { return extra_bits; }
+
   auto get_extra_value() const -> U32 { return extra_value; }
 
  private:
@@ -178,29 +178,24 @@ constexpr auto validate_header(View::Bytes source) -> Bool {
   constexpr U8 deflate_compression_method = 8;
   constexpr U32 deflate_fcheck_modulus = 31;
   if (source.get_size() < deflate_min_input_size) [[unlikely]] {
-    Diagnostics::Log::error(
-        "Compression: Input too short to be a valid deflate stream"_view);
+    Diagnostics::Log::error("Compression: Input too short to be a valid deflate stream"_view);
     return False;
   }
 
   U8 deflate_cmf = source[0];
   U8 deflate_flag = source[1];
   if ((deflate_cmf & 0x0F) != deflate_compression_method) [[unlikely]] {
-    Diagnostics::Log::error(
-        "Compression: Unsupported compression method in deflate header"_view);
+    Diagnostics::Log::error("Compression: Unsupported compression method in deflate header"_view);
     return False;
   }
 
-  if (((U32(deflate_cmf) * 256 + deflate_flag) % deflate_fcheck_modulus) != 0)
-      [[unlikely]] {
-    Diagnostics::Log::error(
-        "Compression: Deflate header integrity check failed"_view);
+  if (((U32(deflate_cmf) * 256 + deflate_flag) % deflate_fcheck_modulus) != 0) [[unlikely]] {
+    Diagnostics::Log::error("Compression: Deflate header integrity check failed"_view);
     return False;
   }
 
   if (deflate_flag & 0x20) [[unlikely]] {
-    Diagnostics::Log::error(
-        "Compression: Preset dictionary is not supported"_view);
+    Diagnostics::Log::error("Compression: Preset dictionary is not supported"_view);
     return False;
   }
 
@@ -279,14 +274,12 @@ constexpr auto inflate_symbols(
     }
 
     Count length_code = symbol - length_code_start;
-    if (length_code >= BackReferenceEncoding::length_base.get_size())
-        [[unlikely]] {
+    if (length_code >= BackReferenceEncoding::length_base.get_size()) [[unlikely]] {
       return False;
     }
 
-    Count match_length =
-        BackReferenceEncoding::length_base[length_code] +
-        reader.read_code(BackReferenceEncoding::length_extra_bits[length_code]);
+    Count match_length = BackReferenceEncoding::length_base[length_code] +
+                         reader.read_code(BackReferenceEncoding::length_extra_bits[length_code]);
 
     U16 distance_symbol = distance_table.decode_symbol(reader);
     if (distance_symbol >= distance_base.get_size()) [[unlikely]] {
@@ -300,8 +293,8 @@ constexpr auto inflate_symbols(
 
     // A Deflate distance addresses bytes already emitted. Reject a distance
     // before the output start prior to subtraction or output growth.
-    Count match_offset = distance_base[distance_symbol] +
-                         reader.read_code(distance_extra_bits[distance_symbol]);
+    Count match_offset =
+        distance_base[distance_symbol] + reader.read_code(distance_extra_bits[distance_symbol]);
     if (match_offset > output.get_size()) [[unlikely]] {
       return False;
     }
@@ -337,8 +330,7 @@ constexpr auto inflate_symbols(
   return False;
 }
 
-constexpr auto inflate_stored(BitStream::Reader& reader, Thread::Bytes& output)
-    -> Bool {
+constexpr auto inflate_stored(BitStream::Reader& reader, Thread::Bytes& output) -> Bool {
   constexpr Count stored_block_header_size = 4;
   constexpr U16 stored_block_complement_check = 0xFFFF;
 
@@ -347,12 +339,10 @@ constexpr auto inflate_stored(BitStream::Reader& reader, Thread::Bytes& output)
     return False;
   }
 
-  U16 block_length =
-      Data::read<Data::ByteOrder::Little, U16>(block_header.get_data());
+  U16 block_length = Data::read<Data::ByteOrder::Little, U16>(block_header.get_data());
   U16 block_length_complement =
       Data::read<Data::ByteOrder::Little, U16>(block_header.get_data() + 2);
-  if (U16(block_length ^ block_length_complement) !=
-      stored_block_complement_check) [[unlikely]] {
+  if (U16(block_length ^ block_length_complement) != stored_block_complement_check) [[unlikely]] {
     return False;
   }
 
@@ -365,8 +355,7 @@ constexpr auto inflate_stored(BitStream::Reader& reader, Thread::Bytes& output)
   return True;
 }
 
-constexpr auto inflate_fixed(BitStream::Reader& reader, Thread::Bytes& output)
-    -> Bool {
+constexpr auto inflate_fixed(BitStream::Reader& reader, Thread::Bytes& output) -> Bool {
   constexpr Huffman literal_table = Huffman::make_fixed_literal();
   constexpr Huffman distance_table = Huffman::make_fixed_distance();
   return inflate_symbols(literal_table, distance_table, reader, output);
@@ -396,8 +385,7 @@ constexpr auto valid_huffman_lengths(View::Vector<U8> lengths) -> Bool {
   return kraft_sum <= (Count(1) << Huffman::max_code_bits);
 }
 
-constexpr auto inflate_dynamic(BitStream::Reader& reader, Thread::Bytes& output)
-    -> Bool {
+constexpr auto inflate_dynamic(BitStream::Reader& reader, Thread::Bytes& output) -> Bool {
   Count literal_code_count = reader.read_code(5) + 257;
   Count distance_code_count = reader.read_code(5) + 1;
   Count huffman_code_count = reader.read_code(4) + 4;
@@ -460,16 +448,14 @@ constexpr auto inflate_dynamic(BitStream::Reader& reader, Thread::Bytes& output)
       return False;
     }
 
-    if (decode_index > total_codes ||
-        element_count > total_codes - decode_index) [[unlikely]] {
+    if (decode_index > total_codes || element_count > total_codes - decode_index) [[unlikely]] {
       Diagnostics::Log::error(
           "Compression: dynamic block code-length sequence overruns total code count"_view);
       return False;
     }
 
     Data::set(
-        actual_literal_len_lengths.get_access().get_data() + decode_index,
-        value, element_count);
+        actual_literal_len_lengths.get_access().get_data() + decode_index, value, element_count);
     decode_index += element_count;
   }
 
@@ -477,10 +463,8 @@ constexpr auto inflate_dynamic(BitStream::Reader& reader, Thread::Bytes& output)
     return False;
   }
 
-  const auto literal_symbols =
-      actual_literal_len_lengths.get_view().slice(0, literal_code_count);
-  const auto distance_symbols =
-      actual_literal_len_lengths.get_view().slice(literal_code_count);
+  const auto literal_symbols = actual_literal_len_lengths.get_view().slice(0, literal_code_count);
+  const auto distance_symbols = actual_literal_len_lengths.get_view().slice(literal_code_count);
 
   if (!valid_huffman_lengths(literal_symbols)) [[unlikely]] {
     Diagnostics::Log::error(
@@ -489,8 +473,7 @@ constexpr auto inflate_dynamic(BitStream::Reader& reader, Thread::Bytes& output)
   }
 
   if (!valid_huffman_lengths(distance_symbols)) [[unlikely]] {
-    Diagnostics::Log::error(
-        "Compression: distance Huffman table violates Kraft inequality"_view);
+    Diagnostics::Log::error("Compression: distance Huffman table violates Kraft inequality"_view);
     return False;
   }
 
@@ -499,26 +482,23 @@ constexpr auto inflate_dynamic(BitStream::Reader& reader, Thread::Bytes& output)
   return inflate_symbols(literal_table, distance_table, reader, output);
 }
 
-constexpr auto write_checksum(Thread::Bytes& output, View::Bytes source)
-    -> void {
+constexpr auto write_checksum(Thread::Bytes& output, View::Bytes source) -> void {
   U32 checksum = calculate_checksum(source);
 
   output.resize(output.get_size() + sizeof(U32));
   Data::write<Data::ByteOrder::Big>(
-      Data::cast<U32>(
-          output.get_access().get_data() + output.get_size() - sizeof(U32)),
-      checksum);
+      Data::cast<U32>(output.get_access().get_data() + output.get_size() - sizeof(U32)), checksum);
 }
 
 constexpr auto test_checksum(View::Bytes stream, View::Bytes source) -> Bool {
   U32 stream_checksum = calculate_checksum(stream);
 
-  U32 checksum = Data::read<Data::ByteOrder::Big, U32>(
-      source.get_data() + source.get_size() - sizeof(U32));
+  U32 checksum =
+      Data::read<Data::ByteOrder::Big, U32>(source.get_data() + source.get_size() - sizeof(U32));
   if (stream_checksum != checksum) [[unlikely]] {
     Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Compression: Adler-32 checksum mismatch. checksum="_view
-                  << checksum << " stream_checksum="_view << stream_checksum;
+    error_message << "Compression: Adler-32 checksum mismatch. checksum="_view << checksum
+                  << " stream_checksum="_view << stream_checksum;
     return False;
   }
 
@@ -536,21 +516,15 @@ constexpr auto write_lz77_block(
   while (position < source.get_size()) {
     auto match = lz77.find_match_and_insert(source, position, search_depth);
     if (match.get_length() >= Lz77::min_match) {
-      const auto& length_encoding =
-          length_encoding_table[match.get_length() - Lz77::min_match];
-      auto literal_code =
-          literal_table.encode_symbol(length_encoding.get_symbol());
+      const auto& length_encoding = length_encoding_table[match.get_length() - Lz77::min_match];
+      auto literal_code = literal_table.encode_symbol(length_encoding.get_symbol());
       writer.write_code(literal_code.get_code(), literal_code.get_length());
-      writer.write_bits(
-          length_encoding.get_extra_value(), length_encoding.get_extra_bits());
+      writer.write_bits(length_encoding.get_extra_value(), length_encoding.get_extra_bits());
 
       const auto distance_encoding = encode_distance(match.get_distance());
-      auto distance_code =
-          distance_table.encode_symbol(distance_encoding.get_symbol());
+      auto distance_code = distance_table.encode_symbol(distance_encoding.get_symbol());
       writer.write_code(distance_code.get_code(), distance_code.get_length());
-      writer.write_bits(
-          distance_encoding.get_extra_value(),
-          distance_encoding.get_extra_bits());
+      writer.write_bits(distance_encoding.get_extra_value(), distance_encoding.get_extra_bits());
       position += match.get_length();
     } else {
       auto literal_code = literal_table.encode_symbol(Count(source[position]));
@@ -581,9 +555,8 @@ constexpr auto rle_encode_code_lengths(
   const auto* literal_data = literal_len_lengths.get_data();
   const auto* distance_data = distance_lengths.get_data();
   auto lengths_at = [&](Count index) -> U8 {
-    return index < literal_length_count
-               ? literal_data[index]
-               : distance_data[index - literal_length_count];
+    return index < literal_length_count ? literal_data[index]
+                                        : distance_data[index - literal_length_count];
   };
 
   const Count total = literal_length_count + distance_lengths.get_size();
@@ -593,8 +566,7 @@ constexpr auto rle_encode_code_lengths(
     U8 length = lengths_at(position);
     if (length == 0) {
       Count run = 1;
-      while (position + run < total && lengths_at(position + run) == 0 &&
-             run < 138) {
+      while (position + run < total && lengths_at(position + run) == 0 && run < 138) {
         run++;
       }
 
@@ -614,8 +586,7 @@ constexpr auto rle_encode_code_lengths(
       position++;
 
       Count run = 0;
-      while (position + run < total && lengths_at(position + run) == length &&
-             run < 6) {
+      while (position + run < total && lengths_at(position + run) == length && run < 6) {
         run++;
       }
 
@@ -638,8 +609,7 @@ constexpr auto write_dynamic_block_header(
   Storage::Vector<RleEntry, 320> rle;
   Count rle_count = rle_encode_code_lengths(
       View::Vector<U8>(literal_len_lengths.get_data()[0], literal_index + 257),
-      View::Vector<U8>(distance_lengths.get_data()[0], distance_index + 1),
-      rle);
+      View::Vector<U8>(distance_lengths.get_data()[0], distance_index + 1), rle);
 
   Storage::Vector<U32, code_length_order.get_size()> meta_freq;
   for (Count i = 0; i < code_length_order.get_size(); i++) {
@@ -651,6 +621,7 @@ constexpr auto write_dynamic_block_header(
   }
 
   Storage::Vector<U8, code_length_order.get_size()> meta_lengths;
+
   // These fixed arrays have equal extents below Huffman's symbol limit. Their
   // types establish the geometry required by the unchecked length generator.
   Huffman::compute_lengths(meta_freq.get_view(), meta_lengths.get_access());
@@ -683,18 +654,16 @@ constexpr auto deflate_stored(View::Bytes source) -> Thread::Bytes {
   constexpr Count stored_block_header_size = 5;
   const Count block_count = source.get_size() / max_stored_block_size + 1;
 
-  const Count output_size = deflate_header_size +
-                            block_count * stored_block_header_size +
+  const Count output_size = deflate_header_size + block_count * stored_block_header_size +
                             source.get_size() + sizeof(U32);
 
-  Thread::Bytes output{};
+  Thread::Bytes output = Thread::Bytes();
+
   output.ensure_capacity(output_size);
   write_header(output);
   for (Count i = 0; i <= source.get_size();) {
-    const Count block_size =
-        Math::Scalar::min(source.get_size() - i, max_stored_block_size);
-    const U8 is_final_block =
-        (i + block_size >= source.get_size()) ? 0x01 : 0x00;
+    const Count block_size = Math::Scalar::min(source.get_size() - i, max_stored_block_size);
+    const U8 is_final_block = (i + block_size >= source.get_size()) ? 0x01 : 0x00;
 
     output.append(U8(is_final_block));
     output.append(U8(block_size & 0xFF));
@@ -716,12 +685,12 @@ constexpr auto deflate_stored(View::Bytes source) -> Thread::Bytes {
   return output;
 }
 
-constexpr auto deflate_fixed(View::Bytes source, Count search_depth)
-    -> Thread::Bytes {
+constexpr auto deflate_fixed(View::Bytes source, Count search_depth) -> Thread::Bytes {
   constexpr Huffman literal_table = Huffman::make_fixed_literal();
   constexpr Huffman distance_table = Huffman::make_fixed_distance();
 
-  Thread::Bytes output{};
+  Thread::Bytes output = Thread::Bytes();
+
   output.ensure_capacity(source.get_size() + 128);
   write_header(output);
 
@@ -730,8 +699,7 @@ constexpr auto deflate_fixed(View::Bytes source, Count search_depth)
   writer.write_bits(U32(BlockType::FixedHuffman), 2);
   if (source.get_size() > 0) {
     Lz77 lz77;
-    write_lz77_block(
-        source, search_depth, lz77, writer, literal_table, distance_table);
+    write_lz77_block(source, search_depth, lz77, writer, literal_table, distance_table);
   }
 
   write_deflate_footer(writer, literal_table, output, source);
@@ -744,8 +712,8 @@ constexpr auto collect_lz77_tokens(
     Lz77& lz77,
     Thread::Vector<Token>& tokens,
     Storage::Vector<U32, deflate_literal_len_count>& literal_len_frequencies,
-    Storage::Vector<U32, deflate_distance_count>& distance_frequencies)
-    -> void {
+    Storage::Vector<U32, deflate_distance_count>& distance_frequencies) -> void {
+
   // Matches at least this long emit immediately because another chain search is
   // unlikely to recover its cost. The threshold follows the zlib level 6 lazy
   // matching heuristic.
@@ -758,11 +726,11 @@ constexpr auto collect_lz77_tokens(
     // Lazy matching: for short matches, check whether position+1 yields a
     // longer one. If so, emit a literal at position and take the better match
     // from position+1.
-    if (match.get_length() >= Lz77::min_match &&
-        match.get_length() < lazy_match_threshold &&
-        position + 1 < source.get_size()) {
-      auto next_match =
-          lz77.find_match_and_insert(source, position + 1, search_depth);
+    const Count match_length = match.get_length();
+    const Count source_size = source.get_size();
+    if (match_length >= Lz77::min_match && match_length < lazy_match_threshold &&
+        position + 1 < source_size) {
+      auto next_match = lz77.find_match_and_insert(source, position + 1, search_depth);
       if (next_match.get_length() > match.get_length()) {
         tokens.insert(Token(U8(source[position])));
         literal_len_frequencies[Count(source[position])]++;
@@ -774,9 +742,8 @@ constexpr auto collect_lz77_tokens(
     if (match.get_length() >= Lz77::min_match) {
       const auto distance_encoding = encode_distance(match.get_distance());
       tokens.insert(Token(match.get_length(), distance_encoding));
-      literal_len_frequencies
-          [length_encoding_table[match.get_length() - Lz77::min_match]
-               .get_symbol()]++;
+      literal_len_frequencies[length_encoding_table[match.get_length() - Lz77::min_match]
+                                  .get_symbol()]++;
       distance_frequencies[distance_encoding.get_symbol()]++;
 
       // Insert the last position of the match so the next block has a
@@ -808,28 +775,22 @@ constexpr auto emit_lz77_tokens(
   for (Count i = 0; i < tokens.get_size(); i++) {
     const Token& token = token_data[i];
     if (token.is_match()) {
-      const auto& length_encoding =
-          length_encoding_table[token.get_length() - Lz77::min_match];
-      auto literal_code =
-          literal_table.encode_symbol(length_encoding.get_symbol());
+      const auto& length_encoding = length_encoding_table[token.get_length() - Lz77::min_match];
+      auto literal_code = literal_table.encode_symbol(length_encoding.get_symbol());
       writer.write_code(literal_code.get_code(), literal_code.get_length());
-      writer.write_bits(
-          length_encoding.get_extra_value(), length_encoding.get_extra_bits());
+      writer.write_bits(length_encoding.get_extra_value(), length_encoding.get_extra_bits());
 
-      auto distance_code =
-          distance_table.encode_symbol(token.get_distance_symbol());
+      auto distance_code = distance_table.encode_symbol(token.get_distance_symbol());
       writer.write_code(distance_code.get_code(), distance_code.get_length());
       writer.write_bits(token.get_extra_value(), token.get_extra_bits());
     } else {
-      auto literal_code =
-          literal_table.encode_symbol(Count(token.get_literal()));
+      auto literal_code = literal_table.encode_symbol(Count(token.get_literal()));
       writer.write_code(literal_code.get_code(), literal_code.get_length());
     }
   }
 }
 
-constexpr auto deflate_dynamic(View::Bytes source, Count search_depth)
-    -> Thread::Bytes {
+constexpr auto deflate_dynamic(View::Bytes source, Count search_depth) -> Thread::Bytes {
   if (source.is_empty()) {
     return deflate_fixed(source, search_depth);
   }
@@ -847,21 +808,19 @@ constexpr auto deflate_dynamic(View::Bytes source, Count search_depth)
   // references make it much smaller so this is a generous upper bound.
   Thread::Vector<Token> tokens(source.get_size() / Lz77::min_match + 64);
   collect_lz77_tokens(
-      source, search_depth, lz77, tokens, literal_len_frequencies,
-      distance_frequencies);
+      source, search_depth, lz77, tokens, literal_len_frequencies, distance_frequencies);
 
   Storage::Vector<U8, deflate_literal_len_count> literal_len_lengths;
   Storage::Vector<U8, deflate_distance_count> distance_lengths;
   Bool distance_found = False;
   Count literal_index = 0;
   Count distance_index = 0;
+
   // Each output has the same fixed extent as its frequency table and both are
   // below Huffman's symbol limit. Those local types establish the geometry
   // required by the unchecked length generator.
-  Huffman::compute_lengths(
-      literal_len_frequencies.get_view(), literal_len_lengths.get_access());
-  Huffman::compute_lengths(
-      distance_frequencies.get_view(), distance_lengths.get_access());
+  Huffman::compute_lengths(literal_len_frequencies.get_view(), literal_len_lengths.get_access());
+  Huffman::compute_lengths(distance_frequencies.get_view(), distance_lengths.get_access());
 
   if (literal_len_lengths[256] == 0) {
     literal_len_lengths[256] = 1;
@@ -895,7 +854,8 @@ constexpr auto deflate_dynamic(View::Bytes source, Count search_depth)
     }
   }
 
-  Thread::Bytes output{};
+  Thread::Bytes output = Thread::Bytes();
+
   output.ensure_capacity(source.get_size() / 2 + 1024);
   write_header(output);
 
@@ -903,29 +863,27 @@ constexpr auto deflate_dynamic(View::Bytes source, Count search_depth)
   writer.write_bits(0x01, 1);
   writer.write_bits(U32(BlockType::DynamicHuffman), 2);
   write_dynamic_block_header(
-      writer, literal_len_lengths.get_view(), literal_index,
-      distance_lengths.get_view(), distance_index);
+      writer, literal_len_lengths.get_view(), literal_index, distance_lengths.get_view(),
+      distance_index);
 
   // Emit the cached token stream
-  emit_lz77_tokens(
-      tokens.get_view(), writer, literal_len_table, distance_table);
+  emit_lz77_tokens(tokens.get_view(), writer, literal_len_table, distance_table);
 
   write_deflate_footer(writer, literal_len_table, output, source);
   return output;
 }
 
-static auto inflate_stream(
-    const View::Bytes source,
-    Count capacity_hint,
-    Bool checksum_required) -> Storage::Option<Thread::Bytes> {
+static auto inflate_stream(const View::Bytes source, Count capacity_hint, Bool checksum_required)
+    -> Storage::Option<Thread::Bytes> {
   if (!validate_header(source)) {
     return {};
   }
 
-  BitStream::Reader reader{source.slice(2, source.get_size() - 6)};
-  Thread::Bytes output{};
-  output.ensure_capacity(
-      capacity_hint > 0 ? capacity_hint : source.get_size() * 4);
+  BitStream::Reader reader(source.slice(2, source.get_size() - 6));
+
+  Thread::Bytes output = Thread::Bytes();
+
+  output.ensure_capacity(capacity_hint > 0 ? capacity_hint : source.get_size() * 4);
 
   Bool final_block = False;
   while (reader.is_valid() && !final_block) {
@@ -935,31 +893,27 @@ static auto inflate_stream(
     switch (block_type) {
     case BlockType::Stored:
       if (!inflate_stored(reader, output)) {
-        Diagnostics::Log::error(
-            "Compression: stored block decompression failed"_view);
+        Diagnostics::Log::error("Compression: stored block decompression failed"_view);
         return {};
       }
 
       break;
     case BlockType::FixedHuffman:
       if (!inflate_fixed(reader, output)) {
-        Diagnostics::Log::error(
-            "Compression: fixed Huffman block decompression failed"_view);
+        Diagnostics::Log::error("Compression: fixed Huffman block decompression failed"_view);
         return {};
       }
 
       break;
     case BlockType::DynamicHuffman:
       if (!inflate_dynamic(reader, output)) {
-        Diagnostics::Log::error(
-            "Compression: dynamic Huffman block decompression failed"_view);
+        Diagnostics::Log::error("Compression: dynamic Huffman block decompression failed"_view);
         return {};
       }
 
       break;
     default:
-      Diagnostics::Log::error(
-          "Compression: unknown block type in deflate stream"_view);
+      Diagnostics::Log::error("Compression: unknown block type in deflate stream"_view);
       return {};
     }
   }
@@ -968,8 +922,10 @@ static auto inflate_stream(
     return {};
   }
 
-  if (checksum_required && !test_checksum(output, source)) {
-    return {};
+  if (checksum_required) {
+    if (!test_checksum(output, source)) {
+      return {};
+    }
   }
 
   return Data::take(output);
@@ -980,9 +936,8 @@ auto Deflate::inflate(const View::Bytes source, Count capacity_hint)
   return inflate_stream(source, capacity_hint, True);
 }
 
-auto Deflate::inflate_without_checksum(
-    const View::Bytes source,
-    Count capacity_hint) -> Storage::Option<Thread::Bytes> {
+auto Deflate::inflate_without_checksum(const View::Bytes source, Count capacity_hint)
+    -> Storage::Option<Thread::Bytes> {
   return inflate_stream(source, capacity_hint, False);
 }
 
@@ -998,8 +953,7 @@ auto Deflate::deflate(View::Bytes source, Level level) -> Thread::Bytes {
     return deflate_dynamic(source, best_search_depth);
   default: {
     Diagnostics::Message<128> warning_message(Diagnostics::Log::Level::Warning);
-    warning_message << "Compression: unknown compression level "_view
-                    << U8(level)
+    warning_message << "Compression: unknown compression level "_view << U8(level)
                     << " requested, defaulting to Level::Default"_view;
     return deflate_dynamic(source, default_search_depth);
   }

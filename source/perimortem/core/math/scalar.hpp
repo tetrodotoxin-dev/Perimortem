@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -26,8 +26,7 @@ class Scalar {
   }
 
   template <typename type>
-  static constexpr auto clamp(type value, type min_value, type max_value)
-      -> type {
+  static constexpr auto clamp(type value, type min_value, type max_value) -> type {
     return max(min(value, max_value), min_value);
   }
 

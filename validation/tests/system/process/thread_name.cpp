@@ -13,11 +13,10 @@
 
 #endif
 
-#include "toolchain/validation/test.hpp"
-
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -53,6 +52,7 @@ static auto inspect_name(void* context) -> void {
 }
 
 VALIDATION_TEST(SystemThreadName, prefix) {
+
   // The emoji crosses the 255 byte debugger bound. The native name must retain
   // the complete ASCII prefix rather than losing the name to invalid UTF-8.
   Thread::Bytes name;
@@ -62,7 +62,9 @@ VALIDATION_TEST(SystemThreadName, prefix) {
   NameObservation observation;
   auto started = Process::Thread::start(name.get_view(), inspect_name, &observation);
   const auto join = [](Process::Thread& thread) { thread.join(); };
+
   const auto failed = [&](Process::Thread::StartFailure) { EXPECT(False); };
+
   started.visit(join, failed);
   EXPECT(observation.matched);
   EXPECT(observation.released);

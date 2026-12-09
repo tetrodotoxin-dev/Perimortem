@@ -1,7 +1,5 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
@@ -11,6 +9,7 @@
 #include "perimortem/serialization/stream/textual.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -28,10 +27,8 @@ static_assert(__is_constructible(Formats::Json::Blueprint, U32));
 static_assert(!__is_constructible(Formats::Json::Blueprint, U64));
 static_assert(!__is_constructible(Formats::Json::Blueprint, View::Bytes, U64));
 
-static auto parse_into(
-    Allocator::Arena& arena,
-    View::Bytes source,
-    Formats::Json::Node& output) -> Bool {
+static auto parse_into(Allocator::Arena& arena, View::Bytes source, Formats::Json::Node& output)
+    -> Bool {
   Bool parsed = False;
   const auto accept = [&](const Formats::Json::Node& value) {
     output = value;
@@ -39,6 +36,7 @@ static auto parse_into(
   };
 
   const auto reject = [] {};
+
   Formats::Json::Node::parse(arena, source).visit(accept, reject);
   return parsed;
 }
@@ -46,21 +44,18 @@ static auto parse_into(
 static auto parse_rejects(Allocator::Arena& arena, View::Bytes source) -> Bool {
   Bool rejected = False;
   const auto accept = [](const Formats::Json::Node&) {};
+
   const auto reject = [&] { rejected = True; };
 
   Formats::Json::Node::parse(arena, source).visit(accept, reject);
   return rejected;
 }
 
-static auto format_value(
-    Allocator::Arena& arena,
-    const Formats::Json::Node& value) -> View::Bytes {
+static auto format_value(Allocator::Arena& arena, const Formats::Json::Node& value) -> View::Bytes {
   return value.format(arena);
 }
 
-static auto format_rejects(
-    Allocator::Arena& arena,
-    const Formats::Json::Node& value) -> Bool {
+static auto format_rejects(Allocator::Arena& arena, const Formats::Json::Node& value) -> Bool {
   return value.format(arena).is_empty();
 }
 
@@ -204,6 +199,7 @@ VALIDATION_TEST(SerializationJson, relaxed_container_separators) {
   EXPECT(parse_rejects(arena, "{\"value\" 1}"_view));
 
   const U8 control_separated[] = {'[', '1', 0x00, 0x01, '2', ']'};
+
   EXPECT(parse_into(arena, View::Bytes(control_separated), value));
   ASSERT_EQ(value.get_size(), 2);
   EXPECT_EQ(value[0].get_integer(), 1);
@@ -269,11 +265,9 @@ VALIDATION_TEST(SerializationJson, format_member_name_escapes) {
   Allocator::Arena arena;
   Formats::Json::Node value(S64(1));
   Formats::Json::Node::Member member("quote\"slash\\line\n"_view, value);
-  Formats::Json::Node object(
-      View::Vector<Formats::Json::Node::Member>(member, 1));
+  Formats::Json::Node object(View::Vector<Formats::Json::Node::Member>(member, 1));
 
-  EXPECT_TEXT(
-      format_value(arena, object), "{\"quote\\\"slash\\\\line\\n\":1}"_view);
+  EXPECT_TEXT(format_value(arena, object), "{\"quote\\\"slash\\\\line\\n\":1}"_view);
 }
 
 VALIDATION_TEST(SerializationJson, format_rejects_invalid_values) {
@@ -285,6 +279,7 @@ VALIDATION_TEST(SerializationJson, format_rejects_invalid_values) {
   EXPECT(format_rejects(arena, too_large));
 
   const Formats::Json::Blueprint values[] = {R64(__builtin_nan(""))};
+
   const auto array = Formats::Json::Blueprint::array(values).construct(arena);
   EXPECT(format_rejects(arena, array));
 
@@ -298,17 +293,14 @@ VALIDATION_TEST(SerializationJson, string_boundaries) {
   Allocator::Arena arena;
   Formats::Json::Node parsed;
   EXPECT(parse_into(
-      arena,
-      "{\"text\":\"state label : Text = \\\"Icon\\\";\",\"next\":1}"_view,
-      parsed));
+      arena, "{\"text\":\"state label : Text = \\\"Icon\\\";\",\"next\":1}"_view, parsed));
 
   ASSERT(parsed.is_object());
   EXPECT_NOT(parsed["text"_view].get_string().is_empty());
   EXPECT_EQ(parsed["next"_view].get_integer(), 1);
 
   Formats::Json::Node source("line\n\"title\"\\end"_view);
-  EXPECT_TEXT(
-      format_value(arena, source), "\"line\\n\\\"title\\\"\\\\end\""_view);
+  EXPECT_TEXT(format_value(arena, source), "\"line\\n\\\"title\\\"\\\\end\""_view);
 
   const U8 controls[] = {
     0x00, 0x01, 0x1F, '\b', '\f', '\n', '\r', '\t', '"', '\\', '/',
@@ -317,9 +309,7 @@ VALIDATION_TEST(SerializationJson, string_boundaries) {
   const View::Bytes control_bytes(controls);
   Formats::Json::Node control_string(control_bytes);
   const View::Bytes formatted_controls = format_value(arena, control_string);
-  EXPECT_TEXT(
-      formatted_controls,
-      "\"\\u0000\\u0001\\u001F\\b\\f\\n\\r\\t\\\"\\\\/\""_view);
+  EXPECT_TEXT(formatted_controls, "\"\\u0000\\u0001\\u001F\\b\\f\\n\\r\\t\\\"\\\\/\""_view);
 
   Formats::Json::Node roundtrip;
   ASSERT(parse_into(arena, formatted_controls, roundtrip));
@@ -338,9 +328,7 @@ VALIDATION_TEST(SerializationJson, string_escapes) {
       "\\b\\f\\n\\r\\t\""_view,
       value));
 
-  EXPECT_TEXT(
-      value.get_string(),
-      "quote: \" slash: \\ solidus: / controls: \b\f\n\r\t"_view);
+  EXPECT_TEXT(value.get_string(), "quote: \" slash: \\ solidus: / controls: \b\f\n\r\t"_view);
 
   Formats::Json::Node escaped_byte;
   ASSERT(parse_into(arena, "\"\\u0041\\u00aF\""_view, escaped_byte));
@@ -385,8 +373,7 @@ VALIDATION_TEST(SerializationJson, string_storage_lifetimes) {
   Formats::Json::Node referenced_object;
   ASSERT(parse_into(arena, object_view, referenced_object));
 
-  const View::Vector<Formats::Json::Node::Member> members =
-      referenced_object.get_object();
+  const View::Vector<Formats::Json::Node::Member> members = referenced_object.get_object();
   ASSERT_EQ(members.get_size(), 1);
 
   const Formats::Json::Node::Member& member = members.get_data()[0];
@@ -403,6 +390,7 @@ VALIDATION_TEST(SerializationJson, string_storage_lifetimes) {
   };
 
   const auto reject = [] {};
+
   Formats::Json::Node::parse(Data::take(managed)).visit(accept, reject);
 
   ASSERT(parsed);
@@ -410,8 +398,7 @@ VALIDATION_TEST(SerializationJson, string_storage_lifetimes) {
   EXPECT(consumed.get_string().get_data() == managed_data + 1);
   EXPECT_TEXT(consumed.get_string(), "line\nend"_view);
 
-  Managed::Bytes object_source(
-      arena, "{\"na\\nme\":\"left\\u0001right\",\"next\":7}"_view);
+  Managed::Bytes object_source(arena, "{\"na\\nme\":\"left\\u0001right\",\"next\":7}"_view);
   Formats::Json::Node object;
   parsed = False;
 
@@ -420,8 +407,7 @@ VALIDATION_TEST(SerializationJson, string_storage_lifetimes) {
     parsed = True;
   };
 
-  Formats::Json::Node::parse(Data::take(object_source))
-      .visit(accept_object, reject);
+  Formats::Json::Node::parse(Data::take(object_source)).visit(accept_object, reject);
   ASSERT(parsed);
   EXPECT(object_source.is_empty());
   EXPECT(object.contains("na\nme"_view));
@@ -436,6 +422,7 @@ VALIDATION_TEST(SerializationJson, string_storage_lifetimes) {
   Managed::Bytes invalid(arena, "{"_view);
   Bool rejected = False;
   const auto unexpected = [](const Formats::Json::Node&) {};
+
   const auto expected = [&] { rejected = True; };
 
   Formats::Json::Node::parse(Data::take(invalid)).visit(unexpected, expected);
@@ -445,6 +432,7 @@ VALIDATION_TEST(SerializationJson, string_storage_lifetimes) {
 
 VALIDATION_TEST(SerializationJson, arbitrary_string_bytes) {
   const U8 source[] = {'"', 0xC0, '\n', '"'};
+
   Allocator::Arena arena;
   Formats::Json::Node value;
   ASSERT(parse_into(arena, View::Bytes(source), value));
@@ -553,8 +541,7 @@ VALIDATION_TEST(SerializationJson, parse_nested_arrays) {
   ASSERT(value.is_array());
   EXPECT_EQ(value.get_size(), 0);
 
-  EXPECT(parse_into(
-      arena, "[1,[2],[[true],3,[\"value\"]],[[],[[4],[]]]]"_view, value));
+  EXPECT(parse_into(arena, "[1,[2],[[true],3,[\"value\"]],[[],[[4],[]]]]"_view, value));
   ASSERT(value.is_array());
   EXPECT_EQ(value.get_size(), 4);
   EXPECT_EQ(value[0].get_integer(), 1);
@@ -575,6 +562,7 @@ VALIDATION_TEST(SerializationJson, parse_nested_arrays) {
 
 VALIDATION_TEST(SerializationJson, reject_truncated_arrays) {
   constexpr View::Bytes sources[] = {"["_view, "[1"_view, "[1   "_view};
+
   Allocator::Arena arena;
   for (View::Bytes source : sources) {
     EXPECT(parse_rejects(arena, source));
@@ -589,9 +577,8 @@ VALIDATION_TEST(SerializationJson, parse_object) {
   ASSERT(value.is_object());
   EXPECT_EQ(value.get_size(), 0);
 
-  EXPECT(parse_into(
-      arena, "{\"value\":1,\"test\":2,\"another member\":3,\"final\":4}"_view,
-      value));
+  EXPECT(
+      parse_into(arena, "{\"value\":1,\"test\":2,\"another member\":3,\"final\":4}"_view, value));
   ASSERT(value.is_object());
   EXPECT_EQ(value.get_size(), 4);
   EXPECT_EQ(value["value"_view].get_integer(), 1);
@@ -647,8 +634,7 @@ VALIDATION_TEST(SerializationJson, construct_string) {
   constexpr auto expected = "\"Test String\""_view;
 
   Allocator::Arena arena;
-  Formats::Json::Node value =
-      Formats::Json::Blueprint("Test String"_view).construct(arena);
+  Formats::Json::Node value = Formats::Json::Blueprint("Test String"_view).construct(arena);
 
   const auto formatted = format_value(arena, value);
   ASSERT_TEXT(formatted, expected);
@@ -659,8 +645,7 @@ VALIDATION_TEST(SerializationJson, construct_array) {
   const Formats::Json::Blueprint elements[] = {1, 2, 3, 4};
 
   Allocator::Arena arena;
-  Formats::Json::Node value =
-      Formats::Json::Blueprint::array(elements).construct(arena);
+  Formats::Json::Node value = Formats::Json::Blueprint::array(elements).construct(arena);
 
   const auto formatted = format_value(arena, value);
   ASSERT_TEXT(formatted, expected);
@@ -686,8 +671,7 @@ VALIDATION_TEST(SerializationJson, construct_nested) {
   };
 
   Allocator::Arena arena;
-  Formats::Json::Node value =
-      Formats::Json::Blueprint::object(members).construct(arena);
+  Formats::Json::Node value = Formats::Json::Blueprint::object(members).construct(arena);
 
   const auto formatted = format_value(arena, value);
   ASSERT_TEXT(formatted, expected);
@@ -700,19 +684,18 @@ VALIDATION_TEST(SerializationJson, round_trip_init_rpc) {
     return Filesystem::File::read(path);
   };
 
-  const auto missing_path = []() -> Storage::Option<Global::Bytes> {
-    return {};
-  };
+  const auto missing_path = []() -> Storage::Option<Global::Bytes> { return {}; };
 
-  auto source = Filesystem::Path<>::decode(
-                    "[work]:/validation/data/json/init_rpc.json"_view)
+  auto source = Filesystem::Path<>::decode("[work]:/validation/data/json/init_rpc.json"_view)
                     .visit(read_source, missing_path);
   ASSERT(source);
 
   View::Bytes source_view;
-  source.visit(
-      [&](const Global::Bytes& bytes) { source_view = bytes.get_view(); },
-      []() {});
+  auto value_visitor = [&](const Global::Bytes& bytes) { source_view = bytes.get_view(); };
+
+  auto none_visitor = []() {};
+
+  source.visit(value_visitor, none_visitor);
   ASSERT_NOT(source_view.is_empty());
 
   Allocator::Arena arena;
@@ -753,15 +736,16 @@ VALIDATION_TEST(SerializationJson, explicit_container_shape) {
   Allocator::Arena arena;
   auto value = Formats::Json::Blueprint::object(members).construct(arena);
 
-  constexpr auto expected =
-      "{\"name\":\"items\",\"items\":[],\"\":1,\"config\":{}}"_view;
+  constexpr auto expected = "{\"name\":\"items\",\"items\":[],\"\":1,\"config\":{}}"_view;
   const auto formatted = format_value(arena, value);
   ASSERT_TEXT(formatted, expected);
 }
 
 VALIDATION_TEST(SerializationJson, copies_descriptor_storage) {
   U8 member_name[] = {'n', 'a', 'm', 'e'};
+
   U8 string_value[] = {'v', 'a', 'l', 'u', 'e'};
+
   const Formats::Json::Blueprint members[] = {
     {View::Bytes(member_name[0], sizeof(member_name)),
      View::Bytes(string_value[0], sizeof(string_value))},
@@ -793,8 +777,7 @@ VALIDATION_TEST(SerializationJson, existing_node) {
   };
 
   Allocator::Arena destination_arena;
-  auto value = Formats::Json::Blueprint::object(outer_members)
-                   .construct(destination_arena);
+  auto value = Formats::Json::Blueprint::object(outer_members).construct(destination_arena);
   source_arena.reset();
 
   auto overwritten = source_arena.allocate(1024);
@@ -825,19 +808,18 @@ VALIDATION_TEST(SerializationJson, rpc_from_parsed) {
     return Filesystem::File::read(path);
   };
 
-  const auto missing_path = []() -> Storage::Option<Global::Bytes> {
-    return {};
-  };
+  const auto missing_path = []() -> Storage::Option<Global::Bytes> { return {}; };
 
-  auto source = Filesystem::Path<>::decode(
-                    "[work]:/validation/data/json/init_rpc.json"_view)
+  auto source = Filesystem::Path<>::decode("[work]:/validation/data/json/init_rpc.json"_view)
                     .visit(read_source, missing_path);
   ASSERT(source);
 
   View::Bytes source_view;
-  source.visit(
-      [&](const Global::Bytes& bytes) { source_view = bytes.get_view(); },
-      []() {});
+  auto value_visitor = [&](const Global::Bytes& bytes) { source_view = bytes.get_view(); };
+
+  auto none_visitor = []() {};
+
+  source.visit(value_visitor, none_visitor);
   ASSERT_NOT(source_view.is_empty());
 
   Allocator::Arena arena;
@@ -857,8 +839,7 @@ VALIDATION_TEST(SerializationJson, rpc_from_parsed) {
     {"result"_view, Formats::Json::Blueprint::object(result_members)},
   };
 
-  auto response =
-      Formats::Json::Blueprint::object(response_members).construct(arena);
+  auto response = Formats::Json::Blueprint::object(response_members).construct(arena);
 
   const auto formatted = format_value(arena, response);
 

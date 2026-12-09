@@ -90,8 +90,7 @@ VALIDATION_TEST(SystemDirectory, tree) {
 
     struct stat native_entry;
     const auto native = directory.get_view().get_native().get_view();
-    ASSERT_EQ(
-        lstat(Data::cast<const char>(native.get_data()), &native_entry), 0);
+    ASSERT_EQ(lstat(Data::cast<const char>(native.get_data()), &native_entry), 0);
     EXPECT_EQ(root_entry.get_size(), Count(native_entry.st_size));
 
 #endif
@@ -104,8 +103,7 @@ VALIDATION_TEST(SystemDirectory, tree) {
     Bool children_match = True;
     Bool paths_stable = True;
     Bool kinds_match = True;
-    const auto inspect = [&](Filesystem::View::Path path,
-                             const Filesystem::Entry& entry) -> Bool {
+    const auto inspect = [&](Filesystem::View::Path path, const Filesystem::Entry& entry) -> Bool {
       const Bool unique = observed.insert(Global::Bytes(path.get_name()));
       unique_names = unique && unique_names;
       if (entry.get_kind() == Filesystem::Entry::Kind::File) {
@@ -124,13 +122,10 @@ VALIDATION_TEST(SystemDirectory, tree) {
       const Filesystem::Path<Thread::Bytes> retained_path(path);
       const auto leaf = [&](Filesystem::View::Path file,
                             const Filesystem::Entry& metadata) -> Bool {
-        const Bool name_matches =
-            file.get_name() == "\xf0\x9f\x90\xa1.txt"_view;
-        const Bool kind_matches =
-            metadata.get_kind() == Filesystem::Entry::Kind::File;
+        const Bool name_matches = file.get_name() == "\xf0\x9f\x90\xa1.txt"_view;
+        const Bool kind_matches = metadata.get_kind() == Filesystem::Entry::Kind::File;
         const Bool size_matches = metadata.get_size() == 1;
-        children_match =
-            children_match && name_matches && kind_matches && size_matches;
+        children_match = children_match && name_matches && kind_matches && size_matches;
         ++leaves;
         return True;
       };
@@ -139,8 +134,7 @@ VALIDATION_TEST(SystemDirectory, tree) {
       children_match = complete && children_match;
 
       const Bool unchanged = path == retained_path.get_view();
-      const Bool same_kind =
-          entry.get_kind() == Filesystem::Entry::Kind::Directory;
+      const Bool same_kind = entry.get_kind() == Filesystem::Entry::Kind::Directory;
       paths_stable = unchanged && paths_stable;
       kinds_match = same_kind && kinds_match;
       return True;
@@ -159,13 +153,11 @@ VALIDATION_TEST(SystemDirectory, tree) {
       char name[32];
       const S32 size = snprintf(name, sizeof(name), "item-%llu.txt", index);
       ASSERT(size > 0);
-      EXPECT(
-          observed.contains(Global::Bytes(View::Bytes(name[0], Count(size)))));
+      EXPECT(observed.contains(Global::Bytes(View::Bytes(name[0], Count(size)))));
     }
 
     Count stopped = 0;
-    const auto stop = [&](Filesystem::View::Path,
-                          const Filesystem::Entry&) -> Bool {
+    const auto stop = [&](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
       ++stopped;
       return False;
     };
@@ -180,8 +172,7 @@ VALIDATION_TEST(SystemDirectory, tree) {
 
     Global::Set<Global::Bytes> listed;
     for (Count index = 1; index < retained.get_size(); ++index) {
-      const auto name =
-          retained.get_view().get_data()[index].get_view().get_name();
+      const auto name = retained.get_view().get_data()[index].get_view().get_name();
       EXPECT(listed.insert(Global::Bytes(name)));
       EXPECT(observed.contains(Global::Bytes(name)));
     }
@@ -220,13 +211,11 @@ VALIDATION_TEST(SystemDirectory, changes) {
 
     Count callbacks = 0;
     Bool removed = True;
-    const auto remove = [&](Filesystem::View::Path,
-                            const Filesystem::Entry&) -> Bool {
+    const auto remove = [&](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
       ++callbacks;
       if (callbacks == 1) {
         for (Count index = 0; index < files.get_size(); ++index) {
-          const Bool applied =
-              Filesystem::File::remove(files.get_view().get_data()[index]);
+          const Bool applied = Filesystem::File::remove(files.get_view().get_data()[index]);
           removed = applied && removed;
         }
       }
@@ -255,8 +244,7 @@ VALIDATION_TEST(SystemDirectory, changes) {
     EXPECT(Log::error_contains("stage=open"_view));
     EXPECT(Log::error_contains(gone.get_view().get_native().get_view()));
 
-    const auto unexpected = [&](Filesystem::View::Path,
-                                const Filesystem::Entry&) -> Bool {
+    const auto unexpected = [&](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
       ++callbacks;
       return True;
     };
@@ -288,7 +276,6 @@ static auto change_directory(Filesystem::View::Path path) -> Bool {
   return chdir(Data::cast<const char>(native.get_data())) == 0;
 
 #endif
-
 }
 
 VALIDATION_TEST(SystemDirectory, anchors) {
@@ -300,8 +287,8 @@ VALIDATION_TEST(SystemDirectory, anchors) {
       };
 
       const auto unavailable = [] { return False; };
-      const Bool stable = Filesystem::Path<>::decode("[work]:/"_view)
-                              .visit(compare, unavailable);
+
+      const Bool stable = Filesystem::Path<>::decode("[work]:/"_view).visit(compare, unavailable);
       const Bool restored = change_directory(work);
       EXPECT(entered);
       EXPECT(restored);
@@ -309,6 +296,7 @@ VALIDATION_TEST(SystemDirectory, anchors) {
     };
 
     const auto missing = [&] { EXPECT(False); };
+
     Filesystem::Path<>::decode("[work]:/"_view).visit(inspect, missing);
   };
 
@@ -316,8 +304,7 @@ VALIDATION_TEST(SystemDirectory, anchors) {
 
   const auto inspect = [&](const Filesystem::Path<>& path) {
     Count entries = 0;
-    const auto stop = [&](Filesystem::View::Path,
-                          const Filesystem::Entry&) -> Bool {
+    const auto stop = [&](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
       ++entries;
       return False;
     };
@@ -327,6 +314,7 @@ VALIDATION_TEST(SystemDirectory, anchors) {
   };
 
   const auto missing = [&] { EXPECT(False); };
+
   Filesystem::Path<>::decode("[root]:/"_view).visit(inspect, missing);
 }
 
@@ -345,20 +333,17 @@ VALIDATION_TEST(SystemDirectory, links) {
       SKIP("The temporary filesystem cannot create symbolic links."_view);
     }
 
-    EXPECT_EQ(
-        Filesystem::Entry::inspect(link).get_kind(),
-        Filesystem::Entry::Kind::Link);
+    EXPECT_EQ(Filesystem::Entry::inspect(link).get_kind(), Filesystem::Entry::Kind::Link);
 
     const auto inspect = [&](const Global::Bytes& bytes) {
       EXPECT_EQ(bytes.get_view(), "target"_view);
     };
 
     const auto missing = [&] { EXPECT(False); };
+
     Filesystem::File::read(link).visit(inspect, missing);
     EXPECT(Filesystem::File::remove(link));
-    EXPECT_EQ(
-        Filesystem::Entry::inspect(source).get_kind(),
-        Filesystem::Entry::Kind::File);
+    EXPECT_EQ(Filesystem::Entry::inspect(source).get_kind(), Filesystem::Entry::Kind::File);
 
     auto target = directory;
     ASSERT(target.append("target"_view));
@@ -367,11 +352,9 @@ VALIDATION_TEST(SystemDirectory, links) {
     ASSERT(link.append("directory-link"_view));
 
     const auto link_native = link.get_view().get_native().get_view();
-    ASSERT_EQ(
-        symlink("target", Data::cast<const char>(link_native.get_data())), 0);
+    ASSERT_EQ(symlink("target", Data::cast<const char>(link_native.get_data())), 0);
 
-    const auto visit_target = [](Filesystem::View::Path,
-                                 const Filesystem::Entry&) -> Bool {
+    const auto visit_target = [](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
       return True;
     };
 
@@ -379,8 +362,7 @@ VALIDATION_TEST(SystemDirectory, links) {
     EXPECT_NOT(Filesystem::Directory::open_or_create(link));
 
     Count links = 0;
-    const auto observe = [&](Filesystem::View::Path,
-                             const Filesystem::Entry& entry) -> Bool {
+    const auto observe = [&](Filesystem::View::Path, const Filesystem::Entry& entry) -> Bool {
       if (entry.get_kind() == Filesystem::Entry::Kind::Link) {
         ++links;
       }

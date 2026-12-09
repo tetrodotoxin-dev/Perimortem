@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -25,7 +25,7 @@ class Bytes {
     U8 source_block[literal_size];
   };
 
-  Values values{};
+  Values values = Values();
 
  public:
   constexpr Bytes() {}
@@ -81,6 +81,7 @@ class Bytes {
   }
 
   constexpr operator View::Bytes() const { return get_view(); }
+
   constexpr operator Access::Bytes() { return get_access(); }
 
   constexpr auto operator==(const View::Bytes& rhs) -> Bool {
@@ -91,17 +92,11 @@ class Bytes {
     return Data::compare(values.source_block, rhs.get_data(), literal_size);
   }
 
-  constexpr auto operator!=(const View::Bytes& rhs) -> Bool {
-    return !(*this == rhs);
-  }
+  constexpr auto operator!=(const View::Bytes& rhs) -> Bool { return !(*this == rhs); }
 
-  constexpr auto operator[](Count index) -> U8& {
-    return values.source_block[index];
-  }
+  constexpr auto operator[](Count index) -> U8& { return values.source_block[index]; }
 
-  constexpr auto operator[](Count index) const -> const U8& {
-    return values.source_block[index];
-  }
+  constexpr auto operator[](Count index) const -> const U8& { return values.source_block[index]; }
 
   constexpr auto slice(Count start, Count size) const -> View::Bytes {
     if (start >= get_size()) {
@@ -109,12 +104,13 @@ class Bytes {
     }
 
     return View::Bytes(
-        values.source_block[start],
-        Core::Math::Scalar::min(size, get_size() - start));
+        values.source_block[start], Core::Math::Scalar::min(size, get_size() - start));
   }
 
   constexpr auto get_size() const -> Count { return literal_size; }
+
   constexpr auto get_capacity() const -> Count { return literal_size; }
+
   constexpr auto get_view() const -> const View::Bytes {
     if constexpr (literal_size == 0) {
       return View::Bytes();
@@ -127,9 +123,7 @@ class Bytes {
     return Access::Bytes(values.source_block, literal_size);
   }
 
-  constexpr auto hash() const -> U64 {
-    return Core::Algorithm::Hash(get_view()).get_value();
-  }
+  constexpr auto hash() const -> U64 { return Core::Algorithm::Hash(get_view()).get_value(); }
 };
 
 }  // namespace Perimortem::Core::Storage

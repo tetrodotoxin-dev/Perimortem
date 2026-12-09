@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/memory/container/bytes.hpp"
@@ -42,12 +42,12 @@ auto Container::Bytes<allocator_type>::concat(View::Bytes view) -> void {
   }
 
   if (view.get_size() > Count(-1) - size) {
-    Diagnostics::Log::fatal(
-        "Bytes concatenation exceeds the addressable size."_view);
+    Diagnostics::Log::fatal("Bytes concatenation exceeds the addressable size."_view);
   }
 
   const Count required_size = size + view.get_size();
   if (required_size <= capacity) {
+
     // A View over the current values ends no later than the append
     // destination begins. Those source and destination ranges cannot overlap.
     Data::copy(source_block + size, view.get_data(), view.get_size());
@@ -55,8 +55,7 @@ auto Container::Bytes<allocator_type>::concat(View::Bytes view) -> void {
     return;
   }
 
-  const Count requested_capacity =
-      get_allocator().next_capacity(capacity, required_size, 32);
+  const Count requested_capacity = get_allocator().next_capacity(capacity, required_size, 32);
   auto allocation = get_allocator().template allocate<U8>(requested_capacity);
   if (size) {
     Data::copy(allocation.get_data(), source_block, size);
@@ -83,8 +82,7 @@ auto Container::Bytes<allocator_type>::copy(View::Bytes view) -> void {
   if (view.get_size() <= capacity) {
     Data::move(source_block, view.get_data(), view.get_size());
   } else {
-    const Count requested_capacity =
-        get_allocator().next_capacity(capacity, view.get_size(), 32);
+    const Count requested_capacity = get_allocator().next_capacity(capacity, view.get_size(), 32);
     auto allocation = get_allocator().template allocate<U8>(requested_capacity);
     Data::copy(allocation.get_data(), view.get_data(), view.get_size());
     get_allocator().deallocate(Allocation<U8>(source_block, capacity));
@@ -103,8 +101,7 @@ auto Container::Bytes<allocator_type>::set(U8 value) -> void {
 }
 
 template <typename allocator_type>
-auto Container::Bytes<allocator_type>::operator[](Count index)
-    -> Core::Storage::Option<U8&> {
+auto Container::Bytes<allocator_type>::operator[](Count index) -> Core::Storage::Option<U8&> {
   if (index >= size) {
     return {};
   }
@@ -113,8 +110,7 @@ auto Container::Bytes<allocator_type>::operator[](Count index)
 }
 
 template <typename allocator_type>
-auto Container::Bytes<allocator_type>::slice(Count start, Count size) const
-    -> View::Bytes {
+auto Container::Bytes<allocator_type>::slice(Count start, Count size) const -> View::Bytes {
   return get_view().slice(start, size);
 }
 
@@ -130,8 +126,7 @@ auto Container::Bytes<allocator_type>::resize(Count new_size) -> void {
 }
 
 template <typename allocator_type>
-auto Container::Bytes<allocator_type>::forgetful_resize(Count new_size)
-    -> void {
+auto Container::Bytes<allocator_type>::forgetful_resize(Count new_size) -> void {
   if (new_size <= capacity && new_size > (capacity >> 1)) {
     size = new_size;
     return;
@@ -143,8 +138,7 @@ auto Container::Bytes<allocator_type>::forgetful_resize(Count new_size)
 }
 
 template <typename allocator_type>
-auto Container::Bytes<allocator_type>::reframe(S64 start, Count new_size)
-    -> void {
+auto Container::Bytes<allocator_type>::reframe(S64 start, Count new_size) -> void {
   if (new_size == 0) {
     clear();
     return;
@@ -154,8 +148,7 @@ auto Container::Bytes<allocator_type>::reframe(S64 start, Count new_size)
   Count source_start = 0;
   Count destination_start = 0;
   if (start < 0) {
-    destination_start =
-        Math::Scalar::min(Math::Scalar::magnitude<Count>(start), new_size);
+    destination_start = Math::Scalar::min(Math::Scalar::magnitude<Count>(start), new_size);
   } else {
     source_start = Math::Scalar::min(Count(start), old_size);
   }
@@ -166,11 +159,10 @@ auto Container::Bytes<allocator_type>::reframe(S64 start, Count new_size)
 
   ensure_capacity(new_size);
   if (copied_size) {
+
     // Move retained values before clearing padding because a negative start can
     // shift source values into the range that becomes leading zeros.
-    Data::move(
-        source_block + destination_start, source_block + source_start,
-        copied_size);
+    Data::move(source_block + destination_start, source_block + source_start, copied_size);
   }
 
   if (destination_start) {
@@ -212,16 +204,15 @@ auto Container::Bytes<allocator_type>::reset() -> void {
 }
 
 template <typename allocator_type>
-auto Container::Bytes<allocator_type>::ensure_capacity(Count required_size)
-    -> void {
+auto Container::Bytes<allocator_type>::ensure_capacity(Count required_size) -> void {
   if (required_size <= capacity) {
     return;
   }
 
-  const Count requested_capacity =
-      get_allocator().next_capacity(capacity, required_size, 32);
+  const Count requested_capacity = get_allocator().next_capacity(capacity, required_size, 32);
   auto allocation = get_allocator().template allocate<U8>(requested_capacity);
   if (source_block) {
+
     // Only values below the current size belong to the Bytes object. Remaining
     // allocation contents are not copied into replacement storage.
     Data::copy(allocation.get_data(), source_block, size);
@@ -234,6 +225,7 @@ auto Container::Bytes<allocator_type>::ensure_capacity(Count required_size)
 
 // Explicit instantiation closes the capability over Perimortem's supported
 // allocators while the template implementation remains private to the library.
+
 #ifdef TOOLCHAIN_WINDOWS
 
 // Windows applies dllexport to each declared operation and rejects a second

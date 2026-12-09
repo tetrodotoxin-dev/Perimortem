@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -28,19 +28,16 @@ class GlobalAllocationValue {
       : value(allocate(value)), counts(&counts) {}
 
   GlobalAllocationValue(const GlobalAllocationValue& source)
-      : value(source.value ? allocate(*source.value) : nullptr),
-        counts(source.counts) {
+      : value(source.value ? allocate(*source.value) : nullptr), counts(source.counts) {
     counts->copies++;
   }
 
-  GlobalAllocationValue(GlobalAllocationValue&& source)
-      : counts(source.counts) {
+  GlobalAllocationValue(GlobalAllocationValue&& source) : counts(source.counts) {
     counts->moves++;
     Core::Data::swap(value, source.value);
   }
 
-  auto operator=(const GlobalAllocationValue&)
-      -> GlobalAllocationValue& = delete;
+  auto operator=(const GlobalAllocationValue&) -> GlobalAllocationValue& = delete;
   auto operator=(GlobalAllocationValue&&) -> GlobalAllocationValue& = delete;
 
   ~GlobalAllocationValue() {
@@ -51,12 +48,14 @@ class GlobalAllocationValue {
   }
 
   auto get_value() const -> U32 { return *value; }
+
   auto get_data() const -> const U32* { return value; }
+
   auto has_valid_location() const -> Bool { return location == this; }
+
   auto hash() const -> U64 { return Core::Algorithm::Hash(*value).get_value(); }
-  auto operator==(const GlobalAllocationValue& rhs) const -> Bool {
-    return *value == *rhs.value;
-  }
+
+  auto operator==(const GlobalAllocationValue& rhs) const -> Bool { return *value == *rhs.value; }
 
  private:
   static auto allocate(U32 source) -> U32* {

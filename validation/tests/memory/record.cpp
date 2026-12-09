@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/memory/dynamic/record.hpp"
 
-#include "toolchain/validation/test.hpp"
-
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/thread/map.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -35,9 +34,7 @@ class RaiiProbeFactory {
   RaiiProbeFactory(Count& destructor_count, Count value)
       : destructor_count(destructor_count), value(value) {}
 
-  auto operator()() const -> RaiiProbe {
-    return RaiiProbe(destructor_count, value);
-  }
+  auto operator()() const -> RaiiProbe { return RaiiProbe(destructor_count, value); }
 
  private:
   Count& destructor_count;
@@ -47,6 +44,7 @@ class RaiiProbeFactory {
 class ExactValue {
  public:
   ExactValue(U32 value) : value(value) {}
+
   ExactValue(const ExactValue&) = default;
   ExactValue(ExactValue&& source) : value(source.value) { source.value = 0; }
 
@@ -170,12 +168,14 @@ VALIDATION_TEST(DynamicRecord, map_retains_record) {
 
   auto found = values.find(0);
   ASSERT(found);
-  found.visit(
-      [&](const Dynamic::Record<RaiiProbe>& value) {
-        EXPECT_EQ(value->get_value(), Count(7));
-      },
 
-      []() {});
+  auto reference_visitor = [&](const Dynamic::Record<RaiiProbe>& value) {
+    EXPECT_EQ(value->get_value(), Count(7));
+  };
+
+  auto none_visitor = []() {};
+
+  found.visit(reference_visitor, none_visitor);
 
   values.remove(0);
   EXPECT_EQ(destructor_count, Count(1));
@@ -193,12 +193,14 @@ VALIDATION_TEST(DynamicRecord, map_rehash) {
   for (Count i = 0; i < 16; i++) {
     auto found = values.find(i);
     ASSERT(found);
-    found.visit(
-        [&](const Dynamic::Record<RaiiProbe>& value) {
-          EXPECT_EQ(value->get_value(), i);
-        },
 
-        []() {});
+    auto reference_visitor = [&](const Dynamic::Record<RaiiProbe>& value) {
+      EXPECT_EQ(value->get_value(), i);
+    };
+
+    auto none_visitor = []() {};
+
+    found.visit(reference_visitor, none_visitor);
   }
 
   values.clear();

@@ -1,7 +1,5 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/vector.hpp"
@@ -12,6 +10,7 @@
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/serialization/stream/binary.hpp"
 #include "perimortem/serialization/stream/textual.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -23,7 +22,8 @@ static Harness SerializationStream = {
 };
 
 VALIDATION_TEST(SerializationStream, binary_endian) {
-  Thread::Bytes output{};
+  Thread::Bytes output = Thread::Bytes();
+
   Stream::Binary<Data::ByteOrder::Little, Thread::Bytes> writer(output);
 
   writer << U16(0x1234) << U32(0xAABBCCDD) << "OK"_view;
@@ -40,7 +40,8 @@ VALIDATION_TEST(SerializationStream, binary_endian) {
 }
 
 VALIDATION_TEST(SerializationStream, big_endian) {
-  Thread::Bytes output{};
+  Thread::Bytes output = Thread::Bytes();
+
   Stream::Binary<Data::ByteOrder::Big, Thread::Bytes> writer(output);
 
   writer << U16(0x1234) << U32(0xAABBCCDD);
@@ -56,11 +57,11 @@ VALIDATION_TEST(SerializationStream, big_endian) {
 
 VALIDATION_TEST(SerializationStream, binary_reals) {
   Storage::Bytes<12> expected;
-  Writer::Binary<Data::ByteOrder::Little> expected_writer(
-      expected.get_access());
+  Writer::Binary<Data::ByteOrder::Little> expected_writer(expected.get_access());
   expected_writer << R32(12.5) << R64(-0.125);
 
-  Thread::Bytes output{};
+  Thread::Bytes output = Thread::Bytes();
+
   Stream::Binary<Data::ByteOrder::Little, Thread::Bytes> writer(output);
   writer << R32(12.5) << R64(-0.125);
 
@@ -81,7 +82,8 @@ VALIDATION_TEST(SerializationStream, binary_appends) {
 
 VALIDATION_TEST(SerializationStream, managed_write) {
   Allocator::Arena arena;
-  Managed::Bytes output{arena};
+  Managed::Bytes output(arena);
+
   Stream::Binary<Data::ByteOrder::Little, Managed::Bytes> writer(output);
 
   writer << U8(0x7F) << U16(0x1234);
@@ -99,7 +101,8 @@ VALIDATION_TEST(SerializationStream, vector_write) {
     U16(0x0506),
   }};
 
-  Thread::Bytes output{};
+  Thread::Bytes output = Thread::Bytes();
+
   Stream::Binary<Data::ByteOrder::Big, Thread::Bytes> writer(output);
 
   writer << values.get_view();
@@ -120,24 +123,24 @@ VALIDATION_TEST(SerializationStream, native_vector) {
     U32(0xAABBCCDD),
   }};
 
-  Thread::Bytes output{};
+  Thread::Bytes output = Thread::Bytes();
+
   Stream::Binary<Data::ByteOrder::Native, Thread::Bytes> writer(output);
 
   writer << values.get_view();
 
   const auto native_data = Data::cast<const U8>(values.get_view().get_data());
-  const View::Bytes native_bytes(
-      native_data[0], values.get_size() * sizeof(U32));
+  const View::Bytes native_bytes(native_data[0], values.get_size() * sizeof(U32));
   EXPECT_EQ(output.get_size(), native_bytes.get_size());
   EXPECT(output.get_view() == native_bytes);
 }
 
 VALIDATION_TEST(SerializationStream, textual_api) {
-  Thread::Bytes output{};
+  Thread::Bytes output = Thread::Bytes();
+
   Stream::Textual<Thread::Bytes> writer(output);
 
-  writer << "value="_view << U32(120000) << ","_view << S32(-31) << " "_view
-         << True;
+  writer << "value="_view << U32(120000) << ","_view << S32(-31) << " "_view << True;
 
   EXPECT_TEXT(output, "value=120000,-31 true"_view);
 }
@@ -153,7 +156,8 @@ VALIDATION_TEST(SerializationStream, textual_appends) {
 
 VALIDATION_TEST(SerializationStream, managed_textual) {
   Allocator::Arena arena;
-  Managed::Bytes output{arena};
+  Managed::Bytes output(arena);
+
   Stream::Textual<Managed::Bytes> writer(output);
 
   writer << R32(12.5) << " "_view << False;

@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -23,6 +23,7 @@ class Bytes final : public Container::Bytes<Allocator::Heap> {
 
  public:
   constexpr Bytes() = default;
+
   // Capacity construction can allocate without changing size.
   // Explicit construction prevents an integer from silently reserving storage.
   explicit Bytes(Count reserved_capacity) {
@@ -31,17 +32,11 @@ class Bytes final : public Container::Bytes<Allocator::Heap> {
 
   // Copies the source values into a new process heap block. Explicit
   // construction exposes the possible allocation at the call site.
-  explicit Bytes(Core::View::Bytes view) {
-    Container::Bytes<Allocator::Heap>::copy(view);
-  }
+  explicit Bytes(Core::View::Bytes view) { Container::Bytes<Allocator::Heap>::copy(view); }
 
-  Bytes(const Bytes& rhs) {
-    Container::Bytes<Allocator::Heap>::copy(rhs.get_view());
-  }
+  Bytes(const Bytes& rhs) { Container::Bytes<Allocator::Heap>::copy(rhs.get_view()); }
 
-  constexpr Bytes(Bytes&& rhs) {
-    Container::Bytes<Allocator::Heap>::take(Core::Data::take(rhs));
-  }
+  constexpr Bytes(Bytes&& rhs) { Container::Bytes<Allocator::Heap>::take(Core::Data::take(rhs)); }
 
   constexpr ~Bytes() = default;
 

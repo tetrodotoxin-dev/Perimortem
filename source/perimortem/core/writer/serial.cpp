@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/writer/serial.hpp"
@@ -30,9 +30,8 @@ constexpr auto encoding_size(U64 magnitude) -> Count {
   return 8;
 }
 
-constexpr auto
-    write_value(Access::Bytes target, Count& cursor, S64 value, U8 flags)
-        -> Bool {
+constexpr auto write_value(Access::Bytes target, Count& cursor, S64 value, U8 flags) -> Bool {
+
   // Serial stores negative values as a magnitude plus a sign flag so their
   // payload width matches positive values.
   if (value < 0) {
@@ -47,8 +46,9 @@ constexpr auto
   const Count payload_size = encoding_size(magnitude);
 
   constexpr Count type_size = 1;
-  if (cursor > target.get_size() || payload_size > target.get_size() - cursor ||
-      type_size > target.get_size() - cursor - payload_size) [[unlikely]] {
+  const Count target_size = target.get_size();
+  if (cursor > target_size || payload_size > target_size - cursor ||
+      type_size > target_size - cursor - payload_size) [[unlikely]] {
     return False;
   }
 
@@ -59,19 +59,13 @@ constexpr auto
     data[cursor] = U8(magnitude);
     break;
   case 2:
-    Data::copy(
-        data + cursor,
-        Data::ensure_endian<native_endian, stream_endian, U16>(magnitude));
+    Data::copy(data + cursor, Data::ensure_endian<native_endian, stream_endian, U16>(magnitude));
     break;
   case 4:
-    Data::copy(
-        data + cursor,
-        Data::ensure_endian<native_endian, stream_endian, U32>(magnitude));
+    Data::copy(data + cursor, Data::ensure_endian<native_endian, stream_endian, U32>(magnitude));
     break;
   case 8:
-    Data::copy(
-        data + cursor,
-        Data::ensure_endian<native_endian, stream_endian, U64>(magnitude));
+    Data::copy(data + cursor, Data::ensure_endian<native_endian, stream_endian, U64>(magnitude));
     break;
   }
 
@@ -79,10 +73,7 @@ constexpr auto
   return True;
 }
 
-constexpr auto write_blob(
-    Access::Bytes target,
-    Count& cursor,
-    View::Bytes source) -> Bool {
+constexpr auto write_blob(Access::Bytes target, Count& cursor, View::Bytes source) -> Bool {
   constexpr U64 signed_maximum = U64(-1) >> 1;
   if (source.get_size() > signed_maximum) {
     return False;
@@ -91,13 +82,15 @@ constexpr auto write_blob(
   const Count payload_size = encoding_size(source.get_size());
   constexpr Count type_size = 1;
   const Count header_size = type_size + payload_size;
-  if (cursor > target.get_size() || header_size > target.get_size() - cursor ||
-      source.get_size() > target.get_size() - cursor - header_size) {
+  const Count target_size = target.get_size();
+  const Count source_size = source.get_size();
+  if (cursor > target_size || header_size > target_size - cursor ||
+      source_size > target_size - cursor - header_size) {
     return False;
   }
 
   if (!write_value(target, cursor, S64(source.get_size()), blob_flag)) {
-    __builtin_unreachable();
+    return False;
   }
 
   auto data = target.get_data();

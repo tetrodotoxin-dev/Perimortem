@@ -1,14 +1,13 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/algorithm/search.hpp"
 
-#include "toolchain/toolchain.hpp"
-#include "toolchain/validation/benchmark.hpp"
-
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "toolchain/toolchain.hpp"
+#include "toolchain/validation/benchmark.hpp"
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;
@@ -88,8 +87,7 @@ VALIDATION_BENCHMARK(AlgorithmSearch, 62_byte_x1024) {
   Count result = 0;
   for (Count i = 0; i < search_batch; i++) {
     result += Algorithm::Search::match(
-        source.get_view(),
-        "init pass = RenderPass { width: 1920, height: 1080, depth: 4 }"_view);
+        source.get_view(), "init pass = RenderPass { width: 1920, height: 1080, depth: 4 }"_view);
   }
 
   Benchmark::prevent_optimization(result);
@@ -117,8 +115,7 @@ VALIDATION_BENCHMARK(AlgorithmSearch, near_miss_large_x1024) {
   Count result = 0;
   for (Count i = 0; i < search_batch; i++) {
     result += Algorithm::Search::match(
-        source.get_view(),
-        "init pass = RendeaPass { width: 1920, height: 1080, depth: 5 }"_view);
+        source.get_view(), "init pass = RendeaPass { width: 1920, height: 1080, depth: 5 }"_view);
   }
 
   Benchmark::prevent_optimization(result);

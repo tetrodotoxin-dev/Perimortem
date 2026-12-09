@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/math/range.hpp"
@@ -14,7 +14,9 @@ static Harness CoreMathRange = {
 
 VALIDATION_TEST(CoreMathRange, overlap) {
   constexpr Math::Range source = {2, 4};
+
   constexpr Math::Range invalid = {Count(-1), 1};
+
   EXPECT(source.has_overlap({5, 3}));
   EXPECT_NOT(source.has_overlap({6, 3}));
   EXPECT_NOT(Math::Range().has_overlap({0, 1}));
@@ -39,13 +41,19 @@ VALIDATION_TEST(CoreMathRange, representable_end) {
 
   const auto end = range.try_end();
   ASSERT(end);
-  end.visit([&](Count value) { EXPECT_EQ(value, Count(-1)); }, []() {});
+
+  auto value_visitor = [&](Count value) { EXPECT_EQ(value, Count(-1)); };
+
+  auto none_visitor = []() {};
+
+  end.visit(value_visitor, none_visitor);
 
   EXPECT_NOT(range.include(Count(-1)));
   EXPECT_EQ(range.start, Count(-2));
   EXPECT_EQ(range.size, Count(1));
 
   Math::Range invalid = {Count(-1), 1};
+
   EXPECT_NOT(invalid.is_valid());
   EXPECT_NOT(invalid.try_end());
   EXPECT_NOT(invalid.include(0));

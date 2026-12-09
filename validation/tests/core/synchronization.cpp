@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/synchronization/mutex.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/system/process/thread.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
@@ -27,16 +26,11 @@ static auto increment_counter(void*) -> void {
   }
 }
 
+static_assert(!__is_constructible(Synchronization::Mutex, const Synchronization::Mutex&));
+static_assert(!__is_constructible(Synchronization::Mutex, Synchronization::Mutex&&));
 static_assert(
-    !__is_constructible(Synchronization::Mutex, const Synchronization::Mutex&));
-static_assert(
-    !__is_constructible(Synchronization::Mutex, Synchronization::Mutex&&));
-static_assert(!__is_constructible(
-    Synchronization::Mutex::Lock,
-    const Synchronization::Mutex::Lock&));
-static_assert(!__is_constructible(
-    Synchronization::Mutex::Lock,
-    Synchronization::Mutex::Lock&&));
+    !__is_constructible(Synchronization::Mutex::Lock, const Synchronization::Mutex::Lock&));
+static_assert(!__is_constructible(Synchronization::Mutex::Lock, Synchronization::Mutex::Lock&&));
 
 VALIDATION_TEST(CoreMutex, serializes_threads) {
   constexpr Count thread_count = 4;
@@ -44,12 +38,12 @@ VALIDATION_TEST(CoreMutex, serializes_threads) {
 
   Process::Thread threads[thread_count];
   for (Count index = 0; index < thread_count; index++) {
-    auto started =
-        Process::Thread::start("mutex.validation"_view, increment_counter);
-    started.visit(
-        [&](Process::Thread& thread) { threads[index] = Data::take(thread); },
+    auto started = Process::Thread::start("mutex.validation"_view, increment_counter);
+    auto value_visitor = [&](Process::Thread& thread) { threads[index] = Data::take(thread); };
 
-        [&](Process::Thread::StartFailure) { EXPECT(false); });
+    auto error_visitor = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+    started.visit(value_visitor, error_visitor);
   }
 
   for (Count index = 0; index < thread_count; index++) {

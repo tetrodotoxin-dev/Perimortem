@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/data.hpp"
@@ -9,7 +9,9 @@ using namespace Perimortem::Core;
 using namespace Toolchain::Validation;
 
 static constexpr U8 signed_little[] = {0x18, 0xFC};
+
 static constexpr U8 signed_big[] = {0xFC, 0x18};
+
 static constexpr U8 signed_wide_little[] = {
   0x00, 0x36, 0x65, 0xC4, 0xFF, 0xFF, 0xFF, 0xFF,
 };
@@ -19,16 +21,13 @@ static constexpr U8 signed_wide_big[] = {
 };
 
 static_assert(Data::read<Data::ByteOrder::Little, S8>(signed_little) == S8(24));
-static_assert(
-    Data::read<Data::ByteOrder::Little, S16>(signed_little) == S16(-1000));
+static_assert(Data::read<Data::ByteOrder::Little, S16>(signed_little) == S16(-1000));
 static_assert(Data::read<Data::ByteOrder::Big, S16>(signed_big) == S16(-1000));
-static_assert(
-    Data::read<Data::ByteOrder::Little, S64>(signed_wide_little) ==
-    S64(-1000000000));
-static_assert(
-    Data::read<Data::ByteOrder::Big, S64>(signed_wide_big) == S64(-1000000000));
+static_assert(Data::read<Data::ByteOrder::Little, S64>(signed_wide_little) == S64(-1000000000));
+static_assert(Data::read<Data::ByteOrder::Big, S64>(signed_wide_big) == S64(-1000000000));
 
 struct DataCastBase {};
+
 struct DataCastDerived : DataCastBase {};
 
 consteval auto preserves_object_identity() -> Bool {
@@ -51,7 +50,9 @@ VALIDATION_TEST(CoreData, copy) {
   Data::copy(Data::cast<U8>(&direct), &source);
 
   const U8 bytes[] = {1, 2, 3};
+
   U8 sized[] = {0, 0, 0};
+
   Data::copy(sized, bytes, Data::array_size(bytes));
 
   const U8* no_source = nullptr;
@@ -66,9 +67,11 @@ VALIDATION_TEST(CoreData, copy) {
 
 VALIDATION_TEST(CoreData, move) {
   U8 right[] = {1, 2, 3, 4, 5};
+
   Data::move(right + 1, right, Count(4));
 
   U8 left[] = {1, 2, 3, 4, 5};
+
   Data::move(left, left + 1, Count(4));
 
   const U8* no_source = nullptr;
@@ -89,8 +92,11 @@ VALIDATION_TEST(CoreData, move) {
 
 VALIDATION_TEST(CoreData, packed_integers) {
   const U8 byte[] = {0xD6};
+
   alignas(8) const U8 little_bytes[] = {0, 0x18, 0xFC};
+
   alignas(8) const U8 big_bytes[] = {0, 0xFF, 0xFE, 0x79, 0x60};
+
   alignas(8) const U8 wide_bytes[] = {
     0, 0xFF, 0xFF, 0xFF, 0xFF, 0xC4, 0x65, 0x36, 0x00,
   };

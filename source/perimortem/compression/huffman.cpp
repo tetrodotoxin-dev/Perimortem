@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/compression/huffman.hpp"
@@ -8,11 +8,10 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::Compression;
 
-auto Huffman::compute_lengths(
-    View::Vector<U32> frequencies,
-    Access::Vector<U8> lengths) -> void {
+auto Huffman::compute_lengths(View::Vector<U32> frequencies, Access::Vector<U8> lengths) -> void {
   const Count symbol_count = frequencies.get_size();
   struct Node {
+
     // Merging as many as 320 U32 symbol counters can exceed U32 before any
     // individual counter wraps. U64 prevents that combined sum from wrapping
     // and changing node order for inputs spanning many gigabytes.
@@ -33,6 +32,7 @@ auto Huffman::compute_lengths(
     length_data[s] = 0;
     if (frequency_data[s] > 0) {
       nodes[node_count++] = {frequency_data[s], null_node, U16(s)};
+
       leaf_count++;
     }
   }
@@ -78,8 +78,7 @@ auto Huffman::compute_lengths(
     Count right_child = take_min();
     Count new_node = node_count++;
     nodes[new_node] = {
-      nodes[left_child].frequency + nodes[right_child].frequency, null_node,
-      null_node};
+      nodes[left_child].frequency + nodes[right_child].frequency, null_node, null_node};
 
     nodes[left_child].parent = U16(new_node);
     nodes[right_child].parent = U16(new_node);

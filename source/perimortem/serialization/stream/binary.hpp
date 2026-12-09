@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -18,9 +18,7 @@ namespace Perimortem::Serialization::Stream {
 // allocation, invalidating earlier Views and Accesses into it. Binary never
 // revisits existing values. Use Core::Writer::Binary when output needs a fixed
 // capacity or later patching.
-template <
-    Perimortem::Core::Data::ByteOrder stream_endian,
-    typename storage_type>
+template <Perimortem::Core::Data::ByteOrder stream_endian, typename storage_type>
 class Binary {
  public:
   constexpr Binary(storage_type& storage) : storage(storage) {}
@@ -35,24 +33,15 @@ class Binary {
   EXPORTED(PERIMORTEM) auto operator<<(S64 value) -> Binary&;
   EXPORTED(PERIMORTEM) auto operator<<(R32 value) -> Binary&;
   EXPORTED(PERIMORTEM) auto operator<<(R64 value) -> Binary&;
-  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Bytes blob)
-      -> Binary&;
-  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<U8> blob)
-      -> Binary&;
-  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<U16> blob)
-      -> Binary&;
-  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<U32> blob)
-      -> Binary&;
-  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<U64> blob)
-      -> Binary&;
-  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<S8> blob)
-      -> Binary&;
-  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<S16> blob)
-      -> Binary&;
-  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<S32> blob)
-      -> Binary&;
-  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<S64> blob)
-      -> Binary&;
+  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Bytes blob) -> Binary&;
+  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<U8> blob) -> Binary&;
+  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<U16> blob) -> Binary&;
+  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<U32> blob) -> Binary&;
+  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<U64> blob) -> Binary&;
+  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<S8> blob) -> Binary&;
+  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<S16> blob) -> Binary&;
+  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<S32> blob) -> Binary&;
+  EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Vector<S64> blob) -> Binary&;
 
  private:
   storage_type& storage;

@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -31,9 +31,11 @@ class Lz77 {
   class Match {
    public:
     Match() : length(0), distance(0) {}
+
     Match(Count length, Count distance) : length(length), distance(distance) {}
 
     auto get_length() const -> Count { return length; }
+
     auto get_distance() const -> Count { return distance; }
 
    private:
@@ -47,8 +49,7 @@ class Lz77 {
 
   // Searches earlier retained positions without changing the history. Fewer
   // than three remaining bytes returns an empty Match.
-  auto find_match(Core::View::Bytes source, Count position, Count depth) const
-      -> Match;
+  auto find_match(Core::View::Bytes source, Count position, Count depth) const -> Match;
 
   // Adds one source position to the current history. Fewer than three remaining
   // bytes is ignored.
@@ -58,10 +59,7 @@ class Lz77 {
   // Starting from that old head prevents the new entry from matching itself.
   // Fewer than three remaining bytes returns an empty Match without changing
   // the history.
-  auto find_match_and_insert(
-      Core::View::Bytes source,
-      Count position,
-      Count depth) -> Match;
+  auto find_match_and_insert(Core::View::Bytes source, Count position, Count depth) -> Match;
 
  private:
   Memory::Thread::Vector<U32> hash_table;

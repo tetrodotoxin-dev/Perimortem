@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/memory/allocator/global.hpp"
@@ -17,8 +17,7 @@ auto Allocator::Global::allocate(Count requested_bytes) -> Allocation<U8> {
   }
 
   if (requested_bytes > CppSize(-1)) {
-    Diagnostics::Log::fatal(
-        "Global allocation exceeds the platform address range."_view);
+    Diagnostics::Log::fatal("Global allocation exceeds the platform address range."_view);
   }
 
   auto* data = Core::Data::cast<U8>(malloc(CppSize(requested_bytes)));

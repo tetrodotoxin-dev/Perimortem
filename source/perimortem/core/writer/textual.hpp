@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -29,6 +29,7 @@ namespace Perimortem::Core::Writer {
 class Textual {
  public:
   Textual(Core::Access::Bytes source) : source(source) {};
+
   Textual(const Textual& rhs)
       : source(rhs.source), cursor(rhs.cursor), valid_state(rhs.valid_state) {};
 
@@ -56,8 +57,11 @@ class Textual {
   auto operator<<(const char* raw) -> Textual& = delete;
 
   constexpr auto get_size() const -> Count { return source.get_size(); }
+
   constexpr auto get_location() const -> Count { return cursor; }
+
   constexpr auto is_valid() const -> Bool { return valid_state; }
+
   constexpr operator View::Bytes() const {
     if (cursor == 0) {
       return View::Bytes();

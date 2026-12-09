@@ -74,17 +74,14 @@ Process::Library::~Library() {
 
   const S32 released = dlclose(handle);
   if (released != 0) {
-    Diagnostics::Message<max_loader_message_size + 192> failure(
-        Diagnostics::Log::Level::Error);
-    failure << "Process::Library could not release its native module handle. "
-               "The module may remain loaded until process exit. error="_view
-            << Perimortem::Core::View::NullTerminated(
-                   dlerror(), max_loader_message_size)
-                   .get_view();
+    Diagnostics::Message<max_loader_message_size + 192> failure(Diagnostics::Log::Level::Error);
+    failure
+        << "Process::Library could not release its native module handle. "
+           "The module may remain loaded until process exit. error="_view
+        << Perimortem::Core::View::NullTerminated(dlerror(), max_loader_message_size).get_view();
   }
 
 #endif
-
 }
 
 auto Process::Library::open(Filesystem::View::Path path)
@@ -93,21 +90,17 @@ auto Process::Library::open(Filesystem::View::Path path)
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  auto* handle =
-      LoadLibraryExA(Data::cast<const char>(native.get_data()), nullptr, 0);
+  auto* handle = LoadLibraryExA(Data::cast<const char>(native.get_data()), nullptr, 0);
   if (!handle) {
     return library_error();
   }
 
 #else
 
-  auto* handle =
-      dlopen(Data::cast<const char>(native.get_data()), RTLD_NOW | RTLD_LOCAL);
+  auto* handle = dlopen(Data::cast<const char>(native.get_data()), RTLD_NOW | RTLD_LOCAL);
   if (!handle) {
     return Thread::Bytes(
-        Perimortem::Core::View::NullTerminated(
-            dlerror(), max_loader_message_size)
-            .get_view());
+        Perimortem::Core::View::NullTerminated(dlerror(), max_loader_message_size).get_view());
   }
 
 #endif
@@ -125,8 +118,7 @@ auto Process::Library::symbol(Perimortem::Core::View::Bytes name) const
   // Windows declares all exported addresses as FARPROC even when the export is
   // data. Convert that loader result only at the untyped Library boundary.
   auto* address = Data::bit_cast<void*>(GetProcAddress(
-      Data::bit_cast<HMODULE>(handle),
-      Data::cast<const char>(terminated.get_view().get_data())));
+      Data::bit_cast<HMODULE>(handle), Data::cast<const char>(terminated.get_view().get_data())));
   if (!address) {
     return library_error();
   }
@@ -135,13 +127,11 @@ auto Process::Library::symbol(Perimortem::Core::View::Bytes name) const
 
   dlerror();
 
-  auto* address =
-      dlsym(handle, Data::cast<const char>(terminated.get_view().get_data()));
+  auto* address = dlsym(handle, Data::cast<const char>(terminated.get_view().get_data()));
   const auto* error = dlerror();
   if (error) {
     return Thread::Bytes(
-        Perimortem::Core::View::NullTerminated(error, max_loader_message_size)
-            .get_view());
+        Perimortem::Core::View::NullTerminated(error, max_loader_message_size).get_view());
   }
 
 #endif

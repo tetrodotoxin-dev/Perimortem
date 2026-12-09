@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -40,13 +40,15 @@ class Domain {
   constexpr Domain(Size<U32, dimensions> source) : extent(source) {}
 
   constexpr auto get_size() const -> Size<U32, dimensions> { return extent; }
+
   constexpr auto get_extent(Count axis) const -> U32 { return extent[axis]; }
+
   constexpr auto get_boundary(Count axis) const -> Boundary {
     if constexpr (sizeof...(boundaries) == 0) {
       return Boundary::Clip;
     } else {
-      constexpr Core::Storage::Vector<Boundary, sizeof...(boundaries)>
-          selected = {{boundaries...}};
+      constexpr Core::Storage::Vector<Boundary, sizeof...(boundaries)> selected = {{boundaries...}};
+
       if constexpr (sizeof...(boundaries) == 1) {
         return selected[0];
       } else {
@@ -63,8 +65,7 @@ class Domain {
       limits[axis] = extent[axis];
     }
 
-    return Bounds<S64, dimensions>(
-        Point<S64, dimensions>(), Size<S64, dimensions>(limits));
+    return Bounds<S64, dimensions>(Point<S64, dimensions>(), Size<S64, dimensions>(limits));
   }
 
   constexpr auto contains(Point<U32, dimensions> point) const -> Bool {
@@ -110,8 +111,8 @@ class Domain {
     if constexpr (sizeof...(boundaries) == 0) {
       return Boundary::Clip;
     } else {
-      constexpr Core::Storage::Vector<Boundary, sizeof...(boundaries)>
-          selected = {{boundaries...}};
+      constexpr Core::Storage::Vector<Boundary, sizeof...(boundaries)> selected = {{boundaries...}};
+
       if constexpr (sizeof...(boundaries) == 1) {
         return selected[0];
       } else {

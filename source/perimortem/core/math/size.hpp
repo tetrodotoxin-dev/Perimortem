@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -26,9 +26,7 @@ class Size {
     }
   }
 
-  constexpr auto operator[](Count axis) const -> type {
-    return components[axis];
-  }
+  constexpr auto operator[](Count axis) const -> type { return components[axis]; }
 
   constexpr auto is_empty() const -> Bool {
     for (Count axis = 0; axis < dimensions; axis++) {
@@ -74,7 +72,8 @@ class Size {
   }
 
   static constexpr auto normalize(type value) -> type {
-    if (!finite(value) || value < type()) {
+    const Bool valid = finite(value);
+    if (!valid || value < type()) {
       return type();
     }
 

@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -23,8 +23,7 @@ namespace Perimortem::Core::Algorithm {
 class Sort {
  public:
   template <typename type>
-  constexpr auto operator()(Core::Access::Vector<type> access) const
-      -> Core::Access::Vector<type> {
+  constexpr auto operator()(Core::Access::Vector<type> access) const -> Core::Access::Vector<type> {
     if (access.get_size() <= 1) {
       return access;
     }
@@ -51,14 +50,13 @@ class Sort {
     //
     // Best performing out of a few tested options:
     // https://godbolt.org/z/ddovqjosc
-    auto branchless_median_three = [](const type* data, Count a, Count b,
-                                      Count c) -> Count {
+    auto branchless_median_three = [](const type* data, Count a, Count b, Count c) -> Count {
       Bool a_bigger_b = data[a] > data[b];
       Bool a_bigger_c = data[a] > data[c];
       Bool b_bigger_c = data[b] > data[c];
       Count index[] = {a, b, c};
-      return index
-          [(a_bigger_b == a_bigger_c).value + (a_bigger_c ^ b_bigger_c).value];
+
+      return index[(a_bigger_b == a_bigger_c).value + (a_bigger_c ^ b_bigger_c).value];
     };
 
     // A ninther samples the complete span so clustered values do not dominate
@@ -71,8 +69,7 @@ class Sort {
       return branchless_median_three(data, a, b, c);
     };
 
-    auto heapify_max =
-        [&exchange](type* partition, Count size, Count root_index) -> void {
+    auto heapify_max = [&exchange](type* partition, Count size, Count root_index) -> void {
       auto left = 2 * root_index + 1;
       while (left < size) {
         auto largest = left;
@@ -94,8 +91,7 @@ class Sort {
     // Introsort switches a partition to heapsort when its depth budget is
     // exhausted. Heapsort is used since it guarantees O(n log n) work even
     // after pathological pivot choices and only requires stack memory.
-    auto heap_sort = [&heapify_max, &exchange](
-                         type* partition, Count size) -> void {
+    auto heap_sort = [&heapify_max, &exchange](type* partition, Count size) -> void {
       for (Count i = size / 2; i > 0; i--) {
         heapify_max(partition, size, i - 1);
       }
@@ -126,8 +122,7 @@ class Sort {
     };
 
     auto quick_partition = [&exchange](
-                               type* partition, Count partition_size,
-                               Count pivot_index) -> Count {
+                               type* partition, Count partition_size, Count pivot_index) -> Count {
       exchange(partition[pivot_index], partition[partition_size - 1]);
 
       Count new_pivot = 0;
@@ -151,8 +146,8 @@ class Sort {
     // additional pivot stability measured in local benchmarks.
     constexpr auto ninther_median_cutoff = Count(128);
 
-    auto introsort = [&](this auto&& self, type* partition,
-                         Count partition_size, Count depth) -> void {
+    auto introsort = [&](this auto&& self, type* partition, Count partition_size,
+                         Count depth) -> void {
       while (partition_size > insertion_sort_cutoff) {
         depth -= 1;
         if (depth == 0) {
@@ -163,8 +158,7 @@ class Sort {
         Count pivot_index = (partition_size > ninther_median_cutoff)
                                 ? ninther_median(partition, partition_size)
                                 : branchless_median_three(
-                                      partition, Count(0), partition_size / 2,
-                                      partition_size - 1);
+                                      partition, Count(0), partition_size / 2, partition_size - 1);
 
         Count split = quick_partition(partition, partition_size, pivot_index);
         if (split < partition_size - split - 1) {
@@ -200,8 +194,7 @@ class Sort {
   }
 
   template <typename type, Count item_count>
-  constexpr auto operator()(type (&data)[item_count]) const
-      -> Core::Access::Vector<type> {
+  constexpr auto operator()(type (&data)[item_count]) const -> Core::Access::Vector<type> {
     return operator()(Core::Access::Vector<type>(data));
   }
 };

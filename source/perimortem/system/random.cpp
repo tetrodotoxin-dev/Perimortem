@@ -1,25 +1,36 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/system/random.hpp"
 
 #if defined(__AVX2__) || defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
+
 #include <immintrin.h>
+
 #endif
+
 #ifdef TOOLCHAIN_WINDOWS
+
 #include <intrin.h>
 #include <sdkddkver.h>
 #include <sysinfoapi.h>
+
 #endif
+
 #ifdef TOOLCHAIN_LINUX
+
 #include <cpuid.h>
 #include <errno.h>
 #include <sys/random.h>
 #include <time.h>
+
 #endif
+
 #ifdef TOOLCHAIN_WASM
+
 #include <time.h>
 #include <unistd.h>
+
 #endif
 
 #include "perimortem/core/data.hpp"
@@ -98,6 +109,7 @@ struct PhiloxState {
       S64(0xBB67AE85'00000000),
       S64(0x9E2779B9'00000000),
       S64(0xBB67AE85'00000000));
+
   // Reorders the multiplied counter halves for the next round. The high half
   // crosses each 64 bit pair while the low half moves into the high position.
   static constexpr U8 counter_shuffle = 0b10'01'00'11;
@@ -139,7 +151,11 @@ static auto read_hardware_seed(PhiloxSeed& seed) -> HardwareSeedResult {
 #else
 
   U32 eax, ebx, ecx, edx;
-  if (!__get_cpuid(1, &eax, &ebx, &ecx, &edx) || !(ecx & bit_RDRND)) {
+  if (!__get_cpuid(1, &eax, &ebx, &ecx, &edx)) {
+    return HardwareSeedResult::Unsupported;
+  }
+
+  if (!(ecx & bit_RDRND)) {
     return HardwareSeedResult::Unsupported;
   }
 
@@ -178,14 +194,14 @@ static auto read_host_seed(PhiloxSeed& seed) -> Bool {
   U8* output = Data::cast<U8>(&seed);
   Count written = 0;
   while (written < sizeof(seed)) {
-    const auto result =
-        getrandom(output + written, CppSize(sizeof(seed) - written), 0);
+    const auto result = getrandom(output + written, CppSize(sizeof(seed) - written), 0);
     if (result > 0) {
       written += Count(result);
       continue;
     }
 
-    if (result < 0 && errno == EINTR) {
+    const S32 error = errno;
+    if (result < 0 && error == EINTR) {
       continue;
     }
 
@@ -221,8 +237,7 @@ static constexpr auto mix_seed(U64 value) -> U64 {
 static auto mix_runtime_noise(PhiloxSeed& seed) -> void {
   U64 state = Diagnostics::Time::now().get_nanoseconds();
   state ^= unix_milliseconds() * 0x9E3779B97F4A7C15ULL;
-  state ^=
-      mix_seed(__atomic_fetch_add(&seed_sequence, U64(1), __ATOMIC_RELAXED));
+  state ^= mix_seed(__atomic_fetch_add(&seed_sequence, U64(1), __ATOMIC_RELAXED));
 
   for (Count index = 0; index < seed_word_count; index++) {
     state += 0x9E3779B97F4A7C15ULL;
@@ -242,6 +257,7 @@ static auto report_seed_fallback(U8& reported, View::Bytes message) -> void {
 
 static auto create_seed() -> PhiloxSeed {
   PhiloxSeed seed = {};
+
   const HardwareSeedResult hardware = read_hardware_seed(seed);
   if (hardware != HardwareSeedResult::Complete) {
     if (read_host_seed(seed)) {
@@ -259,13 +275,12 @@ static auto create_seed() -> PhiloxSeed {
 #endif
 
     } else {
-      const View::Bytes message =
-          hardware == HardwareSeedResult::Failed
-              ? "System::Random seed uses runtime process noise because "
-                "RDRAND failed after bounded retries and host entropy is "
-                "unavailable."_view
-              : "System::Random seed uses runtime process noise because "
-                "hardware and host entropy are unavailable."_view;
+      const View::Bytes message = hardware == HardwareSeedResult::Failed
+                                      ? "System::Random seed uses runtime process noise because "
+                                        "RDRAND failed after bounded retries and host entropy is "
+                                        "unavailable."_view
+                                      : "System::Random seed uses runtime process noise because "
+                                        "hardware and host entropy are unavailable."_view;
       report_seed_fallback(runtime_fallback_reported, message);
     }
   }
@@ -287,19 +302,16 @@ static constexpr auto bump_counter(PhiloxState& state) -> void {
   __m256i philox_channels[channel_depth];
   philox_channels[0] = state.dual_channel_counter;
   for (Count i = 1; i < channel_depth; i++) {
-    philox_channels[i] =
-        _mm256_add_epi64(state.dual_channel_counter, _mm256_set1_epi64x(i));
+    philox_channels[i] = _mm256_add_epi64(state.dual_channel_counter, _mm256_set1_epi64x(i));
   }
 
   for (Count round = 0; round < PhiloxState::round_count; round++) {
     for (Count i = 0; i < channel_depth; i++) {
-      const auto hilo_mul = _mm256_mul_epu32(
-          philox_channels[i], PhiloxState::philox4x32_constants);
-      const auto xor_mask = _mm256_and_si256(
-          philox_channels[i], PhiloxState::philox4x32_xor_mask);
+      const auto hilo_mul = _mm256_mul_epu32(philox_channels[i], PhiloxState::philox4x32_constants);
+      const auto xor_mask = _mm256_and_si256(philox_channels[i], PhiloxState::philox4x32_xor_mask);
       const auto eval = _mm256_xor_si256(hilo_mul, xor_mask);
-      philox_channels[i] = _mm256_shuffle_epi32(
-          _mm256_xor_si256(eval, philox_keys), PhiloxState::counter_shuffle);
+      philox_channels[i] =
+          _mm256_shuffle_epi32(_mm256_xor_si256(eval, philox_keys), PhiloxState::counter_shuffle);
     }
 
     if (round != PhiloxState::round_count - 1) {
@@ -308,13 +320,12 @@ static constexpr auto bump_counter(PhiloxState& state) -> void {
   }
 
   for (Count i = 0; i < channel_depth; i++) {
-    _mm256_store_si256(
-        Data::cast<__m256i>(state.output) + i, philox_channels[i]);
+    _mm256_store_si256(Data::cast<__m256i>(state.output) + i, philox_channels[i]);
   }
 
   // The next refill starts after every counter consumed by this batch.
-  state.dual_channel_counter = _mm256_add_epi64(
-      state.dual_channel_counter, _mm256_set1_epi64x(channel_depth));
+  state.dual_channel_counter =
+      _mm256_add_epi64(state.dual_channel_counter, _mm256_set1_epi64x(channel_depth));
 
 #else
 
@@ -366,11 +377,11 @@ static auto create_prng() -> PhiloxState {
 #ifdef __AVX2__
 
   state.dual_channel_key = _mm256_set_epi32(
-      U32(seed.values[0] >> 32), 0, U32(seed.values[0]), 0,
-      U32(seed.values[1] >> 32), 0, U32(seed.values[1]), 0);
+      U32(seed.values[0] >> 32), 0, U32(seed.values[0]), 0, U32(seed.values[1] >> 32), 0,
+      U32(seed.values[1]), 0);
 
-  state.dual_channel_counter = _mm256_set_epi64x(
-      seed.values[2], seed.values[3], seed.values[4], seed.values[5]);
+  state.dual_channel_counter =
+      _mm256_set_epi64x(seed.values[2], seed.values[3], seed.values[4], seed.values[5]);
 
 #else
 
@@ -400,10 +411,8 @@ auto Random::generate_uuid_v4() -> Identity::Uuid {
 #ifdef __AVX2__
 
   const auto value = _mm_set_epi64x(generate(), generate());
-  const auto v4_mask =
-      _mm_set_epi64x(0xFFFFFFFFFFFF0FFFull, 0x3FFFFFFFFFFFFFFFull);
-  const auto v4_set =
-      _mm_set_epi64x(0x0000000000004000ull, 0x8000000000000000ull);
+  const auto v4_mask = _mm_set_epi64x(0xFFFFFFFFFFFF0FFFull, 0x3FFFFFFFFFFFFFFFull);
+  const auto v4_set = _mm_set_epi64x(0x0000000000004000ull, 0x8000000000000000ull);
   const auto identified = _mm_or_si128(_mm_and_si128(value, v4_mask), v4_set);
 
   U64 values[2];
@@ -426,13 +435,10 @@ auto Random::generate_uuid_v7() -> Identity::Uuid {
 
 #ifdef __AVX2__
 
-  const U64 time_and_random =
-      ((timestamp & 0xFFFFFFFFFFFF) << 16) | (generate() & 0xFFFF);
+  const U64 time_and_random = ((timestamp & 0xFFFFFFFFFFFF) << 16) | (generate() & 0xFFFF);
   const auto value = _mm_set_epi64x(time_and_random, generate());
-  const auto v7_mask =
-      _mm_set_epi64x(0xFFFFFFFFFFFF0FFFull, 0x3FFFFFFFFFFFFFFFull);
-  const auto v7_set =
-      _mm_set_epi64x(0x0000000000007000ull, 0x8000000000000000ull);
+  const auto v7_mask = _mm_set_epi64x(0xFFFFFFFFFFFF0FFFull, 0x3FFFFFFFFFFFFFFFull);
+  const auto v7_set = _mm_set_epi64x(0x0000000000007000ull, 0x8000000000000000ull);
   const auto identified = _mm_or_si128(_mm_and_si128(value, v7_mask), v7_set);
 
   U64 values[2];
@@ -441,8 +447,7 @@ auto Random::generate_uuid_v7() -> Identity::Uuid {
 
 #else
 
-  const U64 high =
-      ((timestamp & 0xFFFFFFFFFFFF) << 16) | (generate() & 0xFFF) | 0x7000;
+  const U64 high = ((timestamp & 0xFFFFFFFFFFFF) << 16) | (generate() & 0xFFF) | 0x7000;
   const U64 low = (generate() & 0x3FFFFFFFFFFFFFFFULL) | 0x8000000000000000ULL;
   return Identity::Uuid(high, low);
 

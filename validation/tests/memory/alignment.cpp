@@ -1,7 +1,5 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/data.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
@@ -15,6 +13,7 @@
 #include "perimortem/memory/thread/map.hpp"
 #include "perimortem/memory/thread/set.hpp"
 #include "perimortem/memory/thread/vector.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -28,31 +27,27 @@ template <Count alignment>
 struct AlignedStorageValue {
   alignas(alignment) U64 value = 0;
   constexpr auto hash() const -> U64 { return value; }
+
   constexpr auto operator==(const AlignedStorageValue& other) const -> Bool {
     return value == other.value;
   }
 };
 
-template <
-    Count alignment,
-    typename vector_type,
-    typename map_type,
-    typename set_type>
+template <Count alignment, typename vector_type, typename map_type, typename set_type>
 static auto exercise_alignment(
     vector_type& values,
     map_type& mapping,
     set_type& keys,
     Test::TestResult& result) -> void {
-  using Value = AlignedStorageValue<alignment>;
-  const auto check_address = [&](const Value& value) {
+  const auto check_address = [&](const AlignedStorageValue<alignment>& value) {
     const CppSize address = Data::bit_cast<CppSize>(&value);
     EXPECT_EQ(address % alignment, CppSize(0));
   };
 
   for (U32 index = 0; index < 65; ++index) {
-    values.insert(Value{index});
-    EXPECT(mapping.insert(index, Value{index}));
-    EXPECT(keys.insert(Value{index}));
+    values.insert(AlignedStorageValue<alignment>{index});
+    EXPECT(mapping.insert(index, AlignedStorageValue<alignment>{index}));
+    EXPECT(keys.insert(AlignedStorageValue<alignment>{index}));
   }
 
   for (Count index = 0; index < values.get_size(); ++index) {
@@ -66,7 +61,7 @@ static auto exercise_alignment(
     check_address(copied.get_access().get_data()[index]);
   }
 
-  const auto check_entry = [&](const U32& key, const Value& value) {
+  const auto check_entry = [&](const U32& key, const AlignedStorageValue<alignment>& value) {
     EXPECT_EQ(value.value, U64(key));
     check_address(value);
   };
@@ -75,46 +70,46 @@ static auto exercise_alignment(
 
   auto copied_mapping = mapping;
   copied_mapping.visit(check_entry);
-  EXPECT(mapping.assign(0, Value{65}));
+  EXPECT(mapping.assign(0, AlignedStorageValue<alignment>{65}));
 
-  const auto check_replaced = [&](const Value& value) {
+  const auto check_replaced = [&](const AlignedStorageValue<alignment>& value) {
     EXPECT_EQ(value.value, U64(65));
     check_address(value);
   };
 
   const auto missing = [&] { EXPECT(False); };
+
   mapping.find(0).visit(check_replaced, missing);
 
   auto moved_keys = Data::take(keys);
   EXPECT(keys.is_empty());
   moved_keys.visit(check_address);
   for (U32 index = 0; index < 65; ++index) {
-    EXPECT(moved_keys.contains(Value{index}));
+    EXPECT(moved_keys.contains(AlignedStorageValue<alignment>{index}));
   }
 }
 
 template <Count alignment>
 static auto check_alignment(Test::TestResult& result) -> void {
-  using Value = AlignedStorageValue<alignment>;
   {
-    Thread::Vector<Value> values;
-    Thread::Map<U32, Value> mapping;
-    Thread::Set<Value> keys;
+    Thread::Vector<AlignedStorageValue<alignment>> values;
+    Thread::Map<U32, AlignedStorageValue<alignment>> mapping;
+    Thread::Set<AlignedStorageValue<alignment>> keys;
     exercise_alignment<alignment>(values, mapping, keys, result);
   }
 
   {
-    Global::Vector<Value> values;
-    Global::Map<U32, Value> mapping;
-    Global::Set<Value> keys;
+    Global::Vector<AlignedStorageValue<alignment>> values;
+    Global::Map<U32, AlignedStorageValue<alignment>> mapping;
+    Global::Set<AlignedStorageValue<alignment>> keys;
     exercise_alignment<alignment>(values, mapping, keys, result);
   }
 
   {
     Allocator::Arena arena;
-    Managed::Vector<Value> values(arena);
-    Managed::Map<U32, Value> mapping(arena);
-    Managed::Set<Value> keys(arena);
+    Managed::Vector<AlignedStorageValue<alignment>> values(arena);
+    Managed::Map<U32, AlignedStorageValue<alignment>> mapping(arena);
+    Managed::Set<AlignedStorageValue<alignment>> keys(arena);
     exercise_alignment<alignment>(values, mapping, keys, result);
   }
 }
@@ -132,15 +127,13 @@ VALIDATION_TEST(Alignment, reuse) {
   auto second = Allocator::Bibliotheca::check_out(1);
   EXPECT(first.get_data() != second.get_data());
   EXPECT_EQ(Data::bit_cast<CppSize>(first.get_data()) % 16, CppSize(0));
-  EXPECT_EQ(
-      Allocator::Bibliotheca::reservation_count(first.get_data()), Count(1));
+  EXPECT_EQ(Allocator::Bibliotheca::reservation_count(first.get_data()), Count(1));
   EXPECT_EQ(Allocator::Bibliotheca::reserve(first.get_data()), Count(1));
   EXPECT_EQ(Allocator::Bibliotheca::remit(first.get_data()), Count(1));
   EXPECT_EQ(Allocator::Bibliotheca::remit(first.get_data()), Count(0));
   EXPECT_EQ(Allocator::Bibliotheca::remit(second.get_data()), Count(0));
 
   auto reused = Allocator::Bibliotheca::check_out(1);
-  EXPECT_EQ(
-      Allocator::Bibliotheca::reservation_count(reused.get_data()), Count(1));
+  EXPECT_EQ(Allocator::Bibliotheca::reservation_count(reused.get_data()), Count(1));
   EXPECT_EQ(Allocator::Bibliotheca::remit(reused.get_data()), Count(0));
 }

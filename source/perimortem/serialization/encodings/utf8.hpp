@@ -37,8 +37,8 @@ class Utf8 {
   // Validates source without copying returning a typed View on success or None
   // on failure. The underlying View is reused so the code is always allocation
   // free.
-  static constexpr auto decode(Core::View::Bytes source)
-      -> Core::Storage::Option<Utf8> {
+  static constexpr auto decode(Core::View::Bytes source) -> Core::Storage::Option<Utf8> {
+
     // Keep validation constexpr so literals use the same rules as runtime
     // input. Leading bits select the sequence length. Only the first
     // continuation needs narrower bounds to exclude invalid scalar ranges.
@@ -96,9 +96,11 @@ class Utf8 {
   }
 
   constexpr auto get_view() const -> Core::View::Bytes { return bytes; }
+
   // Counts Unicode scalars on demand. This is neither a byte count nor a count
   // of displayed characters. Leaving it uncached keeps Utf8 the size of Bytes.
   constexpr auto get_size() const -> Count {
+
     // Validation guarantees one leading byte per scalar, so counting bytes
     // without the 10 prefix avoids decoding their values again.
     Count size = 0;
@@ -141,13 +143,14 @@ class Utf8 {
 // storage. Malformed text is a compile error rather than a runtime result.
 template <Perimortem::Core::View::NullTerminated::Literal source>
 consteval auto operator""_utf8() -> Perimortem::Serialization::Encodings::Utf8 {
-  constexpr auto decoded =
-      Perimortem::Serialization::Encodings::Utf8::decode(source.get_view());
+  constexpr auto decoded = Perimortem::Serialization::Encodings::Utf8::decode(source.get_view());
   static_assert(bool(decoded), "The _utf8 literal requires valid UTF-8.");
 
   const Perimortem::Serialization::Encodings::Utf8* selected = nullptr;
   const auto found = [&](const auto& text) { selected = &text; };
+
   const auto missing = [] {};
+
   decoded.visit(found, missing);
   return *selected;
 }

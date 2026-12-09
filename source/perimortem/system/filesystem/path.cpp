@@ -35,6 +35,7 @@ static constexpr auto is_separator(U8 value) -> Bool {
 }
 
 static auto valid_components(Perimortem::Core::View::Bytes source) -> Bool {
+
   // This is portable path syntax, not a host filename query. Colons could
   // select Windows streams, and dot navigation would require resolving the
   // location again after each append or detach.
@@ -52,7 +53,8 @@ static auto valid_components(Perimortem::Core::View::Bytes source) -> Bool {
 
     const auto component = source.slice(start, index - start);
     const Bool empty = component.is_empty();
-    if (empty || component == "."_view || component == ".."_view) {
+    const Bool navigation = component == "."_view || component == ".."_view;
+    if (empty || navigation) {
       return False;
     }
 
@@ -67,9 +69,8 @@ static auto valid_components(Perimortem::Core::View::Bytes source) -> Bool {
 // Captured anchors have a bounded spelling. Reject overflow instead of
 // retaining a truncated location that could select a different filesystem
 // object.
-static auto save_anchor(
-    Perimortem::Core::View::Bytes source,
-    Storage::Bytes<512>& destination) -> void {
+static auto save_anchor(Perimortem::Core::View::Bytes source, Storage::Bytes<512>& destination)
+    -> void {
   const Count capacity = destination.get_size();
   if (source.is_empty()) {
     return;
@@ -117,9 +118,8 @@ static auto save_anchor(
   }
 
   for (Count index = 0; index < size; ++index) {
-    output[prefix_size + index] = is_separator(source[index])
-                                      ? Filesystem::Path<>::native_separator
-                                      : source[index];
+    output[prefix_size + index] =
+        is_separator(source[index]) ? Filesystem::Path<>::native_separator : source[index];
   }
 
   output[prefix_size + size] = 0;
@@ -158,11 +158,9 @@ static auto save_anchor(
   destination[size] = 0;
 
 #endif
-
 }
 
-static auto get_directory(Perimortem::Core::View::Bytes source)
-    -> Perimortem::Core::View::Bytes {
+static auto get_directory(Perimortem::Core::View::Bytes source) -> Perimortem::Core::View::Bytes {
   for (Count index = source.get_size(); index > 0; --index) {
     if (source[index - 1] == Filesystem::Path<>::native_separator) {
       const Bool root = index == 1 || (index == 3 && source[1] == ':');
@@ -175,11 +173,9 @@ static auto get_directory(Perimortem::Core::View::Bytes source)
 
 #endif
 
-static auto get_text(const Storage::Bytes<512>& source)
-    -> Perimortem::Core::View::Bytes {
+static auto get_text(const Storage::Bytes<512>& source) -> Perimortem::Core::View::Bytes {
   return Perimortem::Core::View::NullTerminated(
-             Data::cast<const char>(source.get_view().get_data()),
-             source.get_size())
+             Data::cast<const char>(source.get_view().get_data()), source.get_size())
       .get_view();
 }
 
@@ -216,8 +212,7 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
   if (get_text(home).is_empty()) {
     const U32 drive_size = GetEnvironmentVariableA("HOMEDRIVE", data, capacity);
     if (drive_size > 0 && drive_size < capacity) {
-      size = GetEnvironmentVariableA(
-          "HOMEPATH", data + drive_size, capacity - drive_size);
+      size = GetEnvironmentVariableA("HOMEPATH", data + drive_size, capacity - drive_size);
       if (size > 0 && size < capacity - drive_size) {
         save_anchor(buffer.slice(0, drive_size + size), home);
       }
@@ -238,9 +233,8 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
   auto& executable_directory = anchors[4];
 
   Storage::Bytes<512> buffer;
-  const auto* current = getcwd(
-      Data::cast<char>(buffer.get_access().get_data()),
-      CppSize(buffer.get_size()));
+  const auto* current =
+      getcwd(Data::cast<char>(buffer.get_access().get_data()), CppSize(buffer.get_size()));
   if (current) {
     save_anchor(get_text(buffer), work);
   }
@@ -249,9 +243,7 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
 
   const char* temporary_path = getenv("TMPDIR");
   if (temporary_path && temporary_path[0] == '/') {
-    save_anchor(
-        Perimortem::Core::View::NullTerminated(temporary_path, 512).get_view(),
-        temporary);
+    save_anchor(Perimortem::Core::View::NullTerminated(temporary_path, 512).get_view(), temporary);
   }
 
   if (get_text(temporary).is_empty()) {
@@ -260,9 +252,7 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
 
   const char* home_path = getenv("HOME");
   if (home_path && home_path[0] == '/') {
-    save_anchor(
-        Perimortem::Core::View::NullTerminated(home_path, 512).get_view(),
-        home);
+    save_anchor(Perimortem::Core::View::NullTerminated(home_path, 512).get_view(), home);
   }
 
   if (get_text(home).is_empty()) {
@@ -272,9 +262,7 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
         geteuid(), &record, Data::cast<char>(buffer.get_access().get_data()),
         CppSize(buffer.get_size()), &selected);
     if (error == 0 && selected && record.pw_dir && record.pw_dir[0] == '/') {
-      save_anchor(
-          Perimortem::Core::View::NullTerminated(record.pw_dir, 512).get_view(),
-          home);
+      save_anchor(Perimortem::Core::View::NullTerminated(record.pw_dir, 512).get_view(), home);
     }
   }
 
@@ -284,9 +272,7 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
   const Count measured = Count(size);
   const Count capacity = buffer.get_size();
   if (size > 0 && measured < capacity) {
-    save_anchor(
-        get_directory(buffer.get_view().slice(0, Count(size))),
-        executable_directory);
+    save_anchor(get_directory(buffer.get_view().slice(0, Count(size))), executable_directory);
   }
 
 #endif
@@ -294,8 +280,8 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
   return anchors;
 }
 
-auto Filesystem::View::Path::get_anchor(U8 index)
-    -> Perimortem::Core::View::Bytes {
+auto Filesystem::View::Path::get_anchor(U8 index) -> Perimortem::Core::View::Bytes {
+
   // Keeping capture outside the owning template gives every allocator type
   // the same roots. First use avoids startup work for unused filesystem code.
   // Later working directory or environment changes do not retarget old Paths.
@@ -316,6 +302,7 @@ static auto trim_trailing_separators(Perimortem::Core::View::Bytes source)
 auto perimortem_filesystem_path_prepare(perimortem_view_bytes input)
     -> perimortem_filesystem_path_parts {
   const Perimortem::Core::View::Bytes source(input);
+
   // All supported prefixes have seven bytes before their separator. Bytes
   // indexing returns zero outside its range, so short inputs fail this check
   // before anchor capture or allocation is needed.
@@ -324,10 +311,11 @@ auto perimortem_filesystem_path_prepare(perimortem_view_bytes input)
   }
 
   const auto selected =
-      Storage::Table<U8, Filesystem::Path<>::anchor_prefixes>::find(
-          source.slice(0, 7));
+      Storage::Table<U8, Filesystem::Path<>::anchor_prefixes>::find(source.slice(0, 7));
   const auto found = [](const U8& index) { return index; };
+
   const auto missing = [] { return U8(-1); };
+
   const U8 index = selected.visit(found, missing);
   if (index == U8(-1)) {
     return {};
@@ -396,8 +384,8 @@ auto perimortem_filesystem_path_prepare_append(
   };
 
   const auto invalid = []() -> perimortem_filesystem_path_parts { return {}; };
-  return prepare_suffix(Perimortem::Core::View::Bytes(input))
-      .visit(selected, invalid);
+
+  return prepare_suffix(Perimortem::Core::View::Bytes(input)).visit(selected, invalid);
 }
 
 auto perimortem_filesystem_path_write(
@@ -414,8 +402,7 @@ auto perimortem_filesystem_path_write(
 
   const Count suffix_size = suffix.get_size();
   const Bool separator =
-      suffix_size != 0 &&
-      root[root_size - 1] != Filesystem::Path<>::native_separator;
+      suffix_size != 0 && root[root_size - 1] != Filesystem::Path<>::native_separator;
   const Count start = root_size + (separator ? Count(1) : Count(0));
   if (suffix_size >= capacity - start) {
     return {};
@@ -436,17 +423,14 @@ auto perimortem_filesystem_path_write(
 
   for (Count index = 0; index < suffix_size; ++index) {
     const U8 byte = suffix[index];
-    data[start + index] =
-        is_separator(byte) ? Filesystem::Path<>::native_separator : byte;
+    data[start + index] = is_separator(byte) ? Filesystem::Path<>::native_separator : byte;
   }
 
   data[start + suffix_size] = 0;
   return {destination.get_view().slice(0, start + suffix_size)};
 }
 
-static auto get_parent_size(
-    Perimortem::Core::View::Bytes location,
-    Count layers) -> Count {
+static auto get_parent_size(Perimortem::Core::View::Bytes location, Count layers) -> Count {
   const Count root_size = Filesystem::View::Path::get_root(location).get_size();
   Count size = location.get_size();
 
@@ -466,9 +450,8 @@ static auto get_parent_size(
   return size;
 }
 
-auto perimortem_filesystem_path_detach(
-    perimortem_access_bytes input,
-    Count layers) -> perimortem_filesystem_view_path {
+auto perimortem_filesystem_path_detach(perimortem_access_bytes input, Count layers)
+    -> perimortem_filesystem_view_path {
   Access::Bytes storage(input);
   if (storage.is_empty()) {
     return {};

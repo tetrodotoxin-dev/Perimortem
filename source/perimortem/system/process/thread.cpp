@@ -1,9 +1,10 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/system/process/thread.hpp"
 
 #ifdef TOOLCHAIN_WINDOWS
+
 #include <process.h>
 #include <sdkddkver.h>
 #include <windef.h>
@@ -12,12 +13,18 @@
 // GetLogicalProcessorInformationEx instead requires a variable sized buffer
 // and topology traversal for this query. The direct count is in winbase.h.
 #include <winbase.h>
+
 #else
+
 #include <pthread.h>
 #include <sched.h>
+
 #ifdef TOOLCHAIN_LINUX
+
 #include <unistd.h>
+
 #endif
+
 #endif
 
 #include "perimortem/core/data.hpp"
@@ -81,6 +88,7 @@ static auto set_system_thread_name(View::Bytes name) -> void {
   const Count byte_size = name.get_size();
   Count prefix_size = byte_size < 255 ? byte_size : Count(255);
   if (prefix_size < byte_size) {
+
     // Clipping may stop inside a scalar. Exclude that complete scalar so the
     // decoder can still validate the prefix used for the debugger's name.
     while (prefix_size > 0 && (name[prefix_size] & 0xC0) == 0x80) {
@@ -94,11 +102,10 @@ static auto set_system_thread_name(View::Bytes name) -> void {
   };
 
   const auto invalid = []() -> View::Vector<U16> { return {}; };
-  const auto encoded =
-      Encodings::Utf8::decode(name.slice(0, prefix_size)).visit(encode, invalid);
+
+  const auto encoded = Encodings::Utf8::decode(name.slice(0, prefix_size)).visit(encode, invalid);
   if (!encoded.is_empty()) {
-    SetThreadDescription(
-        GetCurrentThread(), Data::bit_cast<PCWSTR>(encoded.get_data()));
+    SetThreadDescription(GetCurrentThread(), Data::bit_cast<PCWSTR>(encoded.get_data()));
   }
 
 #elifdef TOOLCHAIN_LINUX
@@ -108,8 +115,7 @@ static auto set_system_thread_name(View::Bytes name) -> void {
   // a clipped prefix terminated.
   Storage::Bytes<16> native_name(name);
   native_name[15] = 0;
-  pthread_setname_np(
-      pthread_self(), Data::cast<char>(native_name.get_view().get_data()));
+  pthread_setname_np(pthread_self(), Data::cast<char>(native_name.get_view().get_data()));
 
 #endif
 }
@@ -145,8 +151,7 @@ class ThreadInitializer {
     const bool failed = result != 0;
     if (!failed) {
       Data::copy(
-          Data::cast<U8>(&handle), Data::cast<const U8>(&native_thread),
-          sizeof(native_thread));
+          Data::cast<U8>(&handle), Data::cast<const U8>(&native_thread), sizeof(native_thread));
     }
 
 #endif
@@ -158,8 +163,7 @@ class ThreadInitializer {
     // The acquire load pairs with `mark_initialized` after dispatch copies
     // every value held in this spawning frame. Construction cannot return
     // while the new thread still refers to the initializer.
-    while (Bool(__atomic_load_n(&initialized.value, __ATOMIC_ACQUIRE)) !=
-           True) {
+    while (Bool(__atomic_load_n(&initialized.value, __ATOMIC_ACQUIRE)) != True) {
       yield_thread();
     }
 
@@ -202,8 +206,7 @@ class ThreadInitializer {
     // Completion uses the callback's current diagnostic policy because a
     // thread can deliberately replace the inherited sink while it runs.
     {
-      Diagnostics::Message<64> completion_message(
-          Diagnostics::Log::Level::Debug);
+      Diagnostics::Message<64> completion_message(Diagnostics::Log::Level::Debug);
       completion_message << "Process::Thread completed."_view;
     }
 
@@ -219,8 +222,7 @@ class ThreadInitializer {
   Bool started = False;
 };
 
-Process::Thread::Thread(Thread&& source)
-    : handle(source.handle), active(source.active) {
+Process::Thread::Thread(Thread&& source) : handle(source.handle), active(source.active) {
   source.handle = 0;
   source.active = False;
 }
@@ -284,9 +286,7 @@ auto Process::Thread::join() -> void {
 #else
 
   pthread_t native_thread;
-  Data::copy(
-      Data::cast<U8>(&native_thread), Data::cast<const U8>(&handle),
-      sizeof(native_thread));
+  Data::copy(Data::cast<U8>(&native_thread), Data::cast<const U8>(&handle), sizeof(native_thread));
 
   const S32 join_error = pthread_join(native_thread, nullptr);
   const Bool joined = join_error == 0;
@@ -300,12 +300,11 @@ auto Process::Thread::join() -> void {
   if (!joined) {
     Storage::Bytes<320> diagnostic;
     Writer::Textual message(diagnostic);
-    message
-        << "Process::Thread cannot guarantee its callback stopped after the "
-           "native join failed. Terminating before caller context can become "
-           "inaccessible. Check for native handle corruption or concurrent "
-           "join calls. error="_view
-        << join_error;
+    message << "Process::Thread cannot guarantee its callback stopped after the "
+               "native join failed. Terminating before caller context can become "
+               "inaccessible. Check for native handle corruption or concurrent "
+               "join calls. error="_view
+            << join_error;
     Diagnostics::Log::fatal(diagnostic.slice(0, message.get_location()));
   }
 

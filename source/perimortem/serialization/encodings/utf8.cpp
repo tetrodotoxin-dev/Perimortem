@@ -28,6 +28,7 @@ static auto next(View::Bytes source, Count& index) -> U32 {
   }
 
   for (Count tail = 0; tail < tails; ++tail) {
+
     // Strip each 10 prefix and concatenate its six payload bits after the
     // leading byte's payload. Validation already established the byte count.
     value = (value << 6) | (source[index++] & 0x3F);
@@ -47,8 +48,7 @@ static auto utf16_size(View::Bytes source) -> Count {
   return size;
 }
 
-auto Encodings::Utf8::utf8_size(View::Vector<U16> source)
-    -> Storage::Option<Count> {
+auto Encodings::Utf8::utf8_size(View::Vector<U16> source) -> Storage::Option<Count> {
   Count size = 0;
   Count index = 0;
   while (index < source.get_size()) {
@@ -89,8 +89,8 @@ auto Encodings::Utf8::utf8_size(View::Vector<U16> source)
   return size;
 }
 
-auto Encodings::Utf8::to_utf16(Allocator::Arena& arena) const
-    -> View::Vector<U16> {
+auto Encodings::Utf8::to_utf16(Allocator::Arena& arena) const -> View::Vector<U16> {
+
   // Measure before reserving so the Arena needs one complete allocation and
   // no growth copies. Utf8 is already validated, so emission cannot fail.
   const Count size = utf16_size(bytes);
@@ -109,6 +109,7 @@ auto Encodings::Utf8::to_utf16(Allocator::Arena& arena) const
     if (value <= 0xFFFF) {
       data[output++] = U16(value);
     } else {
+
       // Removing 0x10000 leaves twenty bits, split
       // between a high surrogate and a low surrogate in that order.
       const U32 supplementary = value - 0x10000;
@@ -123,9 +124,8 @@ auto Encodings::Utf8::to_utf16(Allocator::Arena& arena) const
   return destination.get_view().slice(0, size);
 }
 
-auto Encodings::Utf8::from_utf16(
-    View::Vector<U16> source,
-    Access::Bytes destination) -> Storage::Result<Utf8, Failure> {
+auto Encodings::Utf8::from_utf16(View::Vector<U16> source, Access::Bytes destination)
+    -> Storage::Result<Utf8, Failure> {
   const auto convert = [&](Count size) -> Storage::Result<Utf8, Failure> {
     if (size == 0) {
       return Utf8(View::Bytes());
@@ -140,6 +140,7 @@ auto Encodings::Utf8::from_utf16(
     U8* data = destination.get_data();
     while (input < source.get_size()) {
       U32 value = source[input++];
+
       // The size pass validated every surrogate pair before writing began, so
       // this pass can consume the second half without another check.
       if (value >= 0xD800 && value <= 0xDBFF) {
@@ -169,9 +170,7 @@ auto Encodings::Utf8::from_utf16(
     return Utf8(destination.get_view().slice(0, size));
   };
 
-  const auto failed = []() -> Storage::Result<Utf8, Failure> {
-    return Failure::InvalidUtf16;
-  };
+  const auto failed = []() -> Storage::Result<Utf8, Failure> { return Failure::InvalidUtf16; };
 
   // Validate every pair and the complete size before changing caller storage.
   // The second pass then writes directly, leaving output untouched on either

@@ -39,6 +39,7 @@ class Library {
   // Explicit private construction prevents conversion from an arbitrary
   // pointer and keeps loader failure in the returned Result.
   explicit Library(void* handle) : handle(handle) {}
+
   void* handle;
 };
 

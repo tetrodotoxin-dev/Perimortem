@@ -1,9 +1,7 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/storage/vector.hpp"
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
@@ -17,6 +15,7 @@
 #include "perimortem/memory/managed/vector.hpp"
 #include "perimortem/memory/thread/vector.hpp"
 #include "perimortem/system/process/thread.hpp"
+#include "toolchain/validation/test.hpp"
 #include "validation/tests/memory/arena_retained_value.hpp"
 #include "validation/tests/memory/global_allocation_value.hpp"
 
@@ -29,13 +28,14 @@ using namespace Toolchain::Validation;
 static_assert(__is_constructible(Thread::Vector<U32>));
 static_assert(__is_constructible(Thread::Vector<U32>, View::Vector<U32>));
 static_assert(
-    sizeof(Thread::Vector<U32>) ==
-    Data::align<alignof(Count)>(sizeof(U32*)) + sizeof(Count) * 2);
-static_assert([] {
+    sizeof(Thread::Vector<U32>) == Data::align<alignof(Count)>(sizeof(U32*)) + sizeof(Count) * 2);
+constexpr auto empty_thread_vector = [] {
   Thread::Vector<U32> values;
   return values.is_empty() && values.get_capacity() == 0 &&
          values.get_access().get_data() == nullptr;
-}());
+};
+
+static_assert(empty_thread_vector());
 
 static Harness ThreadVector = {
   .name = "Thread::Vector",
@@ -45,10 +45,9 @@ static Harness ThreadVector = {
 // Vector capability. The factories supply each policy's construction
 // requirements so every wrapper runs the same capability contract.
 template <typename reserve_type, typename view_type>
-static auto check_vector_contract(
-    reserve_type reserve,
-    view_type from_view,
-    Test::TestResult& result) -> void {
+static auto
+    check_vector_contract(reserve_type reserve, view_type from_view, Test::TestResult& result)
+        -> void {
   auto empty = reserve(0);
   EXPECT(empty.is_empty());
   EXPECT_EQ(empty.get_capacity(), Count(0));
@@ -99,6 +98,7 @@ static auto check_vector_contract(
   check_reserved(reserved_access);
 
   U32 source[] = {4, 8, 16};
+
   auto values = from_view(View::Vector<U32>(source));
   EXPECT_EQ(values.get_size(), Count(3));
   EXPECT_EQ(values.get_access().get_data()[0], U32(4));
@@ -147,10 +147,8 @@ static auto check_vector_contract(
   concatenated.concat(concatenated.get_view().slice(0, 3));
   EXPECT_EQ(concatenated.get_size(), concatenated_size + 3);
   EXPECT_EQ(concatenated.get_access().get_data()[concatenated_size], U32(4));
-  EXPECT_EQ(
-      concatenated.get_access().get_data()[concatenated_size + 1], U32(8));
-  EXPECT_EQ(
-      concatenated.get_access().get_data()[concatenated_size + 2], U32(16));
+  EXPECT_EQ(concatenated.get_access().get_data()[concatenated_size + 1], U32(8));
+  EXPECT_EQ(concatenated.get_access().get_data()[concatenated_size + 2], U32(16));
   EXPECT(concatenated.get_access().get_data() != concatenated_allocation);
 
   auto unordered = from_view(View::Vector<U32>(source));
@@ -212,11 +210,20 @@ static auto check_vector_contract(
 
   static_assert(__is_same(decltype(values[0]), Storage::Option<U32&>));
   ASSERT(values[0]);
-  values[0].visit([](U32& value) { value = 84; }, []() {});
+
+  auto replace_first = [](U32& value) { value = 84; };
+
+  auto missing_replace_first = []() {};
+
+  values[0].visit(replace_first, missing_replace_first);
 
   const auto& fixed = values;
   static_assert(__is_same(decltype(fixed[0]), Storage::Option<const U32&>));
-  fixed[0].visit([&](U32 value) { EXPECT_EQ(value, U32(84)); }, []() {});
+  auto check_fixed = [&](U32 value) { EXPECT_EQ(value, U32(84)); };
+
+  auto missing_fixed = []() {};
+
+  fixed[0].visit(check_fixed, missing_fixed);
   EXPECT(!fixed[3]);
 
   values.resize(0);
@@ -293,6 +300,7 @@ static constexpr bool supports_retain =
 class ConstructedValue {
  public:
   ConstructedValue() : value(42) {}
+
   U32 value;
 };
 
@@ -329,10 +337,11 @@ VALIDATION_TEST(ThreadVector, capability_contract) {
   EXPECT(empty.is_empty());
   EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
 
-  check_vector_contract(
-      [](Count capacity) { return Thread::Vector<U32>(capacity); },
-      [](View::Vector<U32> values) { return Thread::Vector<U32>(values); },
-      result);
+  auto reserve = [](Count capacity) { return Thread::Vector<U32>(capacity); };
+
+  auto from_view = [](View::Vector<U32> values) { return Thread::Vector<U32>(values); };
+
+  check_vector_contract(reserve, from_view, result);
 }
 
 VALIDATION_TEST(ThreadVector, move_assignment) {
@@ -351,7 +360,9 @@ class ResizeValue {
   inline static Count instances = 0;
 
   ResizeValue() { ++instances; }
+
   ResizeValue(const ResizeValue& rhs) : value(rhs.value) { ++instances; }
+
   ~ResizeValue() { --instances; }
 
   U32 value = 42;
@@ -403,9 +414,7 @@ VALIDATION_TEST(ThreadVector, self_move_assignment) {
 template <bool copyable>
 class RelocationValue {
  public:
-  RelocationValue(U32 value, U32& owners) : value(value), owners(&owners) {
-    ++owners;
-  }
+  RelocationValue(U32 value, U32& owners) : value(value), owners(&owners) { ++owners; }
 
   RelocationValue(const RelocationValue& other)
     requires(copyable)
@@ -462,15 +471,12 @@ static auto check_removal_lifetimes(Test::TestResult& result) -> void {
       EXPECT(remove(1));
       EXPECT_EQ(values.get_size(), Count(3));
       EXPECT_EQ(values.get_access().get_data()[0].value, U32(0));
-      EXPECT_EQ(
-          values.get_access().get_data()[1].value, stable ? U32(2) : U32(3));
-      EXPECT_EQ(
-          values.get_access().get_data()[2].value, stable ? U32(3) : U32(2));
+      EXPECT_EQ(values.get_access().get_data()[1].value, stable ? U32(2) : U32(3));
+      EXPECT_EQ(values.get_access().get_data()[2].value, stable ? U32(3) : U32(2));
       EXPECT_EQ(owners[1], U32(0));
       for (Count index = 0; index < values.get_size(); ++index) {
         EXPECT(
-            values.get_access().get_data()[index].location ==
-            &values.get_view().get_data()[index]);
+            values.get_access().get_data()[index].location == &values.get_view().get_data()[index]);
         EXPECT_EQ(owners[values.get_access().get_data()[index].value], U32(1));
       }
 
@@ -481,8 +487,7 @@ static auto check_removal_lifetimes(Test::TestResult& result) -> void {
       EXPECT_EQ(owners[0], U32(0));
       for (Count index = 0; index < values.get_size(); ++index) {
         EXPECT(
-            values.get_access().get_data()[index].location ==
-            &values.get_view().get_data()[index]);
+            values.get_access().get_data()[index].location == &values.get_view().get_data()[index]);
         EXPECT_EQ(owners[values.get_access().get_data()[index].value], U32(1));
       }
 
@@ -535,8 +540,7 @@ static auto check_retain_lifetimes(Test::TestResult& result) -> void {
     for (Count index = 0; index < values.get_size(); index++) {
       EXPECT_EQ(values.get_access().get_data()[index].value, U32(index + 1));
       EXPECT(
-          values.get_access().get_data()[index].location ==
-          &values.get_view().get_data()[index]);
+          values.get_access().get_data()[index].location == &values.get_view().get_data()[index]);
       EXPECT_EQ(owners[index + 1], U32(1));
     }
 
@@ -577,10 +581,9 @@ class MoveOnlyReleaseValue {
   // The fixture records one exact destructor count. A U32 reference must not
   // implicitly construct MoveOnlyReleaseValue and add an unrelated destruction.
   explicit MoveOnlyReleaseValue(U32& releases) : releases(&releases) {}
+
   MoveOnlyReleaseValue(const MoveOnlyReleaseValue&) = delete;
-  MoveOnlyReleaseValue(MoveOnlyReleaseValue&& other) {
-    Data::swap(releases, other.releases);
-  }
+  MoveOnlyReleaseValue(MoveOnlyReleaseValue&& other) { Data::swap(releases, other.releases); }
 
   ~MoveOnlyReleaseValue() {
     if (releases) {
@@ -594,6 +597,7 @@ class MoveOnlyReleaseValue {
 
 VALIDATION_TEST(ThreadVector, move_only) {
   U32 releases[64] = {};
+
   {
     Thread::Vector<MoveOnlyReleaseValue> values;
     for (U32 index = 0; index < 64; ++index) {
@@ -621,8 +625,7 @@ VALIDATION_TEST(ThreadVector, insertion_alias) {
   }
 
   const Count copies_before_insert = counts.copies;
-  EXPECT_EQ(
-      *values.insert(values.get_access().get_data()[0]).get_data(), U32(42));
+  EXPECT_EQ(*values.insert(values.get_access().get_data()[0]).get_data(), U32(42));
   EXPECT_EQ(*values.get_access().get_data()[0].get_data(), U32(42));
   EXPECT_EQ(counts.copies, copies_before_insert + 1);
 
@@ -631,9 +634,7 @@ VALIDATION_TEST(ThreadVector, insertion_alias) {
   }
 
   const Count copies_before_move_insert = counts.copies;
-  EXPECT_EQ(
-      *values.insert(Data::take(values.get_access().get_data()[0])).get_data(),
-      U32(42));
+  EXPECT_EQ(*values.insert(Data::take(values.get_access().get_data()[0])).get_data(), U32(42));
   EXPECT(values.get_access().get_data()[0].get_data() == nullptr);
   EXPECT_EQ(counts.copies, copies_before_move_insert);
   EXPECT(counts.moves > values.get_size());
@@ -663,15 +664,17 @@ static_assert(__is_constructible(Global::Vector<U32>, View::Vector<U32>));
 template <typename type>
 static constexpr bool supports_global_forgetful_resize =
     requires(Global::Vector<type>& values) { values.forgetful_resize(1); };
+
 static_assert(supports_global_forgetful_resize<U32>);
 static_assert(
-    sizeof(Global::Vector<U32>) ==
-    Data::align<alignof(Count)>(sizeof(U32*)) + sizeof(Count) * 2);
-static_assert([] {
+    sizeof(Global::Vector<U32>) == Data::align<alignof(Count)>(sizeof(U32*)) + sizeof(Count) * 2);
+constexpr auto empty_global_vector = [] {
   Global::Vector<U32> values;
   return values.is_empty() && values.get_capacity() == 0 &&
          values.get_access().get_data() == nullptr;
-}());
+};
+
+static_assert(empty_global_vector());
 
 static Harness GlobalVector = {
   .name = "Global::Vector",
@@ -698,19 +701,20 @@ static auto create_global_resources(void*) -> void {
 }
 
 VALIDATION_TEST(GlobalVector, capability_contract) {
-  check_vector_contract(
-      [](Count capacity) { return Global::Vector<U32>(capacity); },
-      [](View::Vector<U32> values) { return Global::Vector<U32>(values); },
-      result);
+  auto reserve = [](Count capacity) { return Global::Vector<U32>(capacity); };
+
+  auto from_view = [](View::Vector<U32> values) { return Global::Vector<U32>(values); };
+
+  check_vector_contract(reserve, from_view, result);
 }
 
 VALIDATION_TEST(GlobalVector, cross_thread_transfer) {
-  auto started =
-      Process::Thread::start("global.vector"_view, create_global_vector);
-  started.visit(
-      [](Process::Thread& thread) { thread.join(); },
+  auto started = Process::Thread::start("global.vector"_view, create_global_vector);
+  auto value_visitor = [](Process::Thread& thread) { thread.join(); };
 
-      [&](Process::Thread::StartFailure) { EXPECT(false); });
+  auto error_visitor = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+  started.visit(value_visitor, error_visitor);
 
   EXPECT_EQ(transferred_values.get_size(), Count(2));
   EXPECT_EQ(transferred_values.get_access().get_data()[0], U32(4));
@@ -730,23 +734,19 @@ VALIDATION_TEST(GlobalVector, cross_thread_transfer) {
 VALIDATION_TEST(GlobalVector, resource_cross_thread_reallocation) {
   global_vector_counts = {};
 
-  auto started =
-      Process::Thread::start("global.resources"_view, create_global_resources);
-  started.visit(
-      [](Process::Thread& thread) { thread.join(); },
+  auto started = Process::Thread::start("global.resources"_view, create_global_resources);
+  auto value_visitor = [](Process::Thread& thread) { thread.join(); };
 
-      [&](Process::Thread::StartFailure) { EXPECT(false); });
+  auto error_visitor = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+  started.visit(value_visitor, error_visitor);
 
   EXPECT_EQ(transferred_resources.get_size(), Count(128));
   EXPECT_EQ(global_vector_counts.copies, Count(0));
   EXPECT(global_vector_counts.moves > transferred_resources.get_size());
   for (Count index = 0; index < transferred_resources.get_size(); index++) {
-    EXPECT_EQ(
-        transferred_resources.get_access().get_data()[index].get_value(),
-        U32(index));
-    EXPECT(transferred_resources.get_access()
-               .get_data()[index]
-               .has_valid_location());
+    EXPECT_EQ(transferred_resources.get_access().get_data()[index].get_value(), U32(index));
+    EXPECT(transferred_resources.get_access().get_data()[index].has_valid_location());
   }
 
   EXPECT(transferred_resources.remove(0));
@@ -757,15 +757,12 @@ VALIDATION_TEST(GlobalVector, resource_cross_thread_reallocation) {
   EXPECT_EQ(global_vector_counts.releases, Count(128));
 }
 
-static_assert(
-    __is_constructible(Managed::Vector<U32>, Allocator::Arena&, Count));
-static_assert(__is_constructible(
-    Managed::Vector<U32>,
-    Allocator::Arena&,
-    View::Vector<U32>));
+static_assert(__is_constructible(Managed::Vector<U32>, Allocator::Arena&, Count));
+static_assert(__is_constructible(Managed::Vector<U32>, Allocator::Arena&, View::Vector<U32>));
 template <typename type>
 static constexpr bool supports_managed_forgetful_resize =
     requires(Managed::Vector<type>& values) { values.forgetful_resize(1); };
+
 static_assert(supports_managed_forgetful_resize<U32>);
 
 static Harness ManagedVector = {
@@ -779,11 +776,12 @@ VALIDATION_TEST(ManagedVector, capability_contract) {
   EXPECT(empty.is_empty());
   EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
 
+  auto reserve = [&](Count capacity) { return Managed::Vector<U32>(arena, capacity); };
+
+  auto from_view = [&](View::Vector<U32> values) { return Managed::Vector<U32>(arena, values); };
+
   check_vector_contract(
-      [&](Count capacity) { return Managed::Vector<U32>(arena, capacity); },
-      [&](View::Vector<U32> values) {
-        return Managed::Vector<U32>(arena, values);
-      },
+      reserve, from_view,
 
       result);
 
@@ -794,6 +792,7 @@ VALIDATION_TEST(ManagedVector, capability_contract) {
 class MoveValue {
  public:
   MoveValue(Count& moves) : moves(&moves) {}
+
   MoveValue(const MoveValue&) = delete;
   MoveValue(MoveValue&& source) : moves(source.moves) {
     (*moves)++;
@@ -910,9 +909,7 @@ VALIDATION_TEST(ManagedVector, nested_values_use_destination_arena) {
   destination = source;
 
   ASSERT_EQ(destination.get_size(), Count(1));
-  EXPECT(
-      &destination.get_access().get_data()[0].get_arena() ==
-      &destination_arena);
+  EXPECT(&destination.get_access().get_data()[0].get_arena() == &destination_arena);
 
   source_arena.reset();
   EXPECT_EQ(destination.get_access().get_data()[0].get_view(), "nested"_view);
@@ -925,9 +922,7 @@ VALIDATION_TEST(ManagedVector, nested_insert_uses_destination_arena) {
   Managed::Vector<Managed::Bytes> destination(destination_arena);
 
   destination.insert(source);
-  EXPECT(
-      &destination.get_access().get_data()[0].get_arena() ==
-      &destination_arena);
+  EXPECT(&destination.get_access().get_data()[0].get_arena() == &destination_arena);
 
   source_arena.reset();
   EXPECT_EQ(destination.get_access().get_data()[0].get_view(), "nested"_view);
@@ -961,133 +956,142 @@ VALIDATION_TEST(ManagedVector, skips_destructors) {
 template <typename type>
 static constexpr bool supports_compile_forgetful_resize =
     requires(Compile::Vector<type>& values) { values.forgetful_resize(1); };
+
 static_assert(supports_compile_forgetful_resize<S32>);
-static_assert([] {
+constexpr auto forgetful_resize = [] {
   Compile::Vector<S32> values;
   values.insert(1);
   values.forgetful_resize(0);
-  return values.is_empty() && !values.get_access().get_data() &&
-         !values.get_capacity();
-}());
+  return values.is_empty() && !values.get_access().get_data() && !values.get_capacity();
+};
+
+static_assert(forgetful_resize());
 
 // Growth may move Object records but must leave their separate pointee
 // allocations intact. Schema compilation retains exactly this kind of
 // reference.
+constexpr auto growth_preserves_ownership = [] {
+  Compile::Vector<Compile::Object<S32>> values;
+
+  const S32* retained = values.insert(42).get_view().get_data();
+  for (S32 i = 0; i < 16; ++i) {
+    values.insert(i);
+  }
+
+  return values.get_access().get_data()[0].get_view().get_data() == retained && *retained == 42;
+};
+
 static_assert(
-    [] {
-      Compile::Vector<Compile::Object<S32>> values;
-
-      const S32* retained = values.insert(42).get_view().get_data();
-      for (S32 i = 0; i < 16; ++i) {
-        values.insert(i);
-      }
-
-      return values.get_access().get_data()[0].get_view().get_data() ==
-                 retained &&
-             *retained == 42;
-    }(),
+    growth_preserves_ownership(),
 
     "Vector growth moves its values without duplicating their ownership");
 
 // Removal must leave a live, reusable array slot because delete[] will later
 // destroy every capacity slot, including those outside the current size.
+constexpr auto removal_reuses_slots = [] {
+  Compile::Vector<Compile::Object<S32>> values;
+  values.insert(10);
+  values.insert(20);
+
+  const S32* retained = values.insert(30).get_view().get_data();
+  if (!values.remove(1)) {
+    return false;
+  }
+
+  if (values.get_access().get_data()[1].get_view().get_data() != retained) {
+    return false;
+  }
+
+  values.insert(40);
+  if (!values.remove_stable(0)) {
+    return false;
+  }
+
+  if (values.get_access().get_data()[0].get_view().get_data() != retained) {
+    return false;
+  }
+
+  return values.get_size() == 2 && *values.get_access().get_data()[0].get_view().get_data() == 30 &&
+         *values.get_access().get_data()[1].get_view().get_data() == 40 && !values.remove(2) &&
+         !values.remove_stable(2);
+};
+
 static_assert(
-    [] {
-      Compile::Vector<Compile::Object<S32>> values;
-      values.insert(10);
-      values.insert(20);
-
-      const S32* retained = values.insert(30).get_view().get_data();
-      if (!values.remove(1) ||
-          values.get_access().get_data()[1].get_view().get_data() != retained) {
-        return false;
-      }
-
-      values.insert(40);
-      if (!values.remove_stable(0) ||
-          values.get_access().get_data()[0].get_view().get_data() != retained) {
-        return false;
-      }
-
-      return values.get_size() == 2 &&
-             *values.get_access().get_data()[0].get_view().get_data() == 30 &&
-             *values.get_access().get_data()[1].get_view().get_data() == 40 &&
-             !values.remove(2) && !values.remove_stable(2);
-    }(),
+    removal_reuses_slots(),
 
     "Both removals preserve survivors and permit reuse without double "
     "destruction");
 
 // A requested size can exceed one doubling. Shrinking and regrowing inside
 // retained capacity must release old values and expose default new slots.
+constexpr auto large_resize = [] {
+  Compile::Vector<Compile::Object<S32>> values;
+  values.insert(42);
+
+  const auto* retained = values.get_access().get_data()[0].get_view().get_data();
+  values.resize(100);
+
+  values.get_access().get_data()[99] = Compile::Object<S32>(7);
+
+  auto* storage = values.get_access().get_data();
+  values.resize(1);
+  values.resize(100);
+
+  return values.get_capacity() >= 100 && values.get_access().get_data() == storage &&
+         values.get_access().get_data()[0].get_view().get_data() == retained &&
+         !values.get_access().get_data()[99].get_view().get_data();
+};
+
 static_assert(
-    [] {
-      Compile::Vector<Compile::Object<S32>> values;
-      values.insert(42);
-
-      const auto* retained =
-          values.get_access().get_data()[0].get_view().get_data();
-      values.resize(100);
-
-      values.get_access().get_data()[99] = Compile::Object<S32>(7);
-
-      auto* storage = values.get_access().get_data();
-      values.resize(1);
-      values.resize(100);
-
-      return values.get_capacity() >= 100 &&
-             values.get_access().get_data() == storage &&
-             values.get_access().get_data()[0].get_view().get_data() ==
-                 retained &&
-             !values.get_access().get_data()[99].get_view().get_data();
-    }(),
+    large_resize(),
 
     "Resize covers large requests and does not resurrect truncated values");
 
 // Retaining a subrange reuses the allocation and clips the requested count to
 // the available suffix. Every capacity slot remains valid for final deletion.
+constexpr auto retained_capacity = [] {
+  Compile::Vector<S32> values;
+  values.insert(10);
+  values.insert(20);
+  values.insert(30);
+  values.insert(40);
+
+  auto* storage = values.get_access().get_data();
+  const Count capacity = values.get_capacity();
+  values.retain(1, Count(-1));
+
+  return values.get_access().get_data() == storage && values.get_capacity() == capacity &&
+         values.get_size() == 3 && values.get_access().get_data()[0] == 20 &&
+         values.get_access().get_data()[1] == 30 && values.get_access().get_data()[2] == 40;
+};
+
 static_assert(
-    [] {
-      Compile::Vector<S32> values;
-      values.insert(10);
-      values.insert(20);
-      values.insert(30);
-      values.insert(40);
-
-      auto* storage = values.get_access().get_data();
-      const Count capacity = values.get_capacity();
-      values.retain(1, Count(-1));
-
-      return values.get_access().get_data() == storage &&
-             values.get_capacity() == capacity && values.get_size() == 3 &&
-             values.get_access().get_data()[0] == 20 &&
-             values.get_access().get_data()[1] == 30 &&
-             values.get_access().get_data()[2] == 40;
-    }(),
+    retained_capacity(),
 
     "Retain clips and reuses Compile storage");
 
+constexpr auto transfer_preserves_ownership = [] {
+  Compile::Vector<Compile::Object<S32>> source;
+  source.insert(42);
+
+  auto* retained = source.get_access().get_data();
+  Compile::Vector<Compile::Object<S32>> moved(Data::take(source));
+
+  auto& self = moved;
+  moved = Data::take(self);
+
+  Compile::Vector<Compile::Object<S32>> destination;
+  destination.insert(7);
+  destination = Data::take(moved);
+  source.insert(3);
+
+  return destination.get_access().get_data() == retained &&
+         *destination.get_access().get_data()[0].get_view().get_data() == 42 &&
+         !moved.get_access().get_data() && !moved.get_size() && !moved.get_capacity() &&
+         *source.get_access().get_data()[0].get_view().get_data() == 3;
+};
+
 static_assert(
-    [] {
-      Compile::Vector<Compile::Object<S32>> source;
-      source.insert(42);
-
-      auto* retained = source.get_access().get_data();
-      Compile::Vector<Compile::Object<S32>> moved(Data::take(source));
-
-      auto& self = moved;
-      moved = Data::take(self);
-      Compile::Vector<Compile::Object<S32>> destination;
-      destination.insert(7);
-      destination = Data::take(moved);
-      source.insert(3);
-
-      return destination.get_access().get_data() == retained &&
-             *destination.get_access().get_data()[0].get_view().get_data() ==
-                 42 &&
-             !moved.get_access().get_data() && !moved.get_size() &&
-             !moved.get_capacity() &&
-             *source.get_access().get_data()[0].get_view().get_data() == 3;
-    }(),
+    transfer_preserves_ownership(),
 
     "Vector moves transfer the buffer and leave reusable empty donors");

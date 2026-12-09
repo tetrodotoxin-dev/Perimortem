@@ -18,8 +18,7 @@ typedef struct perimortem_filesystem_path_parts {
 // Resolves a portable anchor and validates the suffix. The returned ranges let
 // callers choose output storage before the native spelling is written.
 C_LINKAGE EXPORTED(PERIMORTEM)
-perimortem_filesystem_path_parts perimortem_filesystem_path_prepare(
-    perimortem_view_bytes source);
+perimortem_filesystem_path_parts perimortem_filesystem_path_prepare(perimortem_view_bytes source);
 
 // Validates an append against an existing Path. Leading and trailing suffix
 // separators are ignored, and an empty suffix preserves the current location.

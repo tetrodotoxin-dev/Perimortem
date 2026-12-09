@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -30,9 +30,7 @@ class Matrix {
   using data_type = type;
 
   constexpr Matrix() = default;
-  constexpr Matrix(
-      Math::Size<U32, dimensions> source_size,
-      View::Vector<data_type> source) {
+  constexpr Matrix(Math::Size<U32, dimensions> source_size, View::Vector<data_type> source) {
     auto publish = [this, source_size, source](Count expected) {
       if (expected != source.get_size()) {
         return;
@@ -43,11 +41,11 @@ class Matrix {
     };
 
     auto reject = []() {};
+
     calculate_value_count(source_size).visit(publish, reject);
   }
 
-  constexpr auto operator[](Math::Point<S64, dimensions> point) const
-      -> data_type {
+  constexpr auto operator[](Math::Point<S64, dimensions> point) const -> data_type {
     Count index = 0;
     Count stride = 1;
     for (Count axis = 0; axis < dimensions; axis++) {
@@ -63,21 +61,19 @@ class Matrix {
     return values[index];
   }
 
-  constexpr auto get_size() const -> Math::Size<U32, dimensions> {
-    return size;
-  }
+  constexpr auto get_size() const -> Math::Size<U32, dimensions> { return size; }
 
   constexpr auto get_extent(Count axis) const -> U32 { return size[axis]; }
+
   constexpr auto get_value_count() const -> Count { return values.get_size(); }
-  constexpr auto get_values() const -> View::Vector<data_type> {
-    return values;
-  }
+
+  constexpr auto get_values() const -> View::Vector<data_type> { return values; }
 
   constexpr auto is_empty() const -> Bool { return size.is_empty(); }
 
  private:
-  static constexpr auto calculate_value_count(
-      Math::Size<U32, dimensions> source_size) -> Storage::Option<Count> {
+  static constexpr auto calculate_value_count(Math::Size<U32, dimensions> source_size)
+      -> Storage::Option<Count> {
     Count count = 1;
     for (Count axis = 0; axis < dimensions; axis++) {
       Count product;

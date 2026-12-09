@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
 
-#include "toolchain/toolchain.hpp"
-
 #include "perimortem/core/identity/uuid.hpp"
 #include "perimortem/core/storage/bytes.hpp"
+#include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Serialization::Formats {
 
@@ -47,7 +46,8 @@ class Uuid {
       return Core::Identity::Uuid();
     }
 
-    perimortem_uuid result{};
+    perimortem_uuid result = perimortem_uuid();
+
     for (Count index = 0; index < 16; index++) {
       result.high |= ascii_to_nibble(source[index]) << (60 - index * 4);
     }
@@ -71,7 +71,8 @@ class Uuid {
       return Core::Identity::Uuid();
     }
 
-    perimortem_uuid result{};
+    perimortem_uuid result = perimortem_uuid();
+
     for (Count index = 0; index < 8; index++) {
       result.high |= ascii_to_nibble(source[index]) << (60 - index * 4);
     }
@@ -117,8 +118,7 @@ class Uuid {
 
       if (source.get_size() == 36) {
         for (Count index = 0; index < source.get_size(); index++) {
-          const Bool separator =
-              index == 8 || index == 13 || index == 18 || index == 23;
+          const Bool separator = index == 8 || index == 13 || index == 18 || index == 23;
           if (separator ? source[index] != '-' : !is_hex(source[index])) {
             return False;
           }

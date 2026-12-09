@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -23,23 +23,29 @@ struct Range {
   }
 
   constexpr auto is_empty() const -> Bool { return size == 0; }
+
   constexpr auto is_valid() const -> Bool { return Bool(try_end()); }
+
   constexpr auto has_overlap(Range other) const -> Bool {
-    if (is_empty() || other.is_empty()) {
+    const Bool empty = is_empty();
+    const Bool other_empty = other.is_empty();
+    if (empty || other_empty) {
       return False;
     }
 
-    return try_end().visit(
-        [&](Count end) {
-          return other.try_end().visit(
-              [&](Count other_end) {
-                return Bool(start < other_end && other.start < end);
-              },
+    auto value_visitor = [&](Count end) {
+      auto value_visitor = [&](Count other_end) {
+        return Bool(start < other_end && other.start < end);
+      };
 
-              []() { return False; });
-        },
+      auto none_visitor = []() { return False; };
 
-        []() { return False; });
+      return other.try_end().visit(value_visitor, none_visitor);
+    };
+
+    auto none_visitor = []() { return False; };
+
+    return try_end().visit(value_visitor, none_visitor);
   }
 
   // Expands the interval to include `index` while preserving every index it
@@ -48,26 +54,27 @@ struct Range {
   // both bounds unchanged when the current interval or requested index is
   // invalid.
   constexpr auto include(Count index) -> Bool {
-    return try_end().visit(
-        [&](Count end) {
-          if (index == Count(-1)) {
-            return False;
-          }
+    auto value_visitor = [&](Count end) {
+      if (index == Count(-1)) {
+        return False;
+      }
 
-          if (is_empty()) {
-            start = index;
-            size = 1;
-          } else if (index < start) {
-            size = end - index;
-            start = index;
-          } else if (index >= end) {
-            size = index - start + 1;
-          }
+      if (is_empty()) {
+        start = index;
+        size = 1;
+      } else if (index < start) {
+        size = end - index;
+        start = index;
+      } else if (index >= end) {
+        size = index - start + 1;
+      }
 
-          return True;
-        },
+      return True;
+    };
 
-        []() { return False; });
+    auto none_visitor = []() { return False; };
+
+    return try_end().visit(value_visitor, none_visitor);
   }
 };
 

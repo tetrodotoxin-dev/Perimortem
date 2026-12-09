@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -21,9 +21,7 @@ class Vector final : public Container::Vector<type, Allocator::Array> {
  public:
   consteval Vector() = default;
 
-  consteval Vector(const Vector& rhs) {
-    Container::Vector<type, Allocator::Array>::copy_from(rhs);
-  }
+  consteval Vector(const Vector& rhs) { Container::Vector<type, Allocator::Array>::copy_from(rhs); }
 
   consteval Vector(Vector&& rhs) {
     Container::Vector<type, Allocator::Array>::take(Core::Data::take(rhs));
@@ -32,8 +30,7 @@ class Vector final : public Container::Vector<type, Allocator::Array> {
   constexpr ~Vector() = default;
 
   consteval auto insert(type value) -> type& {
-    return Container::Vector<type, Allocator::Array>::insert(
-        Core::Data::take(value));
+    return Container::Vector<type, Allocator::Array>::insert(Core::Data::take(value));
   }
 
   consteval auto operator=(const Vector& rhs) -> Vector& {

@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -37,41 +37,35 @@ class Vector final : public Container::Vector<type, Allocator::Managed> {
 
  public:
   Vector() = delete;
+
   // An Arena selects the allocation and value lifetime policy rather than
   // supplying values. Explicit construction prevents an Arena argument from
   // implicitly creating an empty Vector.
   constexpr explicit Vector(Allocator::Arena& selected_arena)
-      : Container::Vector<type, Allocator::Managed>(
-            Allocator::Managed(selected_arena)) {}
+      : Container::Vector<type, Allocator::Managed>(Allocator::Managed(selected_arena)) {}
 
   Vector(Allocator::Arena& selected_arena, Count reserved_capacity)
-      : Container::Vector<type, Allocator::Managed>(
-            Allocator::Managed(selected_arena)) {
-    Container::Vector<type, Allocator::Managed>::ensure_capacity(
-        reserved_capacity);
+      : Container::Vector<type, Allocator::Managed>(Allocator::Managed(selected_arena)) {
+    Container::Vector<type, Allocator::Managed>::ensure_capacity(reserved_capacity);
   }
 
   Vector(Allocator::Arena& selected_arena, Core::View::Vector<type> source)
-      : Container::Vector<type, Allocator::Managed>(
-            Allocator::Managed(selected_arena)) {
+      : Container::Vector<type, Allocator::Managed>(Allocator::Managed(selected_arena)) {
     Container::Vector<type, Allocator::Managed>::copy_from(source);
   }
 
   Vector(Allocator::Arena& selected_arena, const Vector& source)
-      : Container::Vector<type, Allocator::Managed>(
-            Allocator::Managed(selected_arena)) {
+      : Container::Vector<type, Allocator::Managed>(Allocator::Managed(selected_arena)) {
     Container::Vector<type, Allocator::Managed>::copy_from(source);
   }
 
   Vector(const Vector& rhs)
-      : Container::Vector<type, Allocator::Managed>(
-            Allocator::Managed(rhs.get_arena())) {
+      : Container::Vector<type, Allocator::Managed>(Allocator::Managed(rhs.get_arena())) {
     Container::Vector<type, Allocator::Managed>::copy_from(rhs);
   }
 
   constexpr Vector(Vector&& rhs)
-      : Container::Vector<type, Allocator::Managed>(
-            Allocator::Managed(rhs.get_arena())) {
+      : Container::Vector<type, Allocator::Managed>(Allocator::Managed(rhs.get_arena())) {
     Container::Vector<type, Allocator::Managed>::take(Core::Data::take(rhs));
   }
 
@@ -89,19 +83,18 @@ class Vector final : public Container::Vector<type, Allocator::Managed> {
   auto operator=(Core::View::Vector<type> source) -> Vector&
     requires(__is_constructible(type, const type&))
   {
+
     // Materialize every source value before detaching this block because
     // `source` may reference this Vector. Assignment preserves the selected
     // Arena.
     Vector replacement(get_arena(), source);
     Container::Vector<type, Allocator::Managed>::reset();
-    Container::Vector<type, Allocator::Managed>::take(
-        Core::Data::take(replacement));
+    Container::Vector<type, Allocator::Managed>::take(Core::Data::take(replacement));
     return *this;
   }
 
   constexpr auto get_arena() const -> Allocator::Arena& {
-    return Container::Vector<type, Allocator::Managed>::get_allocator()
-        .get_arena();
+    return Container::Vector<type, Allocator::Managed>::get_allocator().get_arena();
   }
 };
 

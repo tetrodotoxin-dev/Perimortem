@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -19,11 +19,11 @@ class Set final : public Container::Set<key_type, Allocator::Heap> {
 
  public:
   constexpr Set() = default;
+
   // Capacity construction allocates without creating keys. Explicit
   // construction prevents an integer from silently reserving storage.
   explicit Set(Count reserved_capacity) {
-    Container::Set<key_type, Allocator::Heap>::ensure_capacity(
-        reserved_capacity);
+    Container::Set<key_type, Allocator::Heap>::ensure_capacity(reserved_capacity);
   }
 
   Set(const Set& rhs)

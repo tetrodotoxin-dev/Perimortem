@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -19,11 +19,11 @@ class Map final : public Container::Map<key_type, value_type, Allocator::Heap> {
 
  public:
   constexpr Map() = default;
+
   // Capacity construction allocates without creating key value pairs. Explicit
   // construction prevents an integer from silently reserving storage.
   explicit Map(Count reserved_capacity) {
-    Container::Map<key_type, value_type, Allocator::Heap>::ensure_capacity(
-        reserved_capacity);
+    Container::Map<key_type, value_type, Allocator::Heap>::ensure_capacity(reserved_capacity);
   }
 
   Map(const Map& rhs)
@@ -35,8 +35,7 @@ class Map final : public Container::Map<key_type, value_type, Allocator::Heap> {
   }
 
   constexpr Map(Map&& rhs) {
-    Container::Map<key_type, value_type, Allocator::Heap>::take(
-        Core::Data::take(rhs));
+    Container::Map<key_type, value_type, Allocator::Heap>::take(Core::Data::take(rhs));
   }
 
   constexpr ~Map() = default;
@@ -57,8 +56,7 @@ class Map final : public Container::Map<key_type, value_type, Allocator::Heap> {
   auto operator=(Map&& rhs) -> Map& {
     if (this != &rhs) {
       Container::Map<key_type, value_type, Allocator::Heap>::reset_storage();
-      Container::Map<key_type, value_type, Allocator::Heap>::take(
-          Core::Data::take(rhs));
+      Container::Map<key_type, value_type, Allocator::Heap>::take(Core::Data::take(rhs));
     }
 
     return *this;

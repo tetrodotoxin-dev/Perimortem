@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -51,7 +51,9 @@ class NullTerminated {
     consteval operator View::Bytes() const { return get_view(); }
 
     consteval auto get_size() const -> Count { return size_including_null - 1; }
+
     consteval auto get_data() const -> const U8* { return content; }
+
     consteval auto get_view() const -> const View::Bytes {
       if constexpr (size_including_null == 1) {
         return View::Bytes();
@@ -71,13 +73,11 @@ class NullTerminated {
 // Produces a compile time View containing every authored literal byte except
 // C++'s implicit final terminator. Authored null bytes remain in the View.
 template <Perimortem::Core::View::NullTerminated::Literal c_string>
-consteval const Perimortem::Core::View::Bytes operator""_view() {
+consteval auto operator""_view() -> const Perimortem::Core::View::Bytes {
   return c_string.get_view();
 }
 
 template <Perimortem::Core::View::NullTerminated::Literal c_string>
-consteval const Perimortem::Core::Storage::Bytes<c_string.get_size()>
-    operator""_bytes() {
-  return Perimortem::Core::Storage::Bytes<c_string.get_size()>(
-      c_string.get_view());
+consteval auto operator""_bytes() -> const Perimortem::Core::Storage::Bytes<c_string.get_size()> {
+  return Perimortem::Core::Storage::Bytes<c_string.get_size()>(c_string.get_view());
 }

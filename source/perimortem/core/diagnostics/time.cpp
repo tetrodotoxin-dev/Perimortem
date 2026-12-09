@@ -1,13 +1,17 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/diagnostics/time.hpp"
 
 #ifdef TOOLCHAIN_WINDOWS
+
 #include <profileapi.h>
 #include <sdkddkver.h>
+
 #else
+
 #include <time.h>
+
 #endif
 
 using namespace Perimortem::Core;
@@ -28,11 +32,13 @@ auto Diagnostics::Time::now() -> Diagnostics::Time {
   //
   // Run a single static check to get the value once and then cache it across
   // threads.
-  static U64 tick_rate = []() {
+  auto callback = []() {
     LARGE_INTEGER frequency;
     QueryPerformanceFrequency(&frequency);
     return U64(frequency.QuadPart);
-  }();
+  };
+
+  static U64 tick_rate = callback();
 
   // Scale the whole seconds and remaining ticks separately. Multiplying the
   // complete performance counter by one billion would overflow after a long
@@ -49,8 +55,7 @@ auto Diagnostics::Time::now() -> Diagnostics::Time {
 
   timespec stamp;
   clock_gettime(CLOCK_MONOTONIC, &stamp);
-  return from_nanoseconds(
-      U64(stamp.tv_sec) * nanoseconds_per_second + U64(stamp.tv_nsec));
+  return from_nanoseconds(U64(stamp.tv_sec) * nanoseconds_per_second + U64(stamp.tv_nsec));
 
 #endif
 }

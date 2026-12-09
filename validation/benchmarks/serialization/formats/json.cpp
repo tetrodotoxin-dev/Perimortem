@@ -1,8 +1,5 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
-
-#include "toolchain/toolchain.hpp"
-#include "toolchain/validation/benchmark.hpp"
 
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
@@ -13,6 +10,8 @@
 #include "perimortem/serialization/formats/json/node.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
+#include "toolchain/toolchain.hpp"
+#include "toolchain/validation/benchmark.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -28,8 +27,7 @@ static Storage::Bytes<1 << 15> json_data;
 static Writer::Textual json_text(json_data);
 
 static auto reject_json() -> void {
-  Diagnostics::Log::fatal(
-      "JSON benchmark input does not match Perimortem's parser profile."_view);
+  Diagnostics::Log::fatal("JSON benchmark input does not match Perimortem's parser profile."_view);
 }
 
 static auto load_json(View::Bytes source_path) -> void {
@@ -39,15 +37,16 @@ static auto load_json(View::Bytes source_path) -> void {
   auto path = Filesystem::Path<>::decode(location.get_view());
   const auto load_source = [](const Filesystem::Path<>& selected) {
     auto source = Filesystem::File::read(selected);
-    source.visit(
-        [](const Global::Bytes& contents) {
-          json_text.set_pointer(0);
-          json_text << contents;
-        },
+    auto value_visitor = [](const Global::Bytes& contents) {
+      json_text.set_pointer(0);
+      json_text << contents;
+    };
 
-        [] {
-          Diagnostics::Log::fatal("Unable to load JSON benchmark source."_view);
-        });
+    auto none_visitor = [] {
+      Diagnostics::Log::fatal("Unable to load JSON benchmark source."_view);
+    };
+
+    source.visit(value_visitor, none_visitor);
   };
 
   const auto invalid_path = [] {
@@ -78,8 +77,7 @@ VALIDATION_BENCHMARK(JsonBlueprint, blueprint_x1024) {
       {"result"_view, Formats::Json::Blueprint::object(result_members)},
     };
 
-    Formats::Json::Node node =
-        Formats::Json::Blueprint::object(members).construct(arena);
+    Formats::Json::Node node = Formats::Json::Blueprint::object(members).construct(arena);
 
     size += node.get_size();
     arena.reset();
@@ -97,9 +95,7 @@ static Harness JsonSmall = {
 
 VALIDATION_BENCHMARK(JsonSmall, small_x1024) {
   Count size = 0;
-  const auto consume = [&size](const Formats::Json::Node& node) {
-    size += node.get_size();
-  };
+  const auto consume = [&size](const Formats::Json::Node& node) { size += node.get_size(); };
 
   Allocator::Arena arena;
   for (Count i = 0; i < json_batch; i++) {
@@ -117,9 +113,7 @@ static Harness JsonTokenizeRpc = {
 
 VALIDATION_BENCHMARK(JsonTokenizeRpc, tokenize_rpc_x1024) {
   Count size = 0;
-  const auto consume = [&size](const Formats::Json::Node& node) {
-    size += node.get_size();
-  };
+  const auto consume = [&size](const Formats::Json::Node& node) { size += node.get_size(); };
 
   Allocator::Arena arena;
   for (Count i = 0; i < json_batch; i++) {
@@ -137,9 +131,7 @@ static Harness JsonInitRpc = {
 
 VALIDATION_BENCHMARK(JsonInitRpc, jsonrpc_init_x1024) {
   Count size = 0;
-  const auto consume = [&size](const Formats::Json::Node& node) {
-    size += node.get_size();
-  };
+  const auto consume = [&size](const Formats::Json::Node& node) { size += node.get_size(); };
 
   Allocator::Arena arena;
   for (Count i = 0; i < json_batch; i++) {

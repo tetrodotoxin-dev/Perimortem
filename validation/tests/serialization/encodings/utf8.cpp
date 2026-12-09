@@ -1,11 +1,10 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/serialization/encodings/utf8.hpp"
 
-#include "toolchain/validation/test.hpp"
-
 #include "perimortem/core/view/null_terminated.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -37,9 +36,8 @@ VALIDATION_TEST(SerializationUtf8, literal) {
 
 // Independent encoded fixtures cover all scalar widths, embedded zero, a BOM
 // and the maximum scalar without deriving expected output from the codec.
-static constexpr U8 utf8_bytes[] = {'A',  0,    0xC2, 0xA2, 0xE2, 0x82,
-                                    0xAC, 0xF0, 0x9F, 0x90, 0xA1, 0xEF,
-                                    0xBB, 0xBF, 0xF4, 0x8F, 0xBF, 0xBF};
+static constexpr U8 utf8_bytes[] = {'A',  0,    0xC2, 0xA2, 0xE2, 0x82, 0xAC, 0xF0, 0x9F,
+                                    0x90, 0xA1, 0xEF, 0xBB, 0xBF, 0xF4, 0x8F, 0xBF, 0xBF};
 
 static constexpr U16 utf16_units[] = {'A',    0,      0x00A2, 0x20AC, 0xD83D,
                                       0xDC21, 0xFEFF, 0xDBFF, 0xDFFF};
@@ -54,6 +52,7 @@ VALIDATION_TEST(SerializationUtf8, view) {
   };
 
   const auto failed = [&] { EXPECT(False); };
+
   Encodings::Utf8::decode(bytes).visit(inspect, failed);
 }
 
@@ -67,11 +66,10 @@ VALIDATION_TEST(SerializationUtf8, empty) {
   };
 
   const auto failed = [&] { EXPECT(False); };
+
   Encodings::Utf8::decode({}).visit(inspect, failed);
 
-  const auto conversion_failed = [&](Encodings::Utf8::Failure) {
-    EXPECT(False);
-  };
+  const auto conversion_failed = [&](Encodings::Utf8::Failure) { EXPECT(False); };
 
   Encodings::Utf8::from_utf16({}, {}).visit(inspect, conversion_failed);
 }
@@ -79,11 +77,10 @@ VALIDATION_TEST(SerializationUtf8, empty) {
 VALIDATION_TEST(SerializationUtf8, utf16) {
   Allocator::Arena arena;
   View::Vector<U16> encoded;
-  const auto convert = [&](const Encodings::Utf8& text) {
-    encoded = text.to_utf16(arena);
-  };
+  const auto convert = [&](const Encodings::Utf8& text) { encoded = text.to_utf16(arena); };
 
   const auto failed = [&] { EXPECT(False); };
+
   Encodings::Utf8::decode(View::Bytes(utf8_bytes)).visit(convert, failed);
   ASSERT_EQ(encoded.get_size(), Count(9));
   for (Count index = 0; index < encoded.get_size(); ++index) {
@@ -95,6 +92,7 @@ VALIDATION_TEST(SerializationUtf8, utf16) {
 
 VALIDATION_TEST(SerializationUtf8, utf8) {
   U8 destination[sizeof(utf8_bytes) + 1] = {};
+
   destination[sizeof(utf8_bytes)] = 0xA5;
 
   View::Bytes decoded;
@@ -105,18 +103,17 @@ VALIDATION_TEST(SerializationUtf8, utf8) {
   };
 
   const auto failed = [&](Encodings::Utf8::Failure) { EXPECT(False); };
+
   const View::Vector<U16> source(utf16_units);
-  Encodings::Utf8::from_utf16(source, Access::Bytes(destination))
-      .visit(retain, failed);
+  Encodings::Utf8::from_utf16(source, Access::Bytes(destination)).visit(retain, failed);
   ASSERT_EQ(decoded.get_size(), Count(sizeof(utf8_bytes)));
   EXPECT_EQ(decoded, View::Bytes(utf8_bytes));
   EXPECT_EQ(destination[sizeof(utf8_bytes)], U8(0xA5));
 
-  const auto inspect_size = [&](Count size) {
-    EXPECT_EQ(size, Count(sizeof(utf8_bytes)));
-  };
+  const auto inspect_size = [&](Count size) { EXPECT_EQ(size, Count(sizeof(utf8_bytes))); };
 
   const auto invalid_size = [&] { EXPECT(False); };
+
   Encodings::Utf8::utf8_size(source).visit(inspect_size, invalid_size);
 }
 
@@ -139,12 +136,14 @@ VALIDATION_TEST(SerializationUtf8, invalid_utf8) {
 }
 
 VALIDATION_TEST(SerializationUtf8, invalid_utf16) {
-  constexpr U16 invalid[][2] = {
-    {0xD800, 0}, {0xDC00, 0}, {0xD800, 'A'}, {'A', 0xD800}};
+  constexpr U16 invalid[][2] = {{0xD800, 0}, {0xDC00, 0}, {0xD800, 'A'}, {'A', 0xD800}};
 
   constexpr Count sizes[] = {1, 1, 2, 2};
+
   U8 destination[8] = {0xA5};
+
   const auto unexpected = [&](const Encodings::Utf8&) { EXPECT(False); };
+
   const auto rejected = [&](Encodings::Utf8::Failure failure) {
     EXPECT_EQ(failure, Encodings::Utf8::Failure::InvalidUtf16);
   };
@@ -152,21 +151,21 @@ VALIDATION_TEST(SerializationUtf8, invalid_utf16) {
   for (Count index = 0; index < 4; ++index) {
     const View::Vector<U16> source(invalid[index][0], sizes[index]);
     EXPECT_NOT(Encodings::Utf8::utf8_size(source));
-    Encodings::Utf8::from_utf16(source, Access::Bytes(destination))
-        .visit(unexpected, rejected);
+    Encodings::Utf8::from_utf16(source, Access::Bytes(destination)).visit(unexpected, rejected);
     EXPECT_EQ(destination[0], U8(0xA5));
   }
 }
 
 VALIDATION_TEST(SerializationUtf8, capacity) {
   U8 destination[2] = {0xA5, 0xA5};
+
   const auto unexpected = [&](const Encodings::Utf8&) { EXPECT(False); };
+
   const auto rejected = [&](Encodings::Utf8::Failure failure) {
     EXPECT_EQ(failure, Encodings::Utf8::Failure::InsufficientCapacity);
   };
 
-  Encodings::Utf8::from_utf16(
-      View::Vector<U16>(utf16_units), Access::Bytes(destination))
+  Encodings::Utf8::from_utf16(View::Vector<U16>(utf16_units), Access::Bytes(destination))
       .visit(unexpected, rejected);
   EXPECT_EQ(destination[0], U8(0xA5));
   EXPECT_EQ(destination[1], U8(0xA5));

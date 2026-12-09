@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -69,7 +69,7 @@ class Matrix {
     }
 
     if (copied.get_size() < count) {
-      const type padding{};
+      const type padding = type();
       while (copied.get_size() < count) {
         copied.insert(padding);
       }
@@ -100,13 +100,9 @@ class Matrix {
     return matrix;
   }
 
-  constexpr auto get_domain() const -> Core::Math::Domain<2, boundaries...> {
-    return domain;
-  }
+  constexpr auto get_domain() const -> Core::Math::Domain<2, boundaries...> { return domain; }
 
-  constexpr auto get_column_count() const -> U32 {
-    return domain.get_extent(0);
-  }
+  constexpr auto get_column_count() const -> U32 { return domain.get_extent(0); }
 
   constexpr auto get_row_count() const -> U32 { return domain.get_extent(1); }
 
@@ -119,8 +115,7 @@ class Matrix {
   // Provides writable access to the current shape without changing storage.
   // Empty storage supplies an empty Access with the same geometry.
   constexpr auto get_access() -> Core::Access::Matrix<type, 2> {
-    return Core::Access::Matrix<type, 2>(
-        domain.get_size(), values.get_access());
+    return Core::Access::Matrix<type, 2>(domain.get_size(), values.get_access());
   }
 
   constexpr auto is_empty() const -> Bool { return domain.is_empty(); }
@@ -130,23 +125,24 @@ class Matrix {
   // until Matrix storage changes.
   constexpr auto operator[](Core::Math::Point<S64, 2> point) const
       -> Core::Storage::Option<const type&> {
-    const auto select_value = [this](Core::Math::Point<U32, 2> mapped)
-        -> Core::Storage::Option<const type&> {
+    const auto select_value =
+        [this](Core::Math::Point<U32, 2> mapped) -> Core::Storage::Option<const type&> {
       return values[get_index(mapped)];
     };
 
-    const auto outside = []() -> Core::Storage::Option<const type&> {
-      return {};
-    };
+    const auto outside = []() -> Core::Storage::Option<const type&> { return {}; };
 
     return domain.resolve(point).visit(select_value, outside);
   }
 
-  constexpr auto operator[](Core::Math::Point<S64, 2> point)
-      -> Core::Storage::Option<type&> {
-    const auto select_value = [this](Core::Math::Point<U32, 2> mapped)
-        -> Core::Storage::Option<type&> { return values[get_index(mapped)]; };
+  constexpr auto operator[](Core::Math::Point<S64, 2> point) -> Core::Storage::Option<type&> {
+    const auto select_value =
+        [this](Core::Math::Point<U32, 2> mapped) -> Core::Storage::Option<type&> {
+      return values[get_index(mapped)];
+    };
+
     const auto outside = []() -> Core::Storage::Option<type&> { return {}; };
+
     return domain.resolve(point).visit(select_value, outside);
   }
 

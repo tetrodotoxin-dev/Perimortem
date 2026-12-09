@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -23,51 +23,35 @@ template <Data::ByteOrder stream_endian>
 class Binary {
  public:
   constexpr Binary(View::Bytes source) : source(source) {}
-  constexpr Binary(const Binary& rhs)
-      : source(rhs.source), cursor(rhs.cursor) {}
+
+  constexpr Binary(const Binary& rhs) : source(rhs.source), cursor(rhs.cursor) {}
 
   // Sets the location of the read cursor.
   //
   // An out of range location causes reads to return empty until reset.
   constexpr auto set_location(Count location) -> void { cursor = location; }
+
   constexpr auto get_location() const -> Count { return cursor; }
 
   constexpr auto read_u8() -> Storage::Option<U8> { return read_value<U8>(); }
-  constexpr auto read_u16() -> Storage::Option<U16> {
-    return read_value<U16>();
-  }
 
-  constexpr auto read_u32() -> Storage::Option<U32> {
-    return read_value<U32>();
-  }
+  constexpr auto read_u16() -> Storage::Option<U16> { return read_value<U16>(); }
 
-  constexpr auto read_u64() -> Storage::Option<U64> {
-    return read_value<U64>();
-  }
+  constexpr auto read_u32() -> Storage::Option<U32> { return read_value<U32>(); }
 
-  constexpr auto read_s8() -> Storage::Option<S8> {
-    return read_value<S8, U8>();
-  }
+  constexpr auto read_u64() -> Storage::Option<U64> { return read_value<U64>(); }
 
-  constexpr auto read_s16() -> Storage::Option<S16> {
-    return read_value<S16, U16>();
-  }
+  constexpr auto read_s8() -> Storage::Option<S8> { return read_value<S8, U8>(); }
 
-  constexpr auto read_s32() -> Storage::Option<S32> {
-    return read_value<S32, U32>();
-  }
+  constexpr auto read_s16() -> Storage::Option<S16> { return read_value<S16, U16>(); }
 
-  constexpr auto read_s64() -> Storage::Option<S64> {
-    return read_value<S64, U64>();
-  }
+  constexpr auto read_s32() -> Storage::Option<S32> { return read_value<S32, U32>(); }
 
-  constexpr auto read_r32() -> Storage::Option<R32> {
-    return read_value<R32, U32>();
-  }
+  constexpr auto read_s64() -> Storage::Option<S64> { return read_value<S64, U64>(); }
 
-  constexpr auto read_r64() -> Storage::Option<R64> {
-    return read_value<R64, U64>();
-  }
+  constexpr auto read_r32() -> Storage::Option<R32> { return read_value<R32, U32>(); }
+
+  constexpr auto read_r64() -> Storage::Option<R64> { return read_value<R64, U64>(); }
 
   constexpr auto read_bytes(Count count) -> Storage::Option<View::Bytes> {
     if (!check_buffer_overruns(count)) {
@@ -80,16 +64,14 @@ class Binary {
   }
 
   constexpr auto get_size() const -> Count { return source.get_size(); }
-  constexpr auto has_content() const -> Bool {
-    return cursor < source.get_size();
-  }
+
+  constexpr auto has_content() const -> Bool { return cursor < source.get_size(); }
 
   constexpr auto reset() -> void { cursor = 0; }
 
  private:
   constexpr auto check_buffer_overruns(Count read_size) const -> Bool {
-    return cursor <= source.get_size() &&
-           read_size <= source.get_size() - cursor;
+    return cursor <= source.get_size() && read_size <= source.get_size() - cursor;
   }
 
   template <typename T, typename storage_type = T>
@@ -98,14 +80,14 @@ class Binary {
       return Storage::Option<T>();
     }
 
-    const storage_type value =
-        Data::read<stream_endian, storage_type>(source.get_data() + cursor);
+    const storage_type value = Data::read<stream_endian, storage_type>(source.get_data() + cursor);
 
     cursor += sizeof(storage_type);
     return Data::bit_cast<T>(value);
   }
 
-  View::Bytes source{};
+  View::Bytes source = View::Bytes();
+
   Count cursor = 0;
 };
 

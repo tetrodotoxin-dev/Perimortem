@@ -42,13 +42,11 @@ static auto log_failure(
     Perimortem::Core::View::Bytes stage,
     Perimortem::Core::View::Bytes detail_kind = Perimortem::Core::View::Bytes(),
     S64 detail = 0,
-    Perimortem::Core::View::Bytes name = Perimortem::Core::View::Bytes())
-    -> void {
+    Perimortem::Core::View::Bytes name = Perimortem::Core::View::Bytes()) -> void {
   const auto native = path.get_native().get_view();
   const auto selected_path = native.slice(0, 512);
   Diagnostics::Message<1024> message(Diagnostics::Log::Level::Error);
-  message << "System::Filesystem::Directory enumeration failed. path="_view
-          << selected_path;
+  message << "System::Filesystem::Directory enumeration failed. path="_view << selected_path;
   if (selected_path.get_size() != native.get_size()) {
     message << "..."_view;
   }
@@ -72,8 +70,7 @@ auto Filesystem::Directory::create(View::Path path) -> Bool {
 #ifdef TOOLCHAIN_WINDOWS
 
   const auto native = path.get_native().get_view();
-  const Bool created =
-      CreateDirectoryA(Data::cast<const char>(native.get_data()), nullptr);
+  const Bool created = CreateDirectoryA(Data::cast<const char>(native.get_data()), nullptr);
   if (!created) {
     return False;
   }
@@ -107,17 +104,15 @@ auto Filesystem::Directory::open_or_create(View::Path path) -> Bool {
   return True;
 }
 
-auto Filesystem::Directory::enumerate_entries(
-    View::Path path,
-    Callback& callback) -> Bool {
+auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callback) -> Bool {
 
 #ifdef TOOLCHAIN_WINDOWS
 
   const auto native = path.get_native().get_view();
   const auto handle = CreateFileA(
       Data::cast<const char>(native.get_data()), FILE_LIST_DIRECTORY,
-      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-      OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+      FILE_FLAG_BACKUP_SEMANTICS, nullptr);
   if (handle == INVALID_HANDLE_VALUE) [[unlikely]] {
     const U32 error = GetLastError();
     log_failure(path, "open"_view, "win32"_view, error);
@@ -148,8 +143,7 @@ auto Filesystem::Directory::enumerate_entries(
   Bool active = True;
   while (True) {
     const Bool received = GetFileInformationByHandleEx(
-        handle, FileFullDirectoryInfo, buffer.get_access().get_data(),
-        U32(buffer.get_size()));
+        handle, FileFullDirectoryInfo, buffer.get_access().get_data(), U32(buffer.get_size()));
     if (!received) {
       const U32 error = GetLastError();
       if (error != ERROR_NO_MORE_FILES) [[unlikely]] {
@@ -162,12 +156,11 @@ auto Filesystem::Directory::enumerate_entries(
 
     Count offset = 0;
     while (True) {
-      const auto& entry = *Data::cast<FILE_FULL_DIR_INFO>(
-          buffer.get_access().get_data() + offset);
+      const auto& entry = *Data::cast<FILE_FULL_DIR_INFO>(buffer.get_access().get_data() + offset);
       static_assert(sizeof(entry.FileName[0]) == sizeof(U16));
       const Count name_bytes = entry.FileNameLength;
-      if (name_bytes == 0 || name_bytes % sizeof(U16) != 0 ||
-          name_bytes > buffer_size) [[unlikely]] {
+      if (name_bytes == 0 || name_bytes % sizeof(U16) != 0 || name_bytes > buffer_size)
+          [[unlikely]] {
         log_failure(path, "decode_name"_view, "utf16_bytes"_view, name_bytes);
         succeeded = False;
         active = False;
@@ -175,57 +168,50 @@ auto Filesystem::Directory::enumerate_entries(
       }
 
       const Count unit_count = name_bytes / sizeof(U16);
+
       // `FILE_FULL_DIR_INFO` stores name characters in objects distinct from
       // U16. Both use 16 bits here, so this cast avoids copying the filename.
       // C++ object access rules do not guarantee reading through that pointer.
       const U16* units = Data::cast<U16>(entry.FileName);
       const Perimortem::Core::View::Vector<U16> source(units[0], unit_count);
-      const auto encoded =
-          Encodings::Utf8::from_utf16(source, Access::Bytes(name_buffer));
-      const auto selected =
-          [](const Encodings::Utf8& text) -> Perimortem::Core::View::Bytes {
+      const auto encoded = Encodings::Utf8::from_utf16(source, Access::Bytes(name_buffer));
+      const auto selected = [](const Encodings::Utf8& text) -> Perimortem::Core::View::Bytes {
         return text.get_view();
       };
 
-      const auto rejected = [&](Encodings::Utf8::Failure failure)
-          -> Perimortem::Core::View::Bytes {
+      const auto rejected = [&](Encodings::Utf8::Failure failure) -> Perimortem::Core::View::Bytes {
         if (failure == Encodings::Utf8::Failure::InvalidUtf16) {
           log_failure(path, "decode_name"_view, "utf16_bytes"_view, name_bytes);
         } else {
-          log_failure(
-              path, "encode_name"_view, "buffer_bytes"_view,
-              sizeof(name_buffer));
+          log_failure(path, "encode_name"_view, "buffer_bytes"_view, sizeof(name_buffer));
         }
 
         succeeded = False;
         return {};
       };
 
-      const Perimortem::Core::View::Bytes name =
-          encoded.visit(selected, rejected);
+      const Perimortem::Core::View::Bytes name = encoded.visit(selected, rejected);
       if (!succeeded) [[unlikely]] {
         active = False;
         break;
       }
 
-      if (name != "."_view && name != ".."_view) {
+      const Bool navigation = name == "."_view || name == ".."_view;
+      if (!navigation) {
         if (!child.append(name)) [[unlikely]] {
-          log_failure(
-              path, "append"_view, "name_bytes"_view, name.get_size(), name);
+          log_failure(path, "append"_view, "name_bytes"_view, name.get_size(), name);
           succeeded = False;
           active = False;
           break;
         }
 
         const U32 attributes = entry.FileAttributes;
-        const Entry::Kind kind =
-            attributes & FILE_ATTRIBUTE_REPARSE_POINT ? Entry::Kind::Link
-            : attributes & FILE_ATTRIBUTE_DIRECTORY   ? Entry::Kind::Directory
-            : attributes & FILE_ATTRIBUTE_DEVICE      ? Entry::Kind::Other
-                                                      : Entry::Kind::File;
-        const Count size = attributes & FILE_ATTRIBUTE_DIRECTORY
-                               ? Count(0)
-                               : Count(entry.EndOfFile.QuadPart);
+        const Entry::Kind kind = attributes & FILE_ATTRIBUTE_REPARSE_POINT ? Entry::Kind::Link
+                                 : attributes & FILE_ATTRIBUTE_DIRECTORY   ? Entry::Kind::Directory
+                                 : attributes & FILE_ATTRIBUTE_DEVICE      ? Entry::Kind::Other
+                                                                           : Entry::Kind::File;
+        const Count size =
+            attributes & FILE_ATTRIBUTE_DIRECTORY ? Count(0) : Count(entry.EndOfFile.QuadPart);
         const Entry observed(kind, size);
         const Bool continued = callback.invoke(child, observed);
         child.detach(1);
@@ -271,6 +257,7 @@ auto Filesystem::Directory::enumerate_entries(
   Path<Memory::Thread::Bytes> child(path);
   Bool succeeded = True;
   while (true) {
+
     // `readdir` uses null for both completion and failure. A callback may have
     // changed `errno`, so clear it immediately before each host read.
     errno = 0;
@@ -286,10 +273,10 @@ auto Filesystem::Directory::enumerate_entries(
       break;
     }
 
-    const auto name = Perimortem::Core::View::NullTerminated(
-                          entry->d_name, sizeof(entry->d_name))
-                          .get_view();
-    if (name == "."_view || name == ".."_view) {
+    const auto name =
+        Perimortem::Core::View::NullTerminated(entry->d_name, sizeof(entry->d_name)).get_view();
+    const Bool navigation = name == "."_view || name == ".."_view;
+    if (navigation) {
       continue;
     }
 
@@ -304,15 +291,13 @@ auto Filesystem::Directory::enumerate_entries(
     }
 
     if (!representable) [[unlikely]] {
-      log_failure(
-          path, "filename"_view, "name_bytes"_view, name.get_size(), name);
+      log_failure(path, "filename"_view, "name_bytes"_view, name.get_size(), name);
       succeeded = False;
       break;
     }
 
     if (!child.append(name)) [[unlikely]] {
-      log_failure(
-          path, "append"_view, "name_bytes"_view, name.get_size(), name);
+      log_failure(path, "append"_view, "name_bytes"_view, name.get_size(), name);
       succeeded = False;
       break;
     }
@@ -355,5 +340,4 @@ auto Filesystem::Directory::enumerate_entries(
   return False;
 
 #endif
-
 }

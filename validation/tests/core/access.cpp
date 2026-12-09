@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/access/vector.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/vector.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;
@@ -36,10 +35,16 @@ VALIDATION_TEST(CoreAccess, empty_ranges) {
 
 VALIDATION_TEST(CoreAccess, bounds_vector) {
   S32 values[3] = {1, 2, 3};
+
   Access::Vector<S32> access(values);
   auto selected = access[2];
   ASSERT(selected);
-  selected.visit([](S32& value) { value = 4; }, []() {});
+
+  auto reference_visitor = [](S32& value) { value = 4; };
+
+  auto none_visitor = []() {};
+
+  selected.visit(reference_visitor, none_visitor);
   EXPECT_EQ(values[2], 4);
 
   EXPECT_NOT(access[3]);
@@ -56,10 +61,16 @@ VALIDATION_TEST(CoreAccess, bounds_vector) {
 
 VALIDATION_TEST(CoreAccess, bounds_bytes) {
   U8 values[3] = {1, 2, 3};
+
   Access::Bytes access(values);
   auto selected = access[2];
   ASSERT(selected);
-  selected.visit([](U8& value) { value = 4; }, []() {});
+
+  auto reference_visitor = [](U8& value) { value = 4; };
+
+  auto none_visitor = []() {};
+
+  selected.visit(reference_visitor, none_visitor);
   EXPECT_EQ(values[2], 4);
 
   EXPECT_NOT(access[3]);

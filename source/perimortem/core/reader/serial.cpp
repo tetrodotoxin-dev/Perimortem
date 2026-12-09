@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/reader/serial.hpp"
@@ -18,9 +18,8 @@ constexpr auto blob_flag = 0x20;
 auto Reader::Serial::read() -> Value {
   if (!has_content()) {
     Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message
-        << "Serial read overran data buffer while reading type at byte location "_view
-        << cursor << ". source_size="_view << source.get_size();
+    error_message << "Serial read overran data buffer while reading type at byte location "_view
+                  << cursor << ". source_size="_view << source.get_size();
 
     cursor = Count(-1);
     return Value();
@@ -32,10 +31,9 @@ auto Reader::Serial::read() -> Value {
   U8 encoded_size = byte_flag & 0xF;
   if (cursor + encoded_size > source.get_size()) {
     Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message
-        << "Serial read overran data buffer while reading value at byte location "_view
-        << cursor << ". source_size="_view << source.get_size()
-        << " encoded_size="_view << encoded_size;
+    error_message << "Serial read overran data buffer while reading value at byte location "_view
+                  << cursor << ". source_size="_view << source.get_size() << " encoded_size="_view
+                  << encoded_size;
 
     cursor = Count(-1);
     return Value();
@@ -61,9 +59,8 @@ auto Reader::Serial::read() -> Value {
     break;
   default: {
     Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Serial read found invalid encoding size "_view
-                  << (encoded_size) << " at byte location "_view << cursor
-                  << "."_view;
+    error_message << "Serial read found invalid encoding size "_view << (encoded_size)
+                  << " at byte location "_view << cursor << "."_view;
 
     cursor = Count(-1);
     return Value();
@@ -88,21 +85,20 @@ auto Reader::Serial::read() -> Value {
 
   if (value < 0) {
     Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message
-        << "Serial read found a negative blob size at byte location "_view
-        << field_start << "."_view;
+    error_message << "Serial read found a negative blob size at byte location "_view << field_start
+                  << "."_view;
 
     cursor = Count(-1);
     return Value();
   }
 
   const Count blob_size = Count(value);
-  if (cursor > source.get_size() || blob_size > source.get_size() - cursor) {
+  const Count source_size = source.get_size();
+  if (cursor > source_size || blob_size > source_size - cursor) [[unlikely]] {
     Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
     error_message << "Serial read of blob sized "_view << value
                   << " bytes overran source buffer at location "_view << cursor
-                  << ". source_size="_view << source.get_size()
-                  << " blob_size="_view << value;
+                  << ". source_size="_view << source.get_size() << " blob_size="_view << value;
 
     cursor = Count(-1);
     return Value();

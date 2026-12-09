@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -23,7 +23,7 @@ class Vector {
     type source_block[literal_size];
   };
 
-  Values values{};
+  Values values = Values();
 
  public:
   static constexpr Count size = literal_size;
@@ -53,6 +53,7 @@ class Vector {
   }
 
   constexpr operator Core::View::Vector<type>() const { return get_view(); }
+
   constexpr operator Core::Access::Vector<type>() { return get_access(); }
 
   constexpr auto operator==(const View::Vector<type>& rhs) -> Bool {
@@ -63,26 +64,22 @@ class Vector {
     return Data::compare(values.source_block, rhs.get_data(), literal_size);
   }
 
-  constexpr auto operator!=(const View::Vector<type>& rhs) -> Bool {
-    return !(*this == rhs);
-  }
+  constexpr auto operator!=(const View::Vector<type>& rhs) -> Bool { return !(*this == rhs); }
 
-  constexpr auto operator[](Count index) -> type& {
-    return values.source_block[index];
-  }
+  constexpr auto operator[](Count index) -> type& { return values.source_block[index]; }
 
-  constexpr auto operator[](Count index) const -> const type& {
-    return values.source_block[index];
-  }
+  constexpr auto operator[](Count index) const -> const type& { return values.source_block[index]; }
 
-  constexpr auto slice(Count start, Count size = Count(-1)) const
-      -> Core::View::Vector<type> {
+  constexpr auto slice(Count start, Count size = Count(-1)) const -> Core::View::Vector<type> {
     return get_view().slice(start, size);
   }
 
   constexpr auto is_empty() const -> Bool { return literal_size == 0; };
+
   constexpr auto get_size() const -> Count { return literal_size; }
+
   constexpr auto get_capacity() const -> Count { return literal_size; }
+
   constexpr auto get_view() const -> const Core::View::Vector<type> {
     if constexpr (literal_size == 0) {
       return Core::View::Vector<type>();

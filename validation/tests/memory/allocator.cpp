@@ -1,7 +1,5 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/storage/bytes.hpp"
@@ -19,6 +17,7 @@
 #include "perimortem/memory/managed/vector.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/memory/thread/vector.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -85,8 +84,8 @@ class CountingVector : public Container::Vector<type, CountingAllocator> {
 // Detects destruction of a value sharing an Arena lifetime with nested storage.
 class RetainedValue {
  public:
-  RetainedValue(Count& destructions, U32 value)
-      : destructions(destructions), value(value) {}
+  RetainedValue(Count& destructions, U32 value) : destructions(destructions), value(value) {}
+
   ~RetainedValue() { destructions++; }
 
   constexpr auto get_value() const -> U32 { return value; }
@@ -96,21 +95,19 @@ class RetainedValue {
   U32 value;
 };
 
-static constexpr Count vector_size =
-    Data::align<alignof(Count)>(sizeof(U32*)) + sizeof(Count) * 2;
+static constexpr Count vector_size = Data::align<alignof(Count)>(sizeof(U32*)) + sizeof(Count) * 2;
 static_assert(sizeof(Global::Vector<U32>) == vector_size);
 static_assert(sizeof(Thread::Vector<U32>) == vector_size);
 static_assert(sizeof(Global::Bytes) == vector_size);
 static_assert(sizeof(Thread::Bytes) == vector_size);
 static_assert(
-    sizeof(Managed::Vector<U32>) ==
-    Data::align<alignof(Count)>(vector_size + sizeof(void*)));
+    sizeof(Managed::Vector<U32>) == Data::align<alignof(Count)>(vector_size + sizeof(void*)));
+
 // Smaller pointers let Bytes place its Arena reference beside the byte
 // pointer without the padding that separates an Allocation from its allocator.
 static_assert(
     sizeof(Managed::Bytes) ==
-    Data::align<alignof(Count)>(sizeof(void*) + sizeof(U8*)) +
-        sizeof(Count) * 2);
+    Data::align<alignof(Count)>(sizeof(void*) + sizeof(U8*)) + sizeof(Count) * 2);
 
 VALIDATION_TEST(Allocators, extension) {
   CountingAllocator::Counts counts;
@@ -141,9 +138,7 @@ VALIDATION_TEST(Allocators, mixed_lifetimes) {
   Count destructions = 0;
   Allocator::Arena source;
   Allocator::Arena destination;
-  const auto create_value = [&destructions] {
-    return RetainedValue(destructions, 7);
-  };
+  const auto create_value = [&destructions] { return RetainedValue(destructions, 7); };
 
   auto& value = source.construct_from<RetainedValue>(create_value);
   {
@@ -157,8 +152,8 @@ VALIDATION_TEST(Allocators, mixed_lifetimes) {
     EXPECT_EQ(destructions, Count(0));
 
     source.reset();
-    const auto check_pair = [&](const Managed::Bytes& name,
-                                const RetainedValue& stored) {
+
+    const auto check_pair = [&](const Managed::Bytes& name, const RetainedValue& stored) {
       EXPECT(name == "key"_view);
       EXPECT_EQ(stored.get_value(), U32(7));
       EXPECT(&name.get_arena() == &destination);

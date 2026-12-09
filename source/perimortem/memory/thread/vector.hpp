@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -25,17 +25,15 @@ class Vector final : public Container::Vector<type, Allocator::Thread> {
 
  public:
   constexpr Vector() = default;
+
   // Capacity construction can allocate without changing size or creating
   // values. Explicit construction prevents an integer from silently reserving
   // storage.
   explicit Vector(Count reserved_capacity) {
-    Container::Vector<type, Allocator::Thread>::ensure_capacity(
-        reserved_capacity);
+    Container::Vector<type, Allocator::Thread>::ensure_capacity(reserved_capacity);
   }
 
-  Vector(const Vector& rhs) {
-    Container::Vector<type, Allocator::Thread>::copy_from(rhs);
-  }
+  Vector(const Vector& rhs) { Container::Vector<type, Allocator::Thread>::copy_from(rhs); }
 
   // Copies the source values into a new Bibliotheca block. Explicit
   // construction exposes the possible allocation at the call site.
@@ -72,6 +70,7 @@ class Vector final : public Container::Vector<type, Allocator::Thread> {
   auto operator=(Core::View::Vector<type> source) -> Vector&
     requires(__is_constructible(type, const type&))
   {
+
     // Materialize every source value before releasing this block because
     // `source` may reference this Vector.
     Vector replacement(source);

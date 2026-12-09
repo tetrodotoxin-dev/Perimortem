@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -32,9 +32,7 @@ class Matrix {
   using data_type = type;
 
   constexpr Matrix() = default;
-  constexpr Matrix(
-      Math::Size<U32, dimensions> source_size,
-      Access::Vector<data_type> source) {
+  constexpr Matrix(Math::Size<U32, dimensions> source_size, Access::Vector<data_type> source) {
     Count count = 1;
     for (Count axis = 0; axis < dimensions; axis++) {
       Count product;
@@ -53,8 +51,7 @@ class Matrix {
     values = source;
   }
 
-  constexpr auto operator[](Math::Point<S64, dimensions> point)
-      -> Storage::Option<data_type&> {
+  constexpr auto operator[](Math::Point<S64, dimensions> point) -> Storage::Option<data_type&> {
     Count index = 0;
     Count stride = 1;
     for (Count axis = 0; axis < dimensions; axis++) {
@@ -70,17 +67,16 @@ class Matrix {
     return values.get_data()[index];
   }
 
-  constexpr operator View::Matrix<data_type, dimensions>() const {
-    return get_view();
-  }
+  constexpr operator View::Matrix<data_type, dimensions>() const { return get_view(); }
 
-  constexpr auto get_size() const -> Math::Size<U32, dimensions> {
-    return size;
-  }
+  constexpr auto get_size() const -> Math::Size<U32, dimensions> { return size; }
 
   constexpr auto get_extent(Count axis) const -> U32 { return size[axis]; }
+
   constexpr auto get_value_count() const -> Count { return values.get_size(); }
+
   constexpr auto get_values() -> Access::Vector<data_type> { return values; }
+
   constexpr auto get_view() const -> View::Matrix<data_type, dimensions> {
     return View::Matrix<data_type, dimensions>(size, values.get_view());
   }

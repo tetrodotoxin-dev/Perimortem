@@ -1,14 +1,13 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/reader/binary.hpp"
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/vector.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/writer/binary.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;
@@ -18,22 +17,23 @@ static Harness CoreBinaryReader = {
 };
 
 template <typename T>
-static auto
-    expect_read(Storage::Option<T> actual, T expected, Test::TestResult& result)
-        -> void {
-  actual.visit(
-      [&](T value) { EXPECT_EQ(value, expected); }, [&] { EXPECT(false); });
+static auto expect_read(Storage::Option<T> actual, T expected, Test::TestResult& result) -> void {
+  auto value_visitor = [&](T value) { EXPECT_EQ(value, expected); };
+
+  auto missing_value_visitor = [&] { EXPECT(false); };
+
+  actual.visit(value_visitor, missing_value_visitor);
 }
 
 VALIDATION_TEST(CoreBinaryReader, little_unsigned) {
-  using Reader = Reader::Binary<Data::ByteOrder::Little>;
+
   Storage::Bytes<15> source(
       "\xAB"                                   // Read 1 byte.
       "IREP"                                   // Read 4 bytes.
       "\x34\x12"                               // Read 2 bytes.
       "\xEF\xCD\xAB\x89\x67\x45\x23\x01"_view  // Read 8 bytes.
   );
-  Reader reader(source);
+  Reader::Binary<Data::ByteOrder::Little> reader(source);
 
   expect_read(reader.read_u8(), U8(0xAB), result);
   expect_read(reader.read_u32(), U32('PERI'), result);
@@ -43,13 +43,13 @@ VALIDATION_TEST(CoreBinaryReader, little_unsigned) {
 }
 
 VALIDATION_TEST(CoreBinaryReader, little_endian_signed) {
-  using Reader = Reader::Binary<Data::ByteOrder::Little>;
+
   Storage::Bytes<15> source(
       "\xD6"
       "\x18\xFC"
       "\x60\x79\xFE\xFF"
       "\x00\x36\x65\xC4\xFF\xFF\xFF\xFF"_view);
-  Reader reader(source);
+  Reader::Binary<Data::ByteOrder::Little> reader(source);
 
   expect_read(reader.read_s8(), S8(-42), result);
   expect_read(reader.read_s16(), S16(-1000), result);
@@ -59,12 +59,12 @@ VALIDATION_TEST(CoreBinaryReader, little_endian_signed) {
 }
 
 VALIDATION_TEST(CoreBinaryReader, little_endian_reals) {
-  using Reader = Reader::Binary<Data::ByteOrder::Little>;
+
   Storage::Bytes<12> source(
       "\x00\x00\x40\x40"                       // R32.
       "\x00\x00\x00\x00\x00\x00\xF8\x3F"_view  // R64
   );
-  Reader reader(source);
+  Reader::Binary<Data::ByteOrder::Little> reader(source);
 
   expect_read(reader.read_r32(), R32(3.0f), result);
   expect_read(reader.read_r64(), R64(1.5), result);
@@ -72,14 +72,14 @@ VALIDATION_TEST(CoreBinaryReader, little_endian_reals) {
 }
 
 VALIDATION_TEST(CoreBinaryReader, big_endian_unsigned) {
-  using Reader = Reader::Binary<Data::ByteOrder::Big>;
+
   Storage::Bytes<15> source(
       "\xAB"                                   // Read 1 byte.
       "PERI"                                   // Read 4 bytes.
       "\x12\x34"                               // Read 2 bytes.
       "\x01\x23\x45\x67\x89\xAB\xCD\xEF"_view  // Read 8 bytes.
   );
-  Reader reader(source);
+  Reader::Binary<Data::ByteOrder::Big> reader(source);
 
   expect_read(reader.read_u8(), U8(0xAB), result);
   expect_read(reader.read_u32(), U32('PERI'), result);
@@ -89,13 +89,13 @@ VALIDATION_TEST(CoreBinaryReader, big_endian_unsigned) {
 }
 
 VALIDATION_TEST(CoreBinaryReader, big_endian_signed) {
-  using Reader = Reader::Binary<Data::ByteOrder::Big>;
+
   Storage::Bytes<15> source(
       "\xD6"
       "\xFC\x18"
       "\xFF\xFE\x79\x60"
       "\xFF\xFF\xFF\xFF\xC4\x65\x36\x00"_view);
-  Reader reader(source);
+  Reader::Binary<Data::ByteOrder::Big> reader(source);
 
   expect_read(reader.read_s8(), S8(-42), result);
   expect_read(reader.read_s16(), S16(-1000), result);
@@ -105,12 +105,12 @@ VALIDATION_TEST(CoreBinaryReader, big_endian_signed) {
 }
 
 VALIDATION_TEST(CoreBinaryReader, big_endian_reals) {
-  using Reader = Reader::Binary<Data::ByteOrder::Big>;
+
   Storage::Bytes<12> source(
       "\x40\x40\x00\x00"                       // R32.
       "\x3F\xF8\x00\x00\x00\x00\x00\x00"_view  // R64
   );
-  Reader reader(source);
+  Reader::Binary<Data::ByteOrder::Big> reader(source);
 
   expect_read(reader.read_r32(), R32(3.0f), result);
   expect_read(reader.read_r64(), R64(1.5), result);
@@ -118,8 +118,8 @@ VALIDATION_TEST(CoreBinaryReader, big_endian_reals) {
 }
 
 VALIDATION_TEST(CoreBinaryReader, raw_bytes) {
-  using Reader = Reader::Binary<Data::ByteOrder::Big>;
-  Reader reader("Hello, World!"_view);
+
+  Reader::Binary<Data::ByteOrder::Big> reader("Hello, World!"_view);
 
   expect_read(reader.read_bytes(5), "Hello"_view, result);
   EXPECT_EQ(reader.get_location(), Count(5));
@@ -131,8 +131,8 @@ VALIDATION_TEST(CoreBinaryReader, raw_bytes) {
 }
 
 VALIDATION_TEST(CoreBinaryReader, overflow_read) {
-  using Reader = Reader::Binary<Data::ByteOrder::Little>;
-  Reader reader("\xAB\xCD"_view);
+
+  Reader::Binary<Data::ByteOrder::Little> reader("\xAB\xCD"_view);
 
   // A wider read cannot consume part of its scalar. The caller can retry at
   // the same position with a type that fits the remaining bytes.
@@ -146,9 +146,9 @@ VALIDATION_TEST(CoreBinaryReader, overflow_read) {
 }
 
 VALIDATION_TEST(CoreBinaryReader, set_location) {
-  using Reader = Reader::Binary<Data::ByteOrder::Little>;
+
   Storage::Bytes<6> source("\x0A\x00\x14\x00\x1E\x00"_view);
-  Reader reader(source);
+  Reader::Binary<Data::ByteOrder::Little> reader(source);
 
   expect_read(reader.read_u16(), U16(0x0A), result);
 
@@ -158,8 +158,8 @@ VALIDATION_TEST(CoreBinaryReader, set_location) {
 }
 
 VALIDATION_TEST(CoreBinaryReader, invalid_pointer) {
-  using Reader = Reader::Binary<Data::ByteOrder::Little>;
-  Reader reader("\x0A\x00"_view);
+
+  Reader::Binary<Data::ByteOrder::Little> reader("\x0A\x00"_view);
 
   reader.set_location(Count(-1));
   EXPECT_EQ(reader.get_location(), Count(-1));
@@ -168,9 +168,11 @@ VALIDATION_TEST(CoreBinaryReader, invalid_pointer) {
 }
 
 VALIDATION_TEST(CoreBinaryReader, multiple_readers) {
-  using Reader = Reader::Binary<Data::ByteOrder::Little>;
+
   Storage::Bytes<6> source("\x01\x00\x02\x00\x03\x00"_view);
-  Reader readers[] = {Reader(source), Reader(source)};
+  Reader::Binary<Data::ByteOrder::Little> readers[] = {
+    Reader::Binary<Data::ByteOrder::Little>(source),
+    Reader::Binary<Data::ByteOrder::Little>(source)};
 
   expect_read(readers[0].read_u16(), U16(1), result);
   expect_read(readers[1].read_u16(), U16(1), result);
@@ -188,27 +190,36 @@ VALIDATION_TEST(CoreBinaryReader, multiple_readers) {
 // API.
 static constexpr auto optional_reads() -> Bool {
   const U8 bytes[] = {0, 0, 0, 0};
+
   auto reader = Reader::Binary<Data::ByteOrder::Little>(View::Bytes{bytes});
   const auto zero = reader.read_u32();
   const auto empty = reader.read_bytes(0);
-  const Bool zero_is_valid = zero.visit(
-      [](U32 value) { return value == 0 ? True : False; },
-      []() { return False; });
-  const Bool empty_is_valid = empty.visit(
-      [](View::Bytes value) { return value.is_empty() ? True : False; },
-      []() { return False; });
+  auto is_zero = [](U32 value) { return value == 0 ? True : False; };
+
+  auto missing_is_zero = []() { return False; };
+
+  const Bool zero_is_valid = zero.visit(is_zero, missing_is_zero);
+  auto is_empty = [](View::Bytes value) { return value.is_empty() ? True : False; };
+
+  auto missing_is_empty = []() { return False; };
+
+  const Bool empty_is_valid = empty.visit(is_empty, missing_is_empty);
   if (!zero_is_valid || !empty_is_valid) {
     return False;
   }
 
-  if (reader.read_u8() || reader.get_location() != sizeof(bytes)) {
+  const auto past_end = reader.read_u8();
+  const Count location = reader.get_location();
+  if (past_end || location != sizeof(bytes)) {
     return False;
   }
 
   const auto retry = reader.read_bytes(0);
-  const Bool retry_is_valid = retry.visit(
-      [](View::Bytes value) { return value.is_empty() ? True : False; },
-      []() { return False; });
+  auto retry_empty = [](View::Bytes value) { return value.is_empty() ? True : False; };
+
+  auto missing_retry_empty = []() { return False; };
+
+  const Bool retry_is_valid = retry.visit(retry_empty, missing_retry_empty);
   if (!retry_is_valid) {
     return False;
   }
@@ -216,9 +227,11 @@ static constexpr auto optional_reads() -> Bool {
   reader.reset();
 
   const auto restored = reader.read_u32();
-  return restored.visit(
-      [](U32 value) { return value == 0 ? True : False; },
-      []() { return False; });
+  auto restored_zero = [](U32 value) { return value == 0 ? True : False; };
+
+  auto missing_restored_zero = []() { return False; };
+
+  return restored.visit(restored_zero, missing_restored_zero);
 }
 
 static_assert(optional_reads());
@@ -245,9 +258,9 @@ static Harness CoreBinaryWriter = {
 };
 
 VALIDATION_TEST(CoreBinaryWriter, little_unsigned) {
-  using Writer = Writer::Binary<Data::ByteOrder::Little>;
+
   Storage::Bytes<15> buffer;
-  Writer writer(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> writer(buffer);
 
   writer << U8(0xAB) << U16(0x1234) << U32('PERI') << U64(0x0123456789ABCDEF);
 
@@ -262,9 +275,9 @@ VALIDATION_TEST(CoreBinaryWriter, little_unsigned) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, little_endian_signed) {
-  using Writer = Writer::Binary<Data::ByteOrder::Little>;
+
   Storage::Bytes<15> buffer;
-  Writer writer(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> writer(buffer);
 
   writer << S8(-42) << S16(-1000) << S32(-100000) << S64(-1000000000LL);
 
@@ -278,11 +291,12 @@ VALIDATION_TEST(CoreBinaryWriter, little_endian_signed) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, little_endian_reals) {
+
   // R32 value 3 uses bits 0x40400000 and R64 value 1.5 uses bits
   // 0x3FF8000000000000.
-  using Writer = Writer::Binary<Data::ByteOrder::Little>;
+
   Storage::Bytes<12> buffer;
-  Writer writer(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> writer(buffer);
 
   writer << R32(3.0f) << R64(1.5);
 
@@ -294,9 +308,9 @@ VALIDATION_TEST(CoreBinaryWriter, little_endian_reals) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, big_endian_unsigned) {
-  using Writer = Writer::Binary<Data::ByteOrder::Big>;
+
   Storage::Bytes<15> buffer;
-  Writer writer(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Big> writer(buffer);
 
   writer << U8(0xAB) << U16(0x1234) << U32('PERI') << U64(0x0123456789ABCDEF);
 
@@ -311,9 +325,9 @@ VALIDATION_TEST(CoreBinaryWriter, big_endian_unsigned) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, big_endian_signed) {
-  using Writer = Writer::Binary<Data::ByteOrder::Big>;
+
   Storage::Bytes<15> buffer;
-  Writer writer(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Big> writer(buffer);
 
   writer << S8(-42) << S16(-1000) << S32(-100000) << S64(-1000000000LL);
 
@@ -327,11 +341,12 @@ VALIDATION_TEST(CoreBinaryWriter, big_endian_signed) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, big_endian_reals) {
+
   // R32 value 3 uses bits 0x40400000 and R64 value 1.5 uses bits
   // 0x3FF8000000000000.
-  using Writer = Writer::Binary<Data::ByteOrder::Big>;
+
   Storage::Bytes<12> buffer;
-  Writer writer(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Big> writer(buffer);
 
   writer << R32(3.0f) << R64(1.5);
 
@@ -343,7 +358,7 @@ VALIDATION_TEST(CoreBinaryWriter, big_endian_reals) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, big_endian_vector) {
-  using Writer = Writer::Binary<Data::ByteOrder::Big>;
+
   Storage::Vector<U16, 3> values = {{
     U16(0x0102),
     U16(0x0304),
@@ -351,7 +366,7 @@ VALIDATION_TEST(CoreBinaryWriter, big_endian_vector) {
   }};
 
   Storage::Bytes<6> buffer;
-  Writer writer(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Big> writer(buffer);
 
   writer << values.get_view();
 
@@ -360,7 +375,7 @@ VALIDATION_TEST(CoreBinaryWriter, big_endian_vector) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, native_vector) {
-  using Writer = Writer::Binary<Data::ByteOrder::Native>;
+
   Storage::Vector<U32, 2> values = {{
     U32(0x01020304),
     U32(0x05060708),
@@ -368,21 +383,21 @@ VALIDATION_TEST(CoreBinaryWriter, native_vector) {
 
   constexpr Count value_bytes = sizeof(U32) * 2;
   Storage::Bytes<value_bytes> buffer;
-  Writer writer(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> writer(buffer);
   writer << values.get_view();
 
   EXPECT(writer.is_valid());
   EXPECT_EQ(writer.get_location(), value_bytes);
   EXPECT(
       Data::compare(
-          buffer.get_view().get_data(),
-          Data::cast<const U8>(values.get_view().get_data()), value_bytes));
+          buffer.get_view().get_data(), Data::cast<const U8>(values.get_view().get_data()),
+          value_bytes));
 }
 
 VALIDATION_TEST(CoreBinaryWriter, raw_bytes) {
-  using Writer = Writer::Binary<Data::ByteOrder::Native>;
+
   Storage::Bytes<9> buffer;
-  Writer writer(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> writer(buffer);
 
   writer << "blob data"_view;
 
@@ -391,13 +406,13 @@ VALIDATION_TEST(CoreBinaryWriter, raw_bytes) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, overflow) {
-  using Writer = Writer::Binary<Data::ByteOrder::Native>;
+
   Storage::Bytes<3> buffer;
   for (Count index = 0; index < buffer.get_size(); index++) {
     buffer[index] = '?';
   }
 
-  Writer writer(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> writer(buffer);
 
   writer << U32('PERI');
 
@@ -411,9 +426,9 @@ VALIDATION_TEST(CoreBinaryWriter, overflow) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, set_pointer) {
-  using Writer = Writer::Binary<Data::ByteOrder::Little>;
+
   Storage::Bytes<6> buffer;
-  Writer writer(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> writer(buffer);
 
   writer << U16(0x0A0B) << U16(0x0C0D);
   EXPECT_EQ(writer.get_location(), Count(4));
@@ -429,16 +444,18 @@ VALIDATION_TEST(CoreBinaryWriter, set_pointer) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, multiple_writers) {
-  using Writer = Writer::Binary<Data::ByteOrder::Little>;
+
   Storage::Bytes<4> buffer;
-  Writer writers[] = {
-    Writer(buffer),
-    Writer(buffer),
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> writers[] = {
+    ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little>(buffer),
+    ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little>(buffer),
   };
 
   writers[0] << U16(0xAAAA);
+
   // Both writers begin at zero, so the second writer replaces the first value.
   writers[1] << U16(0xBBBB);
+
   // The first writer retains its separate cursor and continues at position two.
   writers[0] << U16(0xCCCC);
 
@@ -448,16 +465,16 @@ VALIDATION_TEST(CoreBinaryWriter, multiple_writers) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, copy_state) {
-  using Writer = Writer::Binary<Data::ByteOrder::Little>;
+
   Storage::Bytes<8> buffer;
   for (Count index = 0; index < buffer.get_size(); index++) {
     buffer[index] = '?';
   }
 
-  Writer original(buffer);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> original(buffer);
   original << U16(0x1122);
 
-  Writer copy(original);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> copy(original);
 
   original << U16(0x3344);
   copy << U16(0x5566);
@@ -467,7 +484,8 @@ VALIDATION_TEST(CoreBinaryWriter, copy_state) {
 
   original << U64(0);
 
-  Writer invalid_copy(original);
+  ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> invalid_copy(
+      original);
   EXPECT_NOT(original.is_valid());
   EXPECT_NOT(invalid_copy.is_valid());
   EXPECT_EQ(invalid_copy.get_location(), Count(4));
@@ -486,29 +504,31 @@ static constexpr auto word_bytes() -> Storage::Bytes<12> {
   return bytes;
 }
 
-static_assert([] {
+constexpr auto callback = [] {
   const auto bytes = word_bytes<Data::ByteOrder::Big>();
-  Reader::Binary<Data::ByteOrder::Big> reader(
-      View::Bytes(bytes.get_view().get_data()[0], 12));
+  Reader::Binary<Data::ByteOrder::Big> reader(View::Bytes(bytes.get_view().get_data()[0], 12));
   const auto first = reader.read_u64();
   const auto second = reader.read_u32();
   const auto past_end = reader.read_u32();
-  return first.visit(
-      [&](U64 first_value) {
-        return second.visit(
-            [&](U32 second_value) {
-              return first_value == 0x0102030405060708ULL &&
-                             second_value == 0x090a0b0c && !past_end &&
-                             !reader.has_content()
-                         ? True
-                         : False;
-            },
+  auto value_visitor = [&](U64 first_value) {
+    auto value_visitor = [&](U32 second_value) {
+      return first_value == 0x0102030405060708ULL && second_value == 0x090a0b0c && !past_end &&
+                     !reader.has_content()
+                 ? True
+                 : False;
+    };
 
-            []() { return False; });
-      },
+    auto missing_value_visitor = []() { return False; };
 
-      []() { return False; });
-}());
+    return second.visit(value_visitor, missing_value_visitor);
+  };
+
+  auto missing_value_visitor = []() { return False; };
+
+  return first.visit(value_visitor, missing_value_visitor);
+};
+
+static_assert(callback());
 
 // Literal bytes pin both byte orders independently of the writer and reader.
 // Runtime and constant evaluation must produce the same stream, including
@@ -517,33 +537,42 @@ VALIDATION_TEST(CoreBinaryReader, constant_word_io) {
   static constexpr auto little = word_bytes<Data::ByteOrder::Little>();
   static constexpr auto big = word_bytes<Data::ByteOrder::Big>();
   const U8 expected_little[] = {8, 7, 6, 5, 4, 3, 2, 1, 12, 11, 10, 9};
+
   const U8 expected_big[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
 
   EXPECT(Data::compare(little.get_view().get_data(), expected_little, 12));
   EXPECT(Data::compare(big.get_view().get_data(), expected_big, 12));
   EXPECT(
       Data::compare(
-          word_bytes<Data::ByteOrder::Little>().get_view().get_data(),
-          little.get_view().get_data(), 12));
+          word_bytes<Data::ByteOrder::Little>().get_view().get_data(), little.get_view().get_data(),
+          12));
   EXPECT(
       Data::compare(
-          word_bytes<Data::ByteOrder::Big>().get_view().get_data(),
-          big.get_view().get_data(), 12));
+          word_bytes<Data::ByteOrder::Big>().get_view().get_data(), big.get_view().get_data(), 12));
 
-  Reader::Binary<Data::ByteOrder::Little> le(
-      View::Bytes(little.get_view().get_data()[0], 12));
-  Reader::Binary<Data::ByteOrder::Big> be(
-      View::Bytes(big.get_view().get_data()[0], 12));
-  le.read_u64().visit(
-      [&](U64 value) { EXPECT_EQ(value, U64(0x0102030405060708ULL)); },
-      [&] { EXPECT(false); });
-  be.read_u64().visit(
-      [&](U64 value) { EXPECT_EQ(value, U64(0x0102030405060708ULL)); },
-      [&] { EXPECT(false); });
-  le.read_u32().visit(
-      [&](U32 value) { EXPECT_EQ(value, U32(0x090a0b0c)); },
-      [&] { EXPECT(false); });
-  be.read_u32().visit(
-      [&](U32 value) { EXPECT_EQ(value, U32(0x090a0b0c)); },
-      [&] { EXPECT(false); });
+  Reader::Binary<Data::ByteOrder::Little> le(View::Bytes(little.get_view().get_data()[0], 12));
+  Reader::Binary<Data::ByteOrder::Big> be(View::Bytes(big.get_view().get_data()[0], 12));
+  auto check_little_word = [&](U64 value) { EXPECT_EQ(value, U64(0x0102030405060708ULL)); };
+
+  auto missing_little_word = [&] { EXPECT(false); };
+
+  le.read_u64().visit(check_little_word, missing_little_word);
+
+  auto check_big_word = [&](U64 value) { EXPECT_EQ(value, U64(0x0102030405060708ULL)); };
+
+  auto missing_big_word = [&] { EXPECT(false); };
+
+  be.read_u64().visit(check_big_word, missing_big_word);
+
+  auto check_little_tail = [&](U32 value) { EXPECT_EQ(value, U32(0x090a0b0c)); };
+
+  auto missing_little_tail = [&] { EXPECT(false); };
+
+  le.read_u32().visit(check_little_tail, missing_little_tail);
+
+  auto check_big_tail = [&](U32 value) { EXPECT_EQ(value, U32(0x090a0b0c)); };
+
+  auto missing_big_tail = [&] { EXPECT(false); };
+
+  be.read_u32().visit(check_big_tail, missing_big_tail);
 }

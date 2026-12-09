@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -27,8 +27,8 @@ class Args {
  public:
   // Each accepted name maps to its values in authored order. The application
   // decides which names are required and how many values each accepts.
-  using Values = Memory::Managed::
-      Map<Core::View::Bytes, Memory::Managed::Vector<Core::View::Bytes>>;
+  using Values =
+      Memory::Managed::Map<Core::View::Bytes, Memory::Managed::Vector<Core::View::Bytes>>;
 
   // Converts byte Views from argc/argv into structured Values. The first View
   // is assumed to be `argv[0]` and is reserved as the process name. Every later

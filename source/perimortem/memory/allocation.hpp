@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -16,10 +16,10 @@ template <typename type>
 class Allocation {
  public:
   constexpr Allocation() = default;
-  constexpr Allocation(type* data, Count capacity)
-      : data(data), capacity(capacity) {}
+  constexpr Allocation(type* data, Count capacity) : data(data), capacity(capacity) {}
 
   constexpr auto get_data() const -> type* { return data; }
+
   constexpr auto get_capacity() const -> Count { return capacity; }
 
  private:

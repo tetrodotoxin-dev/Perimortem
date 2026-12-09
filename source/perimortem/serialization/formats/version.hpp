@@ -1,14 +1,13 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
-
-#include "toolchain/toolchain.hpp"
 
 #include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/view/bytes.hpp"
 #include "perimortem/core/view/vector.hpp"
+#include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Serialization::Formats {
 
@@ -41,9 +40,9 @@ class Version {
   // `Version<4> version = {{1, 2}}`.
   constexpr Version(const Components& components) : components(components) {}
 
-  static constexpr auto parse(Core::View::Bytes text)
-      -> Core::Storage::Option<Version> {
-    if (text.is_empty() || text[0] < '0' || text[0] > '9') {
+  static constexpr auto parse(Core::View::Bytes text) -> Core::Storage::Option<Version> {
+    const Count text_size = text.get_size();
+    if (text_size == 0 || text[0] < '0' || text[0] > '9') {
       return {};
     }
 
@@ -59,8 +58,7 @@ class Version {
           return {};
         }
 
-        if (parsed.components.source_block[component] >
-            (U16(-1) - digit) / 10) {
+        if (parsed.components.source_block[component] > (U16(-1) - digit) / 10) {
           return {};
         }
 
@@ -70,8 +68,7 @@ class Version {
         continue;
       }
 
-      if (byte != '.' || i + 1 == text.get_size() || text[i + 1] < '0' ||
-          text[i + 1] > '9') {
+      if (byte != '.' || i + 1 == text_size || text[i + 1] < '0' || text[i + 1] > '9') {
         break;
       }
 
@@ -96,9 +93,7 @@ class Version {
     return True;
   }
 
-  constexpr auto operator!=(const Version& rhs) const -> Bool {
-    return !(*this == rhs);
-  }
+  constexpr auto operator!=(const Version& rhs) const -> Bool { return !(*this == rhs); }
 
   constexpr auto operator<(const Version& rhs) const -> Bool {
     for (Count i = 0; i < component_extent; i++) {
@@ -110,9 +105,7 @@ class Version {
     return False;
   }
 
-  constexpr auto operator>(const Version& rhs) const -> Bool {
-    return rhs < *this;
-  }
+  constexpr auto operator>(const Version& rhs) const -> Bool { return rhs < *this; }
 
   // Serializes every component into caller supplied storage and returns a View
   // over exactly the written range. Trailing zeroes remain in the text, so the
@@ -149,19 +142,14 @@ class Version {
     return Core::View::Bytes(output.get_data()[0], required_size);
   }
 
-  static constexpr auto get_component_count() -> Count {
-    return component_extent;
-  }
+  static constexpr auto get_component_count() -> Count { return component_extent; }
 
-  static constexpr auto get_max_serialized_size() -> Count {
-    return component_extent * 6 - 1;
-  }
+  static constexpr auto get_max_serialized_size() -> Count { return component_extent * 6 - 1; }
 
   // Returns every component in comparison order. The View remains valid while
   // this Version remains alive at the same address.
   constexpr auto get_components() const -> Core::View::Vector<U16> {
-    return Core::View::Vector<U16>(
-        components.source_block[0], component_extent);
+    return Core::View::Vector<U16>(components.source_block[0], component_extent);
   }
 
  private:
@@ -175,7 +163,7 @@ class Version {
     return size;
   }
 
-  Components components{};
+  Components components = Components();
 };
 
 }  // namespace Perimortem::Serialization::Formats

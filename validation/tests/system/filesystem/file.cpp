@@ -47,7 +47,9 @@ static auto expect_contents(
     View::Bytes expected,
     Test::TestResult& result) -> void {
   const auto inspect = [&](View::Bytes bytes) { EXPECT_EQ(bytes, expected); };
+
   const auto missing = [&] { EXPECT(False); };
+
   observed.visit(inspect, missing);
 }
 
@@ -100,9 +102,7 @@ VALIDATION_TEST(SystemFile, lifecycle) {
     expect_native(destination, {}, result);
     EXPECT(Filesystem::File::remove(source));
     EXPECT_NOT(Filesystem::File::remove(source));
-    EXPECT_EQ(
-        Filesystem::Entry::inspect(source).get_kind(),
-        Filesystem::Entry::Kind::Unknown);
+    EXPECT_EQ(Filesystem::Entry::inspect(source).get_kind(), Filesystem::Entry::Kind::Unknown);
   };
 
   with_directory(exercise, result);
@@ -133,9 +133,7 @@ VALIDATION_TEST(SystemFile, failures) {
     auto nested = absent;
     ASSERT(nested.append("child.txt"_view));
     EXPECT_NOT(Filesystem::File::write(contents, nested));
-    EXPECT_EQ(
-        Filesystem::Entry::inspect(absent).get_kind(),
-        Filesystem::Entry::Kind::Unknown);
+    EXPECT_EQ(Filesystem::Entry::inspect(absent).get_kind(), Filesystem::Entry::Kind::Unknown);
   };
 
   with_directory(exercise, result);
@@ -179,8 +177,7 @@ VALIDATION_TEST(SystemFile, long_paths) {
 
     Count seen = 0;
     Bool matches = True;
-    const auto visit = [&](Filesystem::View::Path path,
-                           const Filesystem::Entry&) -> Bool {
+    const auto visit = [&](Filesystem::View::Path path, const Filesystem::Entry&) -> Bool {
       const Bool same_path = path == file.get_view();
       const Bool same_name = path.get_name() == name.get_view();
       matches = matches && same_path && same_name;
@@ -202,8 +199,8 @@ static auto resize_sparse(Filesystem::View::Path path, Count size) -> Bool {
 #ifdef TOOLCHAIN_WINDOWS
 
   const auto handle = CreateFileA(
-      Data::cast<const char>(native.get_data()), GENERIC_WRITE, 0, nullptr,
-      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+      Data::cast<const char>(native.get_data()), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+      FILE_ATTRIBUTE_NORMAL, nullptr);
   if (handle == INVALID_HANDLE_VALUE) {
     return False;
   }
@@ -211,13 +208,13 @@ static auto resize_sparse(Filesystem::View::Path path, Count size) -> Bool {
   // FSCTL_SET_SPARSE lets this test extend the file without reserving 64 GB.
   U8 enabled = 1;
   DWORD returned = 0;
-  const Bool sparse = DeviceIoControl(
-      handle, 0x900c4, &enabled, sizeof(enabled), nullptr, 0, &returned,
-      nullptr);
+  const Bool sparse =
+      DeviceIoControl(handle, 0x900c4, &enabled, sizeof(enabled), nullptr, 0, &returned, nullptr);
   Bool resized = False;
   if (sparse) {
     LARGE_INTEGER offset;
     offset.QuadPart = S64(size);
+
     // Zero selects FILE_BEGIN without importing winbase.h for that constant.
 
     const Bool positioned = SetFilePointerEx(handle, offset, nullptr, 0);
@@ -234,7 +231,6 @@ static auto resize_sparse(Filesystem::View::Path path, Count size) -> Bool {
   return truncate(Data::cast<const char>(native.get_data()), S64(size)) == 0;
 
 #endif
-
 }
 
 VALIDATION_TEST(SystemFile, limit) {
@@ -258,8 +254,7 @@ VALIDATION_TEST(SystemFile, limit) {
 
 VALIDATION_TEST(SystemFile, full) {
   const auto exercise = [&](const Filesystem::Path<>& path) {
-    if (Filesystem::Entry::inspect(path).get_kind() ==
-        Filesystem::Entry::Kind::Unknown) {
+    if (Filesystem::Entry::inspect(path).get_kind() == Filesystem::Entry::Kind::Unknown) {
       SKIP("The host does not provide /dev/full."_view);
     }
 
@@ -269,6 +264,7 @@ VALIDATION_TEST(SystemFile, full) {
   };
 
   const auto missing = [&] { EXPECT(False); };
+
   Filesystem::Path<>::decode("[root]:/dev/full"_view).visit(exercise, missing);
 }
 

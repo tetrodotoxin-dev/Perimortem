@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/diagnostics/log.hpp"
@@ -8,8 +8,10 @@
 #include <stdlib.h>
 
 #ifdef TOOLCHAIN_LINUX
+
 #include <dlfcn.h>
 #include <execinfo.h>
+
 #endif
 
 #include "perimortem/core/data.hpp"
@@ -23,8 +25,7 @@
 
 using namespace Perimortem::Core;
 
-const Diagnostics::Log::Sink Diagnostics::Log::default_sink =
-    Diagnostics::Log::file_sink;
+const Diagnostics::Log::Sink Diagnostics::Log::default_sink = Diagnostics::Log::file_sink;
 
 constexpr Count max_file_label_size = 64;
 constexpr Count source_path_suffix_size = 100;
@@ -46,12 +47,10 @@ static constexpr auto normalize_message(View::Bytes message) -> View::Bytes {
 
 static constexpr auto is_file_label_byte(U8 value) -> Bool {
   return (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') ||
-         (value >= '0' && value <= '9') || value == '.' || value == '_' ||
-         value == '-';
+         (value >= '0' && value <= '9') || value == '.' || value == '_' || value == '-';
 }
 
-static auto write_file_label(Writer::Textual& writer, View::Bytes name)
-    -> void {
+static auto write_file_label(Writer::Textual& writer, View::Bytes name) -> void {
   const Count size = Math::Scalar::min(name.get_size(), max_file_label_size);
   if (size == 0) {
     writer << "unnamed"_view;
@@ -121,10 +120,8 @@ class ThreadWriter {
     name << "perimortem_"_view;
     write_file_label(name, thread_name);
 
-    const U64 sequence =
-        __atomic_fetch_add(&file_sequence, U64(1), __ATOMIC_RELAXED);
-    name << '_' << Diagnostics::Time::now().get_nanoseconds() << '_' << sequence
-         << ".log"_view;
+    const U64 sequence = __atomic_fetch_add(&file_sequence, U64(1), __ATOMIC_RELAXED);
+    name << '_' << Diagnostics::Time::now().get_nanoseconds() << '_' << sequence << ".log"_view;
     name_buffer[name.get_location()] = '\0';
 
     errno = 0;
@@ -140,11 +137,9 @@ class ThreadWriter {
     Writer::Textual diagnostic(diagnostic_buffer.get_access());
     diagnostic << "Diagnostics::Log could not create log file \""_view
                << name_buffer.slice(0, name.get_location())
-               << "\". Later file diagnostics will use color_sink. errno="_view
-               << open_error;
+               << "\". Later file diagnostics will use color_sink. errno="_view << open_error;
     Diagnostics::Log::color_sink(
-        Diagnostics::Log::Level::Error,
-        diagnostic_buffer.slice(0, diagnostic.get_location()),
+        Diagnostics::Log::Level::Error, diagnostic_buffer.slice(0, diagnostic.get_location()),
         Diagnostics::Source());
   }
 
@@ -152,10 +147,8 @@ class ThreadWriter {
   Bool file_ready = False;
 };
 
-static thread_local Diagnostics::Log::Sink message_sink =
-    Diagnostics::Log::default_sink;
-static thread_local Diagnostics::Log::Level thread_log_level =
-    Diagnostics::Log::Level::Info;
+static thread_local Diagnostics::Log::Sink message_sink = Diagnostics::Log::default_sink;
+static thread_local Diagnostics::Log::Level thread_log_level = Diagnostics::Log::Level::Info;
 static thread_local ThreadWriter thread_writer;
 
 static auto flush_builtin_outputs() -> void {
@@ -184,21 +177,18 @@ static auto send_to_sink(
 #ifdef TOOLCHAIN_LINUX
 
   Storage::Vector<void*, 64> frames;
-  const S32 frame_count =
-      backtrace(frames.get_access().get_data(), frames.get_size());
+  const S32 frame_count = backtrace(frames.get_access().get_data(), frames.get_size());
   for (S32 index = 0; index < frame_count; index++) {
     Dl_info symbol;
     const S32 resolved = dladdr(frames[index], &symbol);
     if (resolved && symbol.dli_sname) {
       send_to_sink(
           Diagnostics::Log::Level::Fatal,
-          View::NullTerminated(symbol.dli_sname, max_backtrace_name_size)
-              .get_view(),
+          View::NullTerminated(symbol.dli_sname, max_backtrace_name_size).get_view(),
           Diagnostics::Source());
     } else {
       send_to_sink(
-          Diagnostics::Log::Level::Fatal, "Unknown backtrace frame."_view,
-          Diagnostics::Source());
+          Diagnostics::Log::Level::Fatal, "Unknown backtrace frame."_view, Diagnostics::Source());
     }
   }
 
@@ -242,8 +232,7 @@ constexpr auto level_color(Diagnostics::Log::Level level) -> View::Bytes {
   return ""_view;
 }
 
-static auto write_padded(Writer::Textual& writer, U64 value, Count width)
-    -> void {
+static auto write_padded(Writer::Textual& writer, U64 value, Count width) -> void {
   U64 threshold = 1;
   for (Count digit = 1; digit < width; digit++) {
     threshold *= 10;
@@ -257,8 +246,7 @@ static auto write_padded(Writer::Textual& writer, U64 value, Count width)
   writer << value;
 }
 
-static auto write_source_path(Writer::Textual& writer, View::Bytes path)
-    -> void {
+static auto write_source_path(Writer::Textual& writer, View::Bytes path) -> void {
   if (path.get_size() <= source_path_suffix_size) {
     writer << path;
     return;
@@ -268,10 +256,7 @@ static auto write_source_path(Writer::Textual& writer, View::Bytes path)
   writer << path.slice(path.get_size() - source_path_suffix_size);
 }
 
-auto Diagnostics::Log::file_sink(
-    Level level,
-    View::Bytes message,
-    const Source& location) -> void {
+auto Diagnostics::Log::file_sink(Level level, View::Bytes message, const Source& location) -> void {
   Storage::Bytes<header_capacity> header_buffer;
   const View::Bytes header = generate_header(level, location, header_buffer);
   if (!thread_writer.accumulate(header, message)) {
@@ -279,20 +264,15 @@ auto Diagnostics::Log::file_sink(
   }
 }
 
-auto Diagnostics::Log::plain_sink(
-    Level level,
-    View::Bytes message,
-    const Source&) -> void {
+auto Diagnostics::Log::plain_sink(Level level, View::Bytes message, const Source&) -> void {
   Synchronization::Mutex::Lock lock(output_mutex);
   FILE* stream = (level >= Level::Error) ? stderr : stdout;
   write_message(stream, message);
   fflush(stream);
 }
 
-auto Diagnostics::Log::color_sink(
-    Level level,
-    View::Bytes message,
-    const Source& location) -> void {
+auto Diagnostics::Log::color_sink(Level level, View::Bytes message, const Source& location)
+    -> void {
   Storage::Bytes<header_capacity> header_buffer;
   const View::Bytes header = generate_header(level, location, header_buffer);
   const View::Bytes color = level_color(level);
@@ -307,10 +287,8 @@ auto Diagnostics::Log::color_sink(
   fflush(stream);
 }
 
-auto Diagnostics::Log::stderr_sink(
-    Level level,
-    View::Bytes message,
-    const Source& location) -> void {
+auto Diagnostics::Log::stderr_sink(Level level, View::Bytes message, const Source& location)
+    -> void {
   Storage::Bytes<header_capacity> header_buffer;
   const View::Bytes header = generate_header(level, location, header_buffer);
 
@@ -320,10 +298,8 @@ auto Diagnostics::Log::stderr_sink(
   fflush(stderr);
 }
 
-auto Diagnostics::Log::debug_sink(
-    Level level,
-    View::Bytes message,
-    const Source& location) -> void {
+auto Diagnostics::Log::debug_sink(Level level, View::Bytes message, const Source& location)
+    -> void {
   color_sink(level, message, location);
   file_sink(level, message, location);
 }
@@ -348,10 +324,7 @@ auto Diagnostics::Log::get_level() -> Diagnostics::Log::Level {
   return thread_log_level;
 }
 
-auto Diagnostics::Log::log(
-    Level level,
-    View::Bytes message,
-    const Source& location) -> void {
+auto Diagnostics::Log::log(Level level, View::Bytes message, const Source& location) -> void {
   send_to_sink(level, message, location);
   if (level == Level::Fatal) {
     terminate_fatal();
@@ -370,8 +343,7 @@ auto Diagnostics::Log::generate_header(
   // the practical overhead of producing a diagnostic.
   const auto current = Diagnostics::Time::now();
   const U64 elapsed_100_microseconds =
-      Diagnostics::Time::boot().measure(current).convert_to_nanoseconds() /
-      100'000;
+      Diagnostics::Time::boot().measure(current).convert_to_nanoseconds() / 100'000;
 
   const U64 elapsed_milliseconds = elapsed_100_microseconds / 10;
   const U64 elapsed_seconds = elapsed_milliseconds / 1'000;
@@ -382,9 +354,7 @@ auto Diagnostics::Log::generate_header(
   write_padded(writer, elapsed_milliseconds % 1'000, 3);
   writer << '.';
   writer << elapsed_100_microseconds % 10 << ' ';
-  writer << '['
-         << thread_name.slice(
-                0, Math::Scalar::min(thread_name.get_size(), Count(64)))
+  writer << '[' << thread_name.slice(0, Math::Scalar::min(thread_name.get_size(), Count(64)))
          << "] "_view;
 
   if (location.is_set()) {
@@ -397,28 +367,23 @@ auto Diagnostics::Log::generate_header(
   return buffer.slice(0, writer.get_location());
 }
 
-auto Diagnostics::Log::debug(View::Bytes message, const Source& location)
-    -> void {
+auto Diagnostics::Log::debug(View::Bytes message, const Source& location) -> void {
   log(Level::Debug, message, location);
 }
 
-auto Diagnostics::Log::info(View::Bytes message, const Source& location)
-    -> void {
+auto Diagnostics::Log::info(View::Bytes message, const Source& location) -> void {
   log(Level::Info, message, location);
 }
 
-auto Diagnostics::Log::warning(View::Bytes message, const Source& location)
-    -> void {
+auto Diagnostics::Log::warning(View::Bytes message, const Source& location) -> void {
   log(Level::Warning, message, location);
 }
 
-auto Diagnostics::Log::error(View::Bytes message, const Source& location)
-    -> void {
+auto Diagnostics::Log::error(View::Bytes message, const Source& location) -> void {
   log(Level::Error, message, location);
 }
 
-auto Diagnostics::Log::fatal(View::Bytes message, const Source& location)
-    -> void {
-  log(Level::Fatal, message, location);
-  __builtin_unreachable();
+auto Diagnostics::Log::fatal(View::Bytes message, const Source& location) -> void {
+  send_to_sink(Level::Fatal, message, location);
+  terminate_fatal();
 }

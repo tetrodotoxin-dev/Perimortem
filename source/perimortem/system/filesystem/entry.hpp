@@ -26,12 +26,12 @@ class Entry {
  public:
   enum class Kind : U8 { Unknown, File, Directory, Link, Other };
 
-  constexpr Entry(Kind kind = Kind::Unknown, Count size = 0)
-      : kind(kind), size(size) {}
+  constexpr Entry(Kind kind = Kind::Unknown, Count size = 0) : kind(kind), size(size) {}
 
   static EXPORTED(PERIMORTEM) auto inspect(View::Path path) -> Entry;
 
   constexpr auto get_kind() const -> Kind { return kind; }
+
   constexpr auto get_size() const -> Count { return size; }
 
  private:

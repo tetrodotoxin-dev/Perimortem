@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/diagnostics/log.hpp"
@@ -6,11 +6,11 @@
 #include "perimortem/core/diagnostics/message.hpp"
 
 #ifdef TOOLCHAIN_LINUX
+
 #include <glob.h>
 #include <stdio.h>
-#endif
 
-#include "toolchain/validation/test.hpp"
+#endif
 
 #include "perimortem/core/algorithm/search.hpp"
 #include "perimortem/core/data.hpp"
@@ -19,6 +19,7 @@
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/writer/textual.hpp"
 #include "perimortem/system/process/thread.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
@@ -40,8 +41,7 @@ static auto capture_sink(
     View::Bytes message,
     const Diagnostics::Source& location) -> void {
   Storage::Bytes<Diagnostics::Log::header_capacity> header_storage;
-  const View::Bytes header =
-      Diagnostics::Log::generate_header(level, location, header_storage);
+  const View::Bytes header = Diagnostics::Log::generate_header(level, location, header_storage);
   Storage::Bytes<max_message_length> formatted;
   Writer::Textual writer(formatted.get_access());
   writer << header << message;
@@ -60,8 +60,7 @@ static auto last_entry() -> View::Bytes {
     return View::Bytes();
   }
 
-  return View::Bytes(
-      event.message.get_view().get_data()[0], event.message_size);
+  return View::Bytes(event.message.get_view().get_data()[0], event.message_size);
 }
 
 static auto prior_entry() -> View::Bytes {
@@ -70,8 +69,7 @@ static auto prior_entry() -> View::Bytes {
     return View::Bytes();
   }
 
-  return View::Bytes(
-      event.message.get_view().get_data()[0], event.message_size);
+  return View::Bytes(event.message.get_view().get_data()[0], event.message_size);
 }
 
 static auto contains(View::Bytes haystack, View::Bytes message) -> Bool {
@@ -96,23 +94,24 @@ static auto has_valid_header(View::Bytes entry) -> Bool {
 
   Count cursor = 2;
   Count minute_digits = 0;
-  while (cursor < entry.get_size() && entry[cursor] >= '0' &&
-         entry[cursor] <= '9') {
+  while (cursor < entry.get_size() && entry[cursor] >= '0' && entry[cursor] <= '9') {
     minute_digits++;
     cursor++;
   }
 
-  if (minute_digits < 2 || cursor + 10 >= entry.get_size()) {
+  const Count entry_size = entry.get_size();
+  if (minute_digits < 2 || cursor + 10 >= entry_size) {
     return false;
   }
 
   const U8* elapsed = entry.get_data() + cursor;
-  if (elapsed[0] != ':' || elapsed[3] != ':' || elapsed[7] != '.' ||
-      elapsed[9] != ' ' || elapsed[10] != '[') {
+  if (elapsed[0] != ':' || elapsed[3] != ':' || elapsed[7] != '.' || elapsed[9] != ' ' ||
+      elapsed[10] != '[') {
     return false;
   }
 
   constexpr Count digit_offsets[] = {1, 2, 4, 5, 6, 8};
+
   for (Count offset : digit_offsets) {
     if (elapsed[offset] < '0' || elapsed[offset] > '9') {
       return false;
@@ -155,8 +154,7 @@ VALIDATION_TEST(DiagnosticsLog, info_record) {
 }
 
 VALIDATION_TEST(DiagnosticsLog, authored_source) {
-  constexpr Diagnostics::Source source(
-      "authored.cpp"_view, Count(42), Count(7), "operation"_view);
+  constexpr Diagnostics::Source source("authored.cpp"_view, Count(42), Count(7), "operation"_view);
 
   EXPECT(source.is_set());
   EXPECT_EQ(source.get_file(), "authored.cpp"_view);
@@ -167,8 +165,7 @@ VALIDATION_TEST(DiagnosticsLog, authored_source) {
 
 VALIDATION_TEST(DiagnosticsLog, source_less_entry) {
   Diagnostics::Log::log(
-      Diagnostics::Log::Level::Info, "source less diagnostic"_view,
-      Diagnostics::Source());
+      Diagnostics::Log::Level::Info, "source less diagnostic"_view, Diagnostics::Source());
 
   const View::Bytes entry = last_entry();
   EXPECT(contains(entry, "[main] source less diagnostic"_view));
@@ -211,8 +208,7 @@ VALIDATION_TEST(DiagnosticsLog, message_capacity_reports_clipping) {
   const Count events_before = total_events;
 
   {
-    Diagnostics::Message<8> message(
-        Diagnostics::Log::Level::Info, Diagnostics::Source());
+    Diagnostics::Message<8> message(Diagnostics::Log::Level::Info, Diagnostics::Source());
     message << "clipped diagnostic"_view;
   }
 
@@ -228,8 +224,7 @@ VALIDATION_TEST(DiagnosticsLog, suppressed_message_reports_clipping) {
   const Count events_before = total_events;
 
   {
-    Diagnostics::Message<4> message(
-        Diagnostics::Log::Level::Info, Diagnostics::Source());
+    Diagnostics::Message<4> message(Diagnostics::Log::Level::Info, Diagnostics::Source());
     message << "suppressed diagnostic"_view;
   }
 
@@ -239,13 +234,14 @@ VALIDATION_TEST(DiagnosticsLog, suppressed_message_reports_clipping) {
 }
 
 VALIDATION_TEST(DiagnosticsLog, bounded_header) {
-  Storage::Bytes<160> path([](Count) { return U8('p'); });
-  Storage::Bytes<Diagnostics::Log::header_capacity> output;
-  const Diagnostics::Source source(
-      path.get_view(), Count(-1), Count(-1), View::Bytes());
+  auto generator = [](Count) { return U8('p'); };
 
-  const View::Bytes header = Diagnostics::Log::generate_header(
-      Diagnostics::Log::Level::Info, source, output);
+  Storage::Bytes<160> path(generator);
+  Storage::Bytes<Diagnostics::Log::header_capacity> output;
+  const Diagnostics::Source source(path.get_view(), Count(-1), Count(-1), View::Bytes());
+
+  const View::Bytes header =
+      Diagnostics::Log::generate_header(Diagnostics::Log::Level::Info, source, output);
 
   EXPECT(header.get_size() <= Diagnostics::Log::header_capacity);
   EXPECT(contains(header, "...pppppppp"_view));
@@ -309,8 +305,7 @@ static auto remove_log_files(const char* pattern) -> Count {
   return count;
 }
 
-static auto read_and_remove_log_file(const char* pattern, Access::Bytes output)
-    -> Count {
+static auto read_and_remove_log_file(const char* pattern, Access::Bytes output) -> Count {
   glob_t matches;
   const S32 status = glob(pattern, 0, nullptr, &matches);
   if (status != 0 || matches.gl_pathc != 1) {
@@ -348,18 +343,18 @@ static auto write_large_file_log(void* context) -> void {
 }
 
 VALIDATION_TEST(DiagnosticsLog, stable_sanitized_file_identity) {
-  constexpr auto initial_pattern =
-      "perimortem_diagnostics.validation_name_x_*.log";
+  constexpr auto initial_pattern = "perimortem_diagnostics.validation_name_x_*.log";
   constexpr auto renamed_pattern = "perimortem_renamed_*.log";
   EXPECT_EQ(remove_log_files(initial_pattern), Count(0));
   EXPECT_EQ(remove_log_files(renamed_pattern), Count(0));
 
-  auto started = Process::Thread::start(
-      "diagnostics.validation/name\0x"_view, write_and_rename_file_log);
-  started.visit(
-      [](Process::Thread& thread) { thread.join(); },
+  auto started =
+      Process::Thread::start("diagnostics.validation/name\0x"_view, write_and_rename_file_log);
+  const auto join = [](Process::Thread& thread) { thread.join(); };
 
-      [&](Process::Thread::StartFailure) { EXPECT(false); });
+  const auto failed = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+  started.visit(join, failed);
 
   EXPECT_EQ(remove_log_files(initial_pattern), Count(1));
   EXPECT_EQ(remove_log_files(renamed_pattern), Count(0));
@@ -369,13 +364,16 @@ VALIDATION_TEST(DiagnosticsLog, file_sink_preserves_large_message) {
   constexpr auto pattern = "perimortem_diagnostics.validation.large_*.log";
   EXPECT_EQ(remove_log_files(pattern), Count(0));
 
-  Storage::Bytes<4096> message([](Count) { return U8('x'); });
-  auto started = Process::Thread::start(
-      "diagnostics.validation.large"_view, write_large_file_log, &message);
-  started.visit(
-      [](Process::Thread& thread) { thread.join(); },
+  const auto fill = [](Count) { return U8('x'); };
 
-      [&](Process::Thread::StartFailure) { EXPECT(false); });
+  Storage::Bytes<4096> message(fill);
+  auto started =
+      Process::Thread::start("diagnostics.validation.large"_view, write_large_file_log, &message);
+  const auto join = [](Process::Thread& thread) { thread.join(); };
+
+  const auto failed = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+  started.visit(join, failed);
 
   Storage::Bytes<4608> output;
   const Count size = read_and_remove_log_file(pattern, output.get_access());
@@ -383,8 +381,7 @@ VALIDATION_TEST(DiagnosticsLog, file_sink_preserves_large_message) {
   EXPECT(size > message.get_size());
   EXPECT_EQ(entry[size - 1], U8('\n'));
 
-  const View::Bytes payload =
-      entry.slice(size - message.get_size() - 1, message.get_size());
+  const View::Bytes payload = entry.slice(size - message.get_size() - 1, message.get_size());
   EXPECT_EQ(payload, message.get_view());
 }
 

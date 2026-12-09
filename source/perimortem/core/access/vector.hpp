@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -36,10 +36,12 @@ class Vector {
   // the Access.
   constexpr Vector(data_type& source, Count source_size)
       : source_block(&source), size(source_size) {}
+
   constexpr Vector(data_type&&, Count) = delete;
 
   template <Count N>
   constexpr Vector(data_type (&source)[N]) : source_block(source), size(N) {}
+
   template <Count N>
   constexpr Vector(data_type (&&)[N]) = delete;
 
@@ -51,20 +53,21 @@ class Vector {
     return source_block[index];
   }
 
-  constexpr auto slice(Count start, Count size = Count(-1)) const
-      -> Access::Vector<data_type> {
+  constexpr auto slice(Count start, Count size = Count(-1)) const -> Access::Vector<data_type> {
     if (start >= get_size()) {
       return Access::Vector<data_type>(source_block, 0);
     }
 
     return Access::Vector<data_type>(
-        source_block + start,
-        Core::Math::Scalar::min(size, get_size() - start));
+        source_block + start, Core::Math::Scalar::min(size, get_size() - start));
   };
 
   constexpr auto is_empty() const -> Bool { return size == 0; };
+
   constexpr auto get_size() const -> Count { return size; };
+
   constexpr auto get_data() -> data_type* { return source_block; };
+
   constexpr auto get_view() const -> const View::Vector<data_type> {
     if (is_empty()) {
       return View::Vector<data_type>();

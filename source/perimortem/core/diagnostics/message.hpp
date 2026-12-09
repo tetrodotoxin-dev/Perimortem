@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -21,12 +21,8 @@ namespace Perimortem::Core::Diagnostics {
 template <Count capacity>
 class Message {
  public:
-  Message(
-      Log::Level message_level,
-      const Source& message_location = Source::current())
-      : writer(message_storage.get_access()),
-        level(message_level),
-        location(message_location) {}
+  Message(Log::Level message_level, const Source& message_location = Source::current())
+      : writer(message_storage.get_access()), level(message_level), location(message_location) {}
 
   ~Message() {
     const View::Bytes payload = message_storage.slice(0, writer.get_location());
@@ -37,7 +33,8 @@ class Message {
       Log::error(notice, location);
     }
 
-    if (payload.is_empty() && level != Log::Level::Fatal) {
+    const Bool empty = payload.is_empty();
+    if (empty && level != Log::Level::Fatal) {
       return;
     }
 
@@ -51,8 +48,7 @@ class Message {
 
   auto operator<<(View::Bytes value) -> Message& {
     const Count remaining = writer.get_size() - writer.get_location();
-    const Count selected =
-        value.get_size() < remaining ? value.get_size() : remaining;
+    const Count selected = value.get_size() < remaining ? value.get_size() : remaining;
     writer << value.slice(0, selected);
     if (selected != value.get_size()) {
       writer << value.slice(selected);

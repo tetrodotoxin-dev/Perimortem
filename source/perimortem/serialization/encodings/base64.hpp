@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -30,20 +30,17 @@ class Base64 {
   // The Arena overload applies the same validation and returns a View over its
   // decoded allocation. The View remains accessible until the Arena resets or
   // is destroyed.
-  static EXPORTED(PERIMORTEM) auto decode(
-      Memory::Allocator::Arena& arena,
-      Core::View::Bytes source) -> Core::Storage::Option<Core::View::Bytes>;
+  static EXPORTED(PERIMORTEM) auto decode(Memory::Allocator::Arena& arena, Core::View::Bytes source)
+      -> Core::Storage::Option<Core::View::Bytes>;
 
   // Encodes every source byte and supplies canonical '=' padding for the final
   // partial group. Empty input returns allocation free empty bytes.
-  static EXPORTED(PERIMORTEM) auto encode(Core::View::Bytes source)
-      -> Memory::Thread::Bytes;
+  static EXPORTED(PERIMORTEM) auto encode(Core::View::Bytes source) -> Memory::Thread::Bytes;
 
   // The Arena overload returns a View over its encoded allocation. The View
   // remains accessible until the Arena resets or is destroyed.
-  static EXPORTED(PERIMORTEM) auto encode(
-      Memory::Allocator::Arena& arena,
-      Core::View::Bytes source) -> Core::View::Bytes;
+  static EXPORTED(PERIMORTEM) auto encode(Memory::Allocator::Arena& arena, Core::View::Bytes source)
+      -> Core::View::Bytes;
 };
 
 }  // namespace Perimortem::Serialization::Encodings

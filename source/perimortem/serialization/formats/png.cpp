@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/serialization/formats/png.hpp"
@@ -57,20 +57,19 @@ struct ImageInfo {
   static constexpr Count size = 13;
 
   constexpr auto get_width() const -> U32 {
-    return Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(
-        width);
+    return Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(width);
   }
 
   constexpr auto get_height() const -> U32 {
-    return Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(
-        height);
+    return Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(height);
   }
 
   constexpr auto get_bit_depth() const -> U8 { return bit_depth; }
+
   constexpr auto get_color_type() const -> ColorType { return color_type; }
+
   constexpr auto uses_standard_methods() const -> Bool {
-    return compression_method == 0 && filter_method == FilterType::None &&
-           interlace_method == 0;
+    return compression_method == 0 && filter_method == FilterType::None && interlace_method == 0;
   }
 
  private:
@@ -93,19 +92,22 @@ class Chunk {
       : data(data), type(type), length(length), valid(True) {}
 
   constexpr auto get_data() const -> View::Bytes { return data; }
+
   constexpr auto get_type() const -> View::Bytes { return type.get_view(); }
+
   constexpr auto get_length() const -> U32 { return length; }
+
   constexpr auto get_valid() const -> Bool { return valid; }
 
  private:
-  View::Bytes data{};
+  View::Bytes data = View::Bytes();
+
   Storage::Bytes<4> type;
   U32 length = 0;
   Bool valid = False;
 };
 
-constexpr Storage::Bytes<8> png_signature = {
-  {0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}};
+constexpr Storage::Bytes<8> png_signature = {{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}};
 
 // Length, type and CRC32 each contribute four bytes (U32) to the chunk payload.
 constexpr Count chunk_metadata_size = 12;
@@ -127,6 +129,7 @@ constexpr auto number_of_color_channels(ColorType color_type) -> Count {
 }
 
 constexpr auto populate_crc_table() -> Storage::Vector<U32, 256> {
+
   // PNG chunk CRC32 uses the reflected IEEE polynomial. Constant evaluation
   // expands each possible byte prefix so payload checks need one lookup per
   // byte instead of eight polynomial steps.
@@ -136,8 +139,7 @@ constexpr auto populate_crc_table() -> Storage::Vector<U32, 256> {
   for (U32 table_index = 0; table_index < 256; table_index++) {
     U32 crc_value = table_index;
     for (Count bit_index = 0; bit_index < 8; bit_index++) {
-      crc_value = (crc_value & 1) ? (ieee_crc32_polynomial ^ (crc_value >> 1))
-                                  : (crc_value >> 1);
+      crc_value = (crc_value & 1) ? (ieee_crc32_polynomial ^ (crc_value >> 1)) : (crc_value >> 1);
     }
 
     table[table_index] = crc_value;
@@ -152,8 +154,7 @@ constexpr auto calculate_crc32(View::Bytes data) -> U32 {
   // PNG initializes CRC32 to all ones and complements it after the final byte.
   U32 running_crc = 0xFFFFFFFF;
   for (Count byte_index = 0; byte_index < data.get_size(); byte_index++) {
-    running_crc =
-        crc_table[(running_crc ^ data[byte_index]) & 0xFF] ^ (running_crc >> 8);
+    running_crc = crc_table[(running_crc ^ data[byte_index]) & 0xFF] ^ (running_crc >> 8);
   }
 
   return running_crc ^ 0xFFFFFFFF;
@@ -168,15 +169,12 @@ constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
   }
 
   U32 length;
-  Data::copy(
-      Data::cast<U8>(&length), source.get_data() + offset, sizeof(length));
-  length = Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(
-      length);
+  Data::copy(Data::cast<U8>(&length), source.get_data() + offset, sizeof(length));
+  length = Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(length);
   if (offset + chunk_metadata_size + length > source.get_size()) [[unlikely]] {
     Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Png: Chunk at offset "_view << S64(offset)
-                  << " with length "_view << S64(length)
-                  << " extends past end of stream"_view;
+    error_message << "Png: Chunk at offset "_view << S64(offset) << " with length "_view
+                  << S64(length) << " extends past end of stream"_view;
     return Chunk();
   }
 
@@ -192,11 +190,8 @@ constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
 
   U32 stored_crc;
   Data::copy(
-      Data::cast<U8>(&stored_crc), source.get_data() + offset + 8 + length,
-      sizeof(stored_crc));
-  stored_crc =
-      Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(
-          stored_crc);
+      Data::cast<U8>(&stored_crc), source.get_data() + offset + 8 + length, sizeof(stored_crc));
+  stored_crc = Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(stored_crc);
 
   U32 actual_crc = calculate_crc32(source.slice(offset + 4, 4 + length));
   if (stored_crc != actual_crc) [[unlikely]] {
@@ -211,15 +206,12 @@ constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
   return Chunk(data, type, length);
 }
 
-constexpr auto write_chunk(
-    Access::Bytes buffer,
-    Count& write_position,
-    View::Bytes type_tag,
-    View::Bytes data) -> void {
+constexpr auto
+    write_chunk(Access::Bytes buffer, Count& write_position, View::Bytes type_tag, View::Bytes data)
+        -> void {
   auto output = buffer.get_data();
 
-  Data::write<Data::ByteOrder::Big>(
-      Data::cast<U32>(output + write_position), U32(data.get_size()));
+  Data::write<Data::ByteOrder::Big>(Data::cast<U32>(output + write_position), U32(data.get_size()));
   write_position += sizeof(U32);
 
   Data::copy(output + write_position, type_tag.get_data(), type_tag.get_size());
@@ -236,10 +228,8 @@ constexpr auto write_chunk(
   // PNG checksums the type tag and payload but excludes the length field. Store
   // the resulting CRC32 in big endian order.
   Count chunk_length = type_tag.get_size() + data.get_size();
-  U32 chunk_crc = calculate_crc32(
-      View::Bytes(output[write_position - chunk_length], chunk_length));
-  Data::write<Data::ByteOrder::Big>(
-      Data::cast<U32>(output + write_position), chunk_crc);
+  U32 chunk_crc = calculate_crc32(View::Bytes(output[write_position - chunk_length], chunk_length));
+  Data::write<Data::ByteOrder::Big>(Data::cast<U32>(output + write_position), chunk_crc);
   write_position += 4;
 }
 
@@ -255,8 +245,7 @@ constexpr auto paeth_predictor(U8 left, U8 up, U8 upper_left) -> U8 {
 
   U16 score_left = Math::Scalar::magnitude<U16>(S16(predictor - signed_left));
   U16 score_up = Math::Scalar::magnitude<U16>(S16(predictor - signed_up));
-  U16 score_upper_left =
-      Math::Scalar::magnitude<U16>(S16(predictor - signed_upper_left));
+  U16 score_upper_left = Math::Scalar::magnitude<U16>(S16(predictor - signed_upper_left));
   if (score_left <= score_up && score_left <= score_upper_left) {
     return left;
   }
@@ -272,8 +261,7 @@ constexpr auto paeth_predictor(U8 left, U8 up, U8 upper_left) -> U8 {
 // byte as signed and summing its magnitude provides a cheap score without
 // compressing every possible filtered row.
 template <Bool first_row>
-auto score_row(View::Bytes current_row, View::Bytes previous_row)
-    -> FilterType {
+auto score_row(View::Bytes current_row, View::Bytes previous_row) -> FilterType {
   constexpr auto residual_magnitude = [](U8 residual) -> U8 {
     return Math::Scalar::magnitude<U8>(Data::bit_cast<S8>(residual));
   };
@@ -292,29 +280,24 @@ auto score_row(View::Bytes current_row, View::Bytes previous_row)
     scores[U8(FilterType::Sub)] += residual_magnitude(current_row_data[i]);
     if constexpr (!first_row) {
       U8 up = previous_row_data[i];
-      scores[U8(FilterType::Up)] +=
-          residual_magnitude(current_row_data[i] - up);
-      scores[U8(FilterType::Average)] +=
-          residual_magnitude(current_row_data[i] - up / 2);
-      scores[U8(FilterType::Paeth)] +=
-          residual_magnitude(current_row_data[i] - up);
+      scores[U8(FilterType::Up)] += residual_magnitude(current_row_data[i] - up);
+      scores[U8(FilterType::Average)] += residual_magnitude(current_row_data[i] - up / 2);
+      scores[U8(FilterType::Paeth)] += residual_magnitude(current_row_data[i] - up);
     }
   }
 
   for (Count i = channel_count; i < current_row.get_size(); i++) {
     U8 left = current_row_data[i - channel_count];
     scores[U8(FilterType::None)] += residual_magnitude(current_row_data[i]);
-    scores[U8(FilterType::Sub)] +=
-        residual_magnitude(current_row_data[i] - left);
+    scores[U8(FilterType::Sub)] += residual_magnitude(current_row_data[i] - left);
     if constexpr (!first_row) {
       U8 up = previous_row_data[i];
       U8 upper_left = previous_row_data[i - channel_count];
-      scores[U8(FilterType::Up)] +=
-          residual_magnitude(current_row_data[i] - up);
+      scores[U8(FilterType::Up)] += residual_magnitude(current_row_data[i] - up);
       scores[U8(FilterType::Average)] +=
           residual_magnitude(current_row_data[i] - (U16(left) + U16(up)) / 2);
-      scores[U8(FilterType::Paeth)] += residual_magnitude(
-          current_row_data[i] - paeth_predictor(left, up, upper_left));
+      scores[U8(FilterType::Paeth)] +=
+          residual_magnitude(current_row_data[i] - paeth_predictor(left, up, upper_left));
     }
   }
 
@@ -340,9 +323,10 @@ constexpr auto apply_row_filter(
 
   // Reject mismatched rows before the raw pointer loop so each sample can use
   // the shared extent without repeating bounds checks.
-  if (output_row.get_size() != size || previous_row.get_size() != size) {
-    Diagnostics::Log::fatal(
-        "PNG: apply_filter_row was called with one or more invalid rows."_view);
+  const Count output_size = output_row.get_size();
+  const Count previous_size = previous_row.get_size();
+  if (output_size != size || previous_size != size) [[unlikely]] {
+    Diagnostics::Log::fatal("PNG: apply_filter_row was called with one or more invalid rows."_view);
     return;
   }
 
@@ -368,8 +352,7 @@ constexpr auto apply_row_filter(
     break;
   case FilterType::Paeth:
     for (Count i = 0; i < channel_count; i++) {
-      output_row_data[i] =
-          U8(current_row_data[i] - paeth_predictor(0, previous_row_data[i], 0));
+      output_row_data[i] = U8(current_row_data[i] - paeth_predictor(0, previous_row_data[i], 0));
     }
 
     break;
@@ -400,8 +383,7 @@ constexpr auto apply_row_filter(
     for (Count i = channel_count; i < size; i++) {
       U8 left = current_row_data[i - channel_count];
       U8 up = previous_row_data[i];
-      output_row_data[i] =
-          U8(current_row_data[i] - U8((U32(left) + U32(up)) / 2));
+      output_row_data[i] = U8(current_row_data[i] - U8((U32(left) + U32(up)) / 2));
     }
 
     break;
@@ -410,8 +392,7 @@ constexpr auto apply_row_filter(
       U8 left = current_row_data[i - channel_count];
       U8 up = previous_row_data[i];
       U8 upper_left = previous_row_data[i - channel_count];
-      output_row_data[i] =
-          U8(current_row_data[i] - paeth_predictor(left, up, upper_left));
+      output_row_data[i] = U8(current_row_data[i] - paeth_predictor(left, up, upper_left));
     }
 
     break;
@@ -424,10 +405,8 @@ constexpr auto apply_row_filter(
 
 // Applies adaptive PNG filtering to the source pixels, scoring all five filter
 // types per row and selecting the option with the lowest residual.
-constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image)
-    -> Thread::Bytes {
-  const auto row_stride =
-      Count(image.get_extent(0)) * Formats::Rgba8::get_byte_count();
+constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image) -> Thread::Bytes {
+  const auto row_stride = Count(image.get_extent(0)) * Formats::Rgba8::get_byte_count();
   const auto output_size = Count(image.get_extent(1)) * (1 + row_stride);
   const auto raw_bytes = Data::cast<U8>(image.get_values().get_data());
 
@@ -443,8 +422,7 @@ constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image)
   FilterType best_filter = score_row<True>(current_row, current_row);
 
   apply_row_filter(
-      best_filter, output.get_access().slice(1, row_stride),
-      View::Bytes(raw_bytes[0], row_stride),
+      best_filter, output.get_access().slice(1, row_stride), View::Bytes(raw_bytes[0], row_stride),
       View::Bytes(raw_bytes[0], row_stride));
 
   output_data[0] = U8(best_filter);
@@ -456,8 +434,7 @@ constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image)
     // Score before writing so only the selected residual reaches output instead
     // of materializing all five candidate rows.
     const auto best_filter = score_row<False>(current_row, previous_row);
-    Access::Bytes output_row =
-        output.get_access().slice(row * (1 + row_stride) + 1, row_stride);
+    Access::Bytes output_row = output.get_access().slice(row * (1 + row_stride) + 1, row_stride);
     apply_row_filter(best_filter, output_row, current_row, previous_row);
 
     output_data[row * (1 + row_stride)] = U8(best_filter);
@@ -494,6 +471,7 @@ auto reconstruct_row(
     break;
 
   case FilterType::Up:
+
     // The first row's saturated previous values make a direct copy exact.
     if constexpr (first_row) {
       Data::copy(output_row, filtered_row, stride);
@@ -509,8 +487,7 @@ auto reconstruct_row(
     if constexpr (first_row) {
       Data::copy(output_row, filtered_row, bytes_per_pixel);
       for (Count i = bytes_per_pixel; i < stride; i++) {
-        output_row[i] =
-            filtered_row[i] + U8(U32(output_row[i - bytes_per_pixel]) / 2);
+        output_row[i] = filtered_row[i] + U8(U32(output_row[i - bytes_per_pixel]) / 2);
       }
     } else {
       for (Count i = 0; i < bytes_per_pixel; i++) {
@@ -519,15 +496,14 @@ auto reconstruct_row(
 
       for (Count i = bytes_per_pixel; i < stride; i++) {
         output_row[i] =
-            filtered_row[i] +
-            U8((U32(output_row[i - bytes_per_pixel]) + U32(previous_row[i])) /
-               2);
+            filtered_row[i] + U8((U32(output_row[i - bytes_per_pixel]) + U32(previous_row[i])) / 2);
       }
     }
 
     break;
 
   case FilterType::Paeth:
+
     // PNG substitutes zero for unavailable upper samples. Paeth therefore
     // becomes Sub on the first row. On later rows the first pixel has no left
     // sample, so its predictor becomes the upper sample.
@@ -542,10 +518,9 @@ auto reconstruct_row(
       }
 
       for (Count i = bytes_per_pixel; i < stride; i++) {
-        output_row[i] = filtered_row[i] +
-                        paeth_predictor(
-                            output_row[i - bytes_per_pixel], previous_row[i],
-                            previous_row[i - bytes_per_pixel]);
+        output_row[i] = filtered_row[i] + paeth_predictor(
+                                              output_row[i - bytes_per_pixel], previous_row[i],
+                                              previous_row[i - bytes_per_pixel]);
       }
     }
 
@@ -582,8 +557,8 @@ constexpr auto reconstruct_filter(
   // The first row specialization never reads its null `previous_row` argument.
   FilterType filter_type = FilterType(filtered_row_data[0]);
   if (!reconstruct_row<True>(
-          filter_type, filtered_row_data + 1, output_pixels, nullptr, stride,
-          bytes_per_pixel)) [[unlikely]] {
+          filter_type, filtered_row_data + 1, output_pixels, nullptr, stride, bytes_per_pixel))
+      [[unlikely]] {
     return False;
   }
 
@@ -595,8 +570,8 @@ constexpr auto reconstruct_filter(
     U8* output_row = output_pixels + row * stride;
     const U8* previous_row = output_row - stride;
     if (!reconstruct_row<False>(
-            filter_type, filtered_row, output_row, previous_row, stride,
-            bytes_per_pixel)) [[unlikely]] {
+            filter_type, filtered_row, output_row, previous_row, stride, bytes_per_pixel))
+        [[unlikely]] {
       return False;
     }
   }
@@ -628,13 +603,12 @@ constexpr auto convert_to_pixels(
       output_data[pixel_index] = Formats::Rgba8::from_grey(data[source_offset]);
       break;
     case ColorType::GreyscaleAlpha:
-      output_data[pixel_index] = Formats::Rgba8::from_grey_alpha(
-          data[source_offset], data[source_offset + 1]);
+      output_data[pixel_index] =
+          Formats::Rgba8::from_grey_alpha(data[source_offset], data[source_offset + 1]);
       break;
     case ColorType::Rgb:
       output_data[pixel_index] = Formats::Rgba8::from_rgb(
-          data[source_offset + 0], data[source_offset + 1],
-          data[source_offset + 2]);
+          data[source_offset + 0], data[source_offset + 1], data[source_offset + 2]);
       break;
     case ColorType::Indexed: {
       U8 palette_index = data[source_offset];
@@ -644,16 +618,14 @@ constexpr auto convert_to_pixels(
       // triple is not completely present.
       if (palette_offset + 3 > palette.get_size()) [[unlikely]] {
         Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-        error_message << "Png: Palette index "_view << U32(palette_index)
-                      << " at pixel "_view << S64(pixel_index)
-                      << " exceeds palette size "_view
+        error_message << "Png: Palette index "_view << U32(palette_index) << " at pixel "_view
+                      << S64(pixel_index) << " exceeds palette size "_view
                       << S64(palette.get_size() / 3);
         return False;
       }
 
       output_data[pixel_index] = Formats::Rgba8::from_rgb(
-          palette[palette_offset + 0], palette[palette_offset + 1],
-          palette[palette_offset + 2]);
+          palette[palette_offset + 0], palette[palette_offset + 1], palette[palette_offset + 2]);
       break;
     }
 
@@ -669,16 +641,15 @@ constexpr auto convert_to_pixels(
 }
 
 constexpr auto read_header(const View::Bytes source) -> ImageInfo {
+
   // Require the signature and complete IHDR chunk before taking any source
   // slices. This bound includes the chunk length, type, payload, and CRC32.
-  constexpr Count required_size =
-      png_signature.get_size() + chunk_metadata_size + ImageInfo::size;
+  constexpr Count required_size = png_signature.get_size() + chunk_metadata_size + ImageInfo::size;
   if (source.get_size() < required_size) [[unlikely]] {
     return ImageInfo();
   }
 
-  if (source.slice(0, png_signature.get_size()) != png_signature.get_view())
-      [[unlikely]] {
+  if (source.slice(0, png_signature.get_size()) != png_signature.get_view()) [[unlikely]] {
     Diagnostics::Log::error("Png: Invalid file signature"_view);
     return ImageInfo();
   }
@@ -686,12 +657,10 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
   // PNG requires IHDR to be the first chunk. Reading any other payload as
   // ImageInfo would assign dimensions and encoding from unrelated bytes.
   constexpr auto header_tag = "IHDR"_view;
-  auto chunk_tag = source.slice(
-      png_signature.get_size() + sizeof(U32), header_tag.get_size());
+  auto chunk_tag = source.slice(png_signature.get_size() + sizeof(U32), header_tag.get_size());
   if (chunk_tag != "IHDR"_view) [[unlikely]] {
     Diagnostics::Message<96> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Png: First chunk must be \"IHDR\". header="_view
-                  << chunk_tag;
+    error_message << "Png: First chunk must be \"IHDR\". header="_view << chunk_tag;
     return ImageInfo();
   }
 
@@ -700,17 +669,14 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
   ImageInfo image_info;
   Data::copy(
       Data::cast<U8>(&image_info),
-      source.get_data() + png_signature.get_size() + sizeof(U32) +
-          header_tag.get_size(),
+      source.get_data() + png_signature.get_size() + sizeof(U32) + header_tag.get_size(),
       ImageInfo::size);
 
   // Rgba8 output supports only 8 bit samples. Other PNG depths require separate
   // unpacking and scaling before conversion.
-  if (image_info.get_bit_depth() != Formats::Rgba8::get_bit_depth())
-      [[unlikely]] {
+  if (image_info.get_bit_depth() != Formats::Rgba8::get_bit_depth()) [[unlikely]] {
     Diagnostics::Message<96> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Png: Unsupported bit depth "_view
-                  << U32(image_info.get_bit_depth())
+    error_message << "Png: Unsupported bit depth "_view << U32(image_info.get_bit_depth())
                   << " (only 8 bit is supported)"_view;
     return ImageInfo();
   }
@@ -731,39 +697,38 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
   return image_info;
 }
 
-constexpr auto process_data(
-    const ImageInfo info,
-    View::Bytes source,
-    View::Bytes palette) -> Storage::Option<Matrix<Formats::Rgba8>> {
+constexpr auto process_data(const ImageInfo info, View::Bytes source, View::Bytes palette)
+    -> Storage::Option<Matrix<Formats::Rgba8>> {
+
   // Both pixel extents are U32, so their product fits in Count. The filtered
   // stream also carries one control byte per row, so its byte extent needs a
   // separate check before the inflater reserves that storage.
-  const Math::Domain<2> domain(
-      Math::Size<U32, 2>({{info.get_width(), info.get_height()}}));
+  const Math::Domain<2> domain(Math::Size<U32, 2>({{info.get_width(), info.get_height()}}));
   const Count pixel_count = Count(info.get_width()) * info.get_height();
   const Count bytes_per_pixel = number_of_color_channels(info.get_color_type());
   const Count max_bytes = ~CppSize{};
-  if (bytes_per_pixel == 0 ||
-      pixel_count > max_bytes / sizeof(Formats::Rgba8) ||
-      pixel_count > (max_bytes - info.get_height()) / bytes_per_pixel) {
+
+  const Count height = info.get_height();
+
+  if (bytes_per_pixel == 0 || pixel_count > max_bytes / sizeof(Formats::Rgba8) ||
+      pixel_count > (max_bytes - height) / bytes_per_pixel) [[unlikely]] {
     Diagnostics::Log::error("Png: Decoded extent exceeds address space"_view);
     return Storage::Option<Matrix<Formats::Rgba8>>();
   }
 
-  const Count decompressed_capacity =
-      pixel_count * bytes_per_pixel + info.get_height();
+  const Count decompressed_capacity = pixel_count * bytes_per_pixel + info.get_height();
 
   // Debug validates both the PNG chunk CRC and the zlib Adler32 trailer.
   // Release omits both full payload checksum passes to preserve decode
   // throughput.
+
 #ifndef NDEBUG
 
   auto inflated_rows = Deflate::inflate(source, decompressed_capacity);
 
 #else
 
-  auto inflated_rows =
-      Deflate::inflate_without_checksum(source, decompressed_capacity);
+  auto inflated_rows = Deflate::inflate_without_checksum(source, decompressed_capacity);
 
 #endif
 
@@ -774,6 +739,7 @@ constexpr auto process_data(
   };
 
   const auto reject_rows = [] { return False; };
+
   if (!inflated_rows.visit(select_rows, reject_rows)) [[unlikely]] {
     return Storage::Option<Matrix<Formats::Rgba8>>();
   }
@@ -795,9 +761,11 @@ constexpr auto process_data(
     }
 
   } else {
+
     // Other channel layouts need an intermediate byte buffer before conversion
     // can fill the Rgba8 vector.
-    Thread::Bytes raw_pixels{};
+    Thread::Bytes raw_pixels = Thread::Bytes();
+
     raw_pixels.forgetful_resize(pixel_count * bytes_per_pixel);
     if (!reconstruct_filter(
             filtered_rows, info.get_width(), info.get_height(), bytes_per_pixel,
@@ -808,42 +776,47 @@ constexpr auto process_data(
     }
 
     if (!convert_to_pixels(
-            raw_pixels.get_view(), info.get_width(), info.get_height(),
-            info.get_color_type(), palette, pixels)) [[unlikely]] {
+            raw_pixels.get_view(), info.get_width(), info.get_height(), info.get_color_type(),
+            palette, pixels)) [[unlikely]] {
       Diagnostics::Log::error("Png: Rgba8 conversion failed"_view);
       return Storage::Option<Matrix<Formats::Rgba8>>();
     }
   }
 
-  return Matrix<Formats::Rgba8>::project(domain, Data::take(pixels))
-      .visit(
-          [](Matrix<Formats::Rgba8>& matrix)
-              -> Storage::Option<Matrix<Formats::Rgba8>> {
-            return Data::take(matrix);
-          },
+  auto value_visitor =
+      [](Matrix<Formats::Rgba8>& matrix) -> Storage::Option<Matrix<Formats::Rgba8>> {
+    return Data::take(matrix);
+  };
 
-          [](Matrix<Formats::Rgba8>::Failure)
-              -> Storage::Option<Matrix<Formats::Rgba8>> {
-            Diagnostics::Log::error(
-                "Png: Decoded pixel count does not match dimensions"_view);
-            return {};
-          });
+  auto error_visitor =
+      [](Matrix<Formats::Rgba8>::Failure) -> Storage::Option<Matrix<Formats::Rgba8>> {
+    Diagnostics::Log::error("Png: Decoded pixel count does not match dimensions"_view);
+    return {};
+  };
+
+  return Matrix<Formats::Rgba8>::project(domain, Data::take(pixels))
+      .visit(value_visitor, error_visitor);
 }
 
 auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
+
   // `read_header` uses zero dimensions as its failure state. PNG also forbids
   // an empty dimension, so both cases produce the same empty result.
   ImageInfo info = read_header(source);
-  if (info.get_width() == 0 || info.get_height() == 0) [[unlikely]] {
+  const Count width = info.get_width();
+  const Count height = info.get_height();
+  if (width == 0 || height == 0) [[unlikely]] {
     return Matrix<Formats::Rgba8>();
   }
 
   // Keep the first IDAT payload as a source View to avoid an unconditional
   // copy. A later IDAT requires a mutable Thread Bytes buffer so every payload
   // becomes one contiguous DEFLATE stream.
-  View::Bytes binary_data{};
-  Thread::Bytes merged_data{};
-  View::Bytes palette{};
+  View::Bytes binary_data = View::Bytes();
+
+  Thread::Bytes merged_data = Thread::Bytes();
+
+  View::Bytes palette = View::Bytes();
 
   Count chunk_offset = png_signature.get_size();
   while (chunk_offset < source.get_size()) {
@@ -860,6 +833,7 @@ auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
       if (binary_data.is_empty()) {
         binary_data = chunk.get_data();
       } else {
+
         // The second IDAT copies the first payload from `source` into
         // `merged_data`.
         // Each following `concat` may relocate that storage, so refresh the
@@ -884,14 +858,14 @@ auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
     return Matrix<Formats::Rgba8>();
   }
 
-  return process_data(info, binary_data, palette)
-      .visit(
-          [](Matrix<Formats::Rgba8>& image) { return Data::take(image); },
-          [] { return Matrix<Formats::Rgba8>(); });
+  auto value_visitor = [](Matrix<Formats::Rgba8>& image) { return Data::take(image); };
+
+  auto none_visitor = [] { return Matrix<Formats::Rgba8>(); };
+
+  return process_data(info, binary_data, palette).visit(value_visitor, none_visitor);
 }
 
-auto Formats::Png::encode(View::Matrix<Formats::Rgba8, 2> image)
-    -> Thread::Bytes {
+auto Formats::Png::encode(View::Matrix<Formats::Rgba8, 2> image) -> Thread::Bytes {
   View::Vector<Formats::Rgba8> pixels = image.get_values();
 
   // PNG requires at least one scanline, and adaptive filtering reads row zero.
@@ -905,8 +879,10 @@ auto Formats::Png::encode(View::Matrix<Formats::Rgba8, 2> image)
   // allocating that output.
   const Count row_stride = Count(image.get_extent(0)) * sizeof(Formats::Rgba8);
   const Count max_bytes = ~CppSize{};
-  if (row_stride >= max_bytes ||
-      image.get_extent(1) > max_bytes / (row_stride + 1)) {
+
+  const Count height = image.get_extent(1);
+
+  if (row_stride >= max_bytes || height > max_bytes / (row_stride + 1)) {
     return Thread::Bytes();
   }
 
@@ -919,10 +895,9 @@ auto Formats::Png::encode(View::Matrix<Formats::Rgba8, 2> image)
 
   // The compressed payload is one PNG chunk, whose length field is 32 bits.
   // Leave room for the signature and three chunk frames in the output buffer.
-  const Count framing_size =
-      png_signature.get_size() + ImageInfo::size + chunk_metadata_size * 3;
-  if (compressed.get_size() > ~U32{} ||
-      compressed.get_size() > max_bytes - framing_size) {
+  const Count framing_size = png_signature.get_size() + ImageInfo::size + chunk_metadata_size * 3;
+  const Count compressed_size = compressed.get_size();
+  if (compressed_size > ~U32{} || compressed_size > max_bytes - framing_size) {
     return Thread::Bytes();
   }
 
@@ -935,15 +910,11 @@ auto Formats::Png::encode(View::Matrix<Formats::Rgba8, 2> image)
   // Emit the required signature, IHDR, image payload, and terminal IEND in wire
   // order. The precomputed capacity includes framing for all three chunks.
   ImageInfo header(image);
-  Data::copy(
-      data.get_data(), png_signature.get_view().get_data(),
-      png_signature.get_size());
+  Data::copy(data.get_data(), png_signature.get_view().get_data(), png_signature.get_size());
 
   Count write_position = png_signature.get_size();
   const auto header_bytes = Data::cast<U8>(&header);
-  write_chunk(
-      data, write_position, "IHDR"_view,
-      View::Bytes(header_bytes[0], ImageInfo::size));
+  write_chunk(data, write_position, "IHDR"_view, View::Bytes(header_bytes[0], ImageInfo::size));
   write_chunk(data, write_position, "IDAT"_view, compressed.get_view());
   write_chunk(data, write_position, "IEND"_view, View::Bytes());
 

@@ -1,11 +1,10 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/compression/deflate.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "toolchain/validation/test.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;
@@ -52,10 +51,9 @@ static constexpr Storage::Bytes<18> hello_raw = {{
 
 // Level zero encodes "Stored block test data ABCDEFGHIJ" as a stored block.
 static constexpr Storage::Bytes<44> stored_compressed = {{
-  0x78, 0x01, 0x01, 0x21, 0x00, 0xDE, 0xFF, 0x53, 0x74, 0x6F, 0x72,
-  0x65, 0x64, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x74, 0x65,
-  0x73, 0x74, 0x20, 0x64, 0x61, 0x74, 0x61, 0x20, 0x41, 0x42, 0x43,
-  0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0xC9, 0x70, 0x0B, 0x0E,
+  0x78, 0x01, 0x01, 0x21, 0x00, 0xDE, 0xFF, 0x53, 0x74, 0x6F, 0x72, 0x65, 0x64, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x74, 0x65, 0x73, 0x74, 0x20, 0x64, 0x61, 0x74, 0x61, 0x20,
+  0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0xC9, 0x70, 0x0B, 0x0E,
 }};
 
 static constexpr Storage::Bytes<33> stored_raw = {{
@@ -158,9 +156,8 @@ static constexpr Storage::Bytes<10> overcommitted_meta_codes = {{
   0x01,
 }};
 
-static auto select_inflated(
-    Storage::Option<Thread::Bytes> inflated,
-    Thread::Bytes& output) -> Bool {
+static auto select_inflated(Storage::Option<Thread::Bytes> inflated, Thread::Bytes& output)
+    -> Bool {
   Bool selected = False;
   const auto select_output = [&](Thread::Bytes& value) {
     selected = True;
@@ -168,6 +165,7 @@ static auto select_inflated(
   };
 
   const auto reject_output = [] {};
+
   inflated.visit(select_output, reject_output);
   return selected;
 }
@@ -183,14 +181,13 @@ VALIDATION_TEST(CompressionTests, dynamic_huffman) {
 VALIDATION_TEST(CompressionTests, unaligned_input) {
   Storage::Bytes<hello_compressed.get_size() + 1> storage;
   Data::copy(
-      storage.get_access().get_data() + 1,
-      hello_compressed.get_view().get_data(), hello_compressed.get_size());
+      storage.get_access().get_data() + 1, hello_compressed.get_view().get_data(),
+      hello_compressed.get_size());
 
   Thread::Bytes out;
   ASSERT(select_inflated(
       Deflate::inflate(
-          View::Bytes(
-              storage.get_access().get_data()[1], hello_compressed.get_size())),
+          View::Bytes(storage.get_access().get_data()[1], hello_compressed.get_size())),
       out));
 
   ASSERT_EQ(out.get_size(), hello_raw.get_size());
@@ -231,12 +228,11 @@ VALIDATION_TEST(CompressionTests, inflate_single_byte) {
 }
 
 VALIDATION_TEST(CompressionTests, truncated_input) {
+
   // Exercise the boundary immediately below the minimum zlib stream size.
   auto out = Deflate::inflate(hello_compressed.slice(0, 6));
   EXPECT_NOT(out);
-  EXPECT(
-      Log::error_contains(
-          "Compression: Input too short to be a valid deflate stream"_view));
+  EXPECT(Log::error_contains("Compression: Input too short to be a valid deflate stream"_view));
 }
 
 VALIDATION_TEST(CompressionTests, bad_method) {
@@ -247,9 +243,7 @@ VALIDATION_TEST(CompressionTests, bad_method) {
 
   auto out = Deflate::inflate(bad_cm);
   EXPECT_NOT(out);
-  EXPECT(
-      Log::error_contains(
-          "Compression: Unsupported compression method in deflate header"_view));
+  EXPECT(Log::error_contains("Compression: Unsupported compression method in deflate header"_view));
 }
 
 VALIDATION_TEST(CompressionTests, inflate_bad_checksum) {
@@ -260,8 +254,7 @@ VALIDATION_TEST(CompressionTests, inflate_bad_checksum) {
 
 VALIDATION_TEST(CompressionTests, inflate_without_checksum) {
   Thread::Bytes out;
-  ASSERT(select_inflated(
-      Deflate::inflate_without_checksum(bad_adler_compressed), out));
+  ASSERT(select_inflated(Deflate::inflate_without_checksum(bad_adler_compressed), out));
 
   ASSERT_EQ(out.get_size(), hello_raw.get_size());
   EXPECT_HEX(out.get_view(), hello_raw.get_view());
@@ -271,27 +264,21 @@ VALIDATION_TEST(CompressionTests, reject_repeat_without_previous) {
   auto out = Deflate::inflate(repeat_without_previous);
 
   EXPECT_NOT(out);
-  EXPECT(
-      Log::error_contains(
-          "Compression: dynamic Huffman block decompression failed"_view));
+  EXPECT(Log::error_contains("Compression: dynamic Huffman block decompression failed"_view));
 }
 
 VALIDATION_TEST(CompressionTests, reject_invalid_dynamic_symbol) {
   auto out = Deflate::inflate(invalid_dynamic_symbol);
 
   EXPECT_NOT(out);
-  EXPECT(
-      Log::error_contains(
-          "Compression: dynamic Huffman block decompression failed"_view));
+  EXPECT(Log::error_contains("Compression: dynamic Huffman block decompression failed"_view));
 }
 
 VALIDATION_TEST(CompressionTests, reject_overcommitted_meta_codes) {
   auto out = Deflate::inflate(overcommitted_meta_codes);
 
   EXPECT_NOT(out);
-  EXPECT(
-      Log::error_contains(
-          "Compression: dynamic Huffman block decompression failed"_view));
+  EXPECT(Log::error_contains("Compression: dynamic Huffman block decompression failed"_view));
 }
 
 VALIDATION_TEST(CompressionTests, deflate_empty_input) {
@@ -330,6 +317,7 @@ VALIDATION_TEST(CompressionTests, roundtrip_short) {
 }
 
 VALIDATION_TEST(CompressionTests, roundtrip_binary) {
+
   // Every possible byte value prevents a text only round trip from masking
   // signed conversion or lookup table errors.
   Storage::Bytes<256> all_bytes;
@@ -352,9 +340,7 @@ VALIDATION_TEST(CompressionTests, valid_header) {
   ASSERT(compressed.get_size() >= 6);
   EXPECT_EQ(U8(compressed.get_view().get_data()[0] & 0x0F), U8(8));
   EXPECT_EQ(
-      (U32(compressed.get_view().get_data()[0]) * 256 +
-       compressed.get_view().get_data()[1]) %
-          31,
+      (U32(compressed.get_view().get_data()[0]) * 256 + compressed.get_view().get_data()[1]) % 31,
       U32(0));
 }
 
@@ -375,6 +361,7 @@ VALIDATION_TEST(CompressionTests, repeating_value) {
 }
 
 VALIDATION_TEST(CompressionTests, roundtrip_large) {
+
   // 8 KB of structured data spanning multiple stored blocks in deflate output.
   constexpr Count size = 8192;
   Storage::Bytes<size> large;
@@ -393,7 +380,8 @@ VALIDATION_TEST(CompressionTests, roundtrip_large) {
 
 VALIDATION_TEST(CompressionTests, skewed_frequencies) {
   constexpr Count size = 50000;
-  Thread::Bytes source{};
+  Thread::Bytes source = Thread::Bytes();
+
   source.forgetful_resize(size);
   Data::set(source.get_access().get_data(), U8(0), size);
   for (Count i = 1; i <= 200; i++) {

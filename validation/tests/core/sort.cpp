@@ -1,12 +1,11 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/algorithm/sort.hpp"
 
-#include "toolchain/validation/test.hpp"
-
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
+#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -43,7 +42,7 @@ class SortBytes {
   }
 
  private:
-  Thread::Bytes bytes{};
+  Thread::Bytes bytes = Thread::Bytes();
 };
 
 static Harness AlgoSort = {
@@ -52,6 +51,7 @@ static Harness AlgoSort = {
 
 VALIDATION_TEST(AlgoSort, simple_sort) {
   constexpr S32 test_const[] = {9, 8, 1, 4, 3, 7};
+
   S32 test[] = {9, 8, 1, 4, 3, 7};
 
   constexpr auto sorted_const = Algorithm::sort(test_const);
@@ -75,6 +75,7 @@ VALIDATION_TEST(AlgoSort, simple_sort) {
 
 VALIDATION_TEST(AlgoSort, equal_values) {
   S32 values[33] = {};
+
   for (Count index = 0; index < Data::array_size(values); index++) {
     values[index] = 7;
   }
@@ -87,10 +88,12 @@ VALIDATION_TEST(AlgoSort, equal_values) {
 }
 
 VALIDATION_TEST(AlgoSort, empty_sort) {
-  constexpr Count sorted_const_size = [] {
+  auto callback = [] {
     S32 anchor = 0;
     return Algorithm::sort(Access::Vector<S32>(anchor, 0)).get_size();
-  }();
+  };
+
+  constexpr Count sorted_const_size = callback();
 
   S32 anchor = 0;
   auto sorted = Algorithm::sort(Access::Vector<S32>(anchor, 0));
@@ -102,6 +105,7 @@ VALIDATION_TEST(AlgoSort, empty_sort) {
 VALIDATION_TEST(AlgoSort, large_sort) {
   constexpr auto item_count = 10017;
   S32 test[item_count] = {};
+
   for (Count i = 0; i < item_count; i++) {
     test[i] = item_count - i - 1;
   }
@@ -131,8 +135,7 @@ VALIDATION_TEST(AlgoSort, heap_fallback) {
       storage[i] = {i < size / 2 ? i : size - i, &comparisons};
     }
 
-    Algorithm::sort(
-        Access::Vector<Counted>(storage.get_access().get_data()[0], size));
+    Algorithm::sort(Access::Vector<Counted>(storage.get_access().get_data()[0], size));
     for (Count i = 0; i < size; ++i) {
       EXPECT_EQ(storage[i].value, (i + 1) / 2);
     }
@@ -148,6 +151,7 @@ VALIDATION_TEST(AlgoSort, heap_fallback) {
 VALIDATION_TEST(AlgoSort, dynamic_types) {
   constexpr auto item_count = 37;
   SortBytes test[item_count] = {};
+
   for (Count i = 0; i < item_count; i++) {
     Count value = item_count - i - 1;
     test[i] = "test_string #"_view;
@@ -158,7 +162,8 @@ VALIDATION_TEST(AlgoSort, dynamic_types) {
   auto sorted = Algorithm::sort(Access::Vector(test));
   auto* sorted_data = sorted.get_data();
 
-  Thread::Bytes validate{};
+  Thread::Bytes validate = Thread::Bytes();
+
   for (Count i = 0; i < item_count; i++) {
     validate = "test_string #"_view;
     validate.append(U8('0' + (i / 10)));

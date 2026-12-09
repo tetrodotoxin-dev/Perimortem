@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/memory/compile/object.hpp"
@@ -29,8 +29,7 @@ static consteval auto copy_object() -> bool {
   auto& self = source;
   source = self;
   source = Data::take(self);
-  return *source.get_view().get_data() == 42 &&
-         *copy.get_access().get_data() == 7;
+  return *source.get_view().get_data() == 42 && *copy.get_access().get_data() == 7;
 }
 
 static_assert(
@@ -49,8 +48,7 @@ static consteval auto move_object() -> bool {
   moved = Compile::Object<S32>(9);
   source = Compile::Object<S32>(3);
   return destination.get_view().get_data() == retained && *retained == 42 &&
-         *moved.get_view().get_data() == 9 &&
-         *source.get_view().get_data() == 3;
+         *moved.get_view().get_data() == 9 && *source.get_view().get_data() == 3;
 }
 
 static_assert(

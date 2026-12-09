@@ -3,13 +3,12 @@
 
 #include "perimortem/system/process/library.hpp"
 
-#include "toolchain/validation/test.hpp"
-
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/managed/bytes.hpp"
 #include "perimortem/system/filesystem/entry.hpp"
 #include "perimortem/system/filesystem/path.hpp"
+#include "toolchain/validation/test.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;
@@ -20,14 +19,12 @@ using namespace Toolchain::Validation;
 
 #ifdef TOOLCHAIN_WINDOWS
 
-static constexpr auto host_library =
-    "[root]:/Windows/System32/version.dll"_view;
+static constexpr auto host_library = "[root]:/Windows/System32/version.dll"_view;
 static constexpr View::Bytes host_symbol = "GetFileVersionInfoSizeW"_view;
 
 #elifdef TOOLCHAIN_LINUX
 
-static constexpr auto host_library =
-    "[root]:/lib/x86_64-linux-gnu/libc.so.6"_view;
+static constexpr auto host_library = "[root]:/lib/x86_64-linux-gnu/libc.so.6"_view;
 static constexpr View::Bytes host_symbol = "malloc"_view;
 
 #endif
@@ -42,17 +39,16 @@ static Harness SystemProcessLibrary = {
 
 VALIDATION_TEST(SystemProcessLibrary, missing_library) {
   const auto unexpected = [&](Process::Library&) { EXPECT(False); };
-  const auto failed = [&](const Thread::Bytes& error) {
-    EXPECT_NOT(error.is_empty());
-  };
+
+  const auto failed = [&](const Thread::Bytes& error) { EXPECT_NOT(error.is_empty()); };
 
   const auto open = [&](const Filesystem::Path<>& path) {
     Process::Library::open(path).visit(unexpected, failed);
   };
 
   const auto invalid = [&] { EXPECT(False); };
-  Filesystem::Path<>::decode(
-      "[work]:/perimortem_validation_missing_library"_view)
+
+  Filesystem::Path<>::decode("[work]:/perimortem_validation_missing_library"_view)
       .visit(open, invalid);
   EXPECT_EQ(Log::captured_count(), Count(0));
 }
@@ -66,22 +62,22 @@ VALIDATION_TEST(SystemProcessLibrary, symbol_and_move_lifetime) {
   const auto inspect = [&](Process::Library& library) {
     Process::Library moved(Data::take(library));
     const auto found = [&](void* address) { EXPECT(address); };
+
     const auto failed = [&](const Thread::Bytes&) { EXPECT(False); };
+
     moved.symbol(host_symbol).visit(found, failed);
 
     const auto unexpected = [&](void*) { EXPECT(False); };
-    const auto missing = [&](const Thread::Bytes& error) {
-      EXPECT_NOT(error.is_empty());
-    };
 
-    moved.symbol("perimortem_validation_missing_symbol"_view)
-        .visit(unexpected, missing);
+    const auto missing = [&](const Thread::Bytes& error) { EXPECT_NOT(error.is_empty()); };
+
+    moved.symbol("perimortem_validation_missing_symbol"_view).visit(unexpected, missing);
   };
 
   const auto failed = [&](const Thread::Bytes&) { EXPECT(False); };
+
   const auto open = [&](const Filesystem::Path<Managed::Bytes>& path) {
-    if (Filesystem::Entry::inspect(path).get_kind() ==
-        Filesystem::Entry::Kind::Unknown) {
+    if (Filesystem::Entry::inspect(path).get_kind() == Filesystem::Entry::Kind::Unknown) {
       SKIP("The host library fixture is unavailable."_view);
     }
 
@@ -89,9 +85,9 @@ VALIDATION_TEST(SystemProcessLibrary, symbol_and_move_lifetime) {
   };
 
   const auto invalid = [&] { EXPECT(False); };
+
   Allocator::Arena arena;
-  Filesystem::Path<Managed::Bytes>::decode(host_library, arena)
-      .visit(open, invalid);
+  Filesystem::Path<Managed::Bytes>::decode(host_library, arena).visit(open, invalid);
   EXPECT_EQ(Log::captured_count(), Count(0));
 
 #else

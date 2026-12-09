@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -25,16 +25,15 @@ class Managed : public Values {
 
   template <typename type>
   static constexpr auto needs_materialization() -> bool {
-    return (__is_constructible(type, Arena&, const type&) &&
-            requires(const type& value) { value.get_arena(); }) ||
-           __is_constructible(type, Managed&, type&&);
+    return (__is_constructible(type, Arena&, const type&) && requires(const type& value) {
+             value.get_arena();
+           }) || __is_constructible(type, Managed&, type&&);
   }
 
   template <typename type, Count alignment = alignof(type)>
   auto allocate(Count count) -> Allocation<type> {
     auto storage = arena.allocate(
-        Alignment<alignment, Arena::arena_alignment>::
-            template get_allocation_size<type>(count));
+        Alignment<alignment, Arena::arena_alignment>::template get_allocation_size<type>(count));
     return Alignment<alignment, Arena::arena_alignment>::template apply<type>(
         Memory::Allocation<U8>(storage.get_data(), storage.get_size()));
   }
@@ -44,15 +43,13 @@ class Managed : public Values {
   template <typename type, typename factory_type>
   auto construct(type* destination, factory_type factory) -> type& {
     if constexpr (needs_materialization<type>()) {
+
       // A composite value can contain members with destructors. Staging the
       // complete value in the Arena avoids introducing individual destruction
       // while its members are rebound to this Arena.
       auto storage = allocate<type>(1);
-      type& candidate =
-          Values::construct(storage.get_data(), Core::Data::take(factory));
-      const auto create_value = [this, &candidate] {
-        return materialize(candidate);
-      };
+      type& candidate = Values::construct(storage.get_data(), Core::Data::take(factory));
+      const auto create_value = [this, &candidate] { return materialize(candidate); };
 
       return Values::construct(destination, create_value);
     } else {
@@ -84,11 +81,8 @@ class Managed : public Values {
   template <typename type, typename factory_type>
   auto replace(type* destination, factory_type factory) -> type& {
     auto storage = allocate<type>(1);
-    type& candidate =
-        Values::construct(storage.get_data(), Core::Data::take(factory));
-    const auto create_value = [this, &candidate] {
-      return materialize(candidate);
-    };
+    type& candidate = Values::construct(storage.get_data(), Core::Data::take(factory));
+    const auto create_value = [this, &candidate] { return materialize(candidate); };
 
     return Values::construct(destination, create_value);
   }
@@ -118,8 +112,7 @@ class Managed : public Values {
 
   constexpr auto get_arena() const -> Arena& { return arena; }
 
-  static constexpr auto
-      next_capacity(Count current, Count required, Count initial = 8) -> Count {
+  static constexpr auto next_capacity(Count current, Count required, Count initial = 8) -> Count {
     return Values::next_capacity(current, required, initial);
   }
 

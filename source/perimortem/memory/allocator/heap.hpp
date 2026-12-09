@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -16,10 +16,9 @@ class Heap : public Values {
   template <typename type, Count alignment = alignof(type)>
   static auto allocate(Count count) -> Allocation<type> {
     auto storage = Global::allocate(
-        Alignment<alignment, Global::allocation_alignment>::
-            template get_allocation_size<type>(count));
-    return Alignment<alignment, Global::allocation_alignment>::template apply<
-        type>(storage);
+        Alignment<alignment, Global::allocation_alignment>::template get_allocation_size<type>(
+            count));
+    return Alignment<alignment, Global::allocation_alignment>::template apply<type>(storage);
   }
 
   // Destroys count current values and releases the complete allocation. The

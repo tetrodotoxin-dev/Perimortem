@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -28,14 +28,14 @@ class Vector {
   // `first_value` begins one contiguous range containing `value_count` values.
   // The caller keeps that complete range accessible throughout use of the View.
   constexpr Vector(const data_type& first_value, const Count value_count)
-      : source_block(value_count == 0 ? nullptr : &first_value),
-        size(value_count) {}
+      : source_block(value_count == 0 ? nullptr : &first_value), size(value_count) {}
+
   constexpr Vector(type&&, Count) = delete;
   constexpr Vector(const type&&, Count) = delete;
 
   template <Count N>
-  constexpr Vector(const data_type (&source)[N])
-      : source_block(source), size(N) {}
+  constexpr Vector(const data_type (&source)[N]) : source_block(source), size(N) {}
+
   template <Count N>
   constexpr Vector(const data_type (&&)[N]) = delete;
 
@@ -61,14 +61,12 @@ class Vector {
     return source_block[index];
   }
 
-  constexpr auto slice(Count start, Count size = Count(-1)) const
-      -> View::Vector<data_type> {
+  constexpr auto slice(Count start, Count size = Count(-1)) const -> View::Vector<data_type> {
     if (start >= get_size()) {
       return View::Vector<data_type>();
     }
 
-    const Count selected_size =
-        Core::Math::Scalar::min(size, get_size() - start);
+    const Count selected_size = Core::Math::Scalar::min(size, get_size() - start);
     if (selected_size == 0) {
       return View::Vector<data_type>();
     }
@@ -77,7 +75,9 @@ class Vector {
   };
 
   constexpr auto is_empty() const -> Bool { return size == 0; };
+
   constexpr auto get_size() const -> Count { return size; }
+
   constexpr auto get_data() const -> const data_type* { return source_block; }
 
  private:

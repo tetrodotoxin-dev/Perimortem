@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -55,9 +55,7 @@ class Table {
   }
 
   static_assert(source_count > 0, "Table requires at least one entry.");
-  static_assert(
-      source_count <= U8(-1),
-      "Table U8 coordinates support at most 255 entries.");
+  static_assert(source_count <= U8(-1), "Table U8 coordinates support at most 255 entries.");
   static_assert(!has_empty_key(), "Table does not support empty keys.");
 
   static consteval auto required_storage() -> Count {
@@ -75,8 +73,7 @@ class Table {
   static consteval auto max_length() -> Count {
     Count max = 0;
     for (Count i = 0; i < get_source_count(); i++) {
-      max = max > source[i].key.get_size() + 1 ? max
-                                               : source[i].key.get_size() + 1;
+      max = max > source[i].key.get_size() + 1 ? max : source[i].key.get_size() + 1;
     }
 
     return max;
@@ -91,9 +88,11 @@ class Table {
 
   struct Storage {
     consteval Storage() {
+
       // Length buckets must be counted before coordinates are assigned because
       // each bucket begins after the complete bytes of every shorter key.
       Count buckets[max_length()] = {0};
+
       for (Count i = 0; i < get_source_count(); i++) {
         buckets[source[i].key.get_size()] += source[i].key.get_size();
       }
@@ -131,21 +130,21 @@ class Table {
     };
 
     Core::Storage::Vector<U8, storage_size> buffer = {};
+
     Core::Storage::Vector<Coord, max_range + 1> buffer_coordinates = {};
+
     Core::Storage::Vector<value_type, source_count> mappings = {};
   };
 
   static constexpr Storage byte_pack;
 
-  static constexpr auto find_or_null(const Core::View::Bytes key)
-      -> const value_type* {
+  static constexpr auto find_or_null(const Core::View::Bytes key) -> const value_type* {
     const auto range_step = key.get_size();
     if (range_step > max_range) {
       return nullptr;
     }
 
-    const auto entry =
-        byte_pack.buffer_coordinates.get_view().get_data()[range_step];
+    const auto entry = byte_pack.buffer_coordinates.get_view().get_data()[range_step];
     const auto item_start = entry.item_index;
     const auto item_count = entry.item_count;
     const auto byte_start = entry.byte_index;
@@ -156,8 +155,7 @@ class Table {
       }
 
       if (Core::Data::compare(
-              byte_pack.buffer.get_view().get_data() + byte_index,
-              key.get_data(), range_step)) {
+              byte_pack.buffer.get_view().get_data() + byte_index, key.get_data(), range_step)) {
         return &byte_pack.mappings[item_start + i];
       }
     }
@@ -169,8 +167,7 @@ class Table {
   static constexpr auto find(const Core::View::Bytes key)
       -> Core::Storage::Option<const value_type&> {
     auto value = find_or_null(key);
-    return value == nullptr ? Core::Storage::Option<const value_type&>()
-                            : *value;
+    return value == nullptr ? Core::Storage::Option<const value_type&>() : *value;
   }
 
   static consteval auto get_values() -> Core::View::Vector<value_type> {

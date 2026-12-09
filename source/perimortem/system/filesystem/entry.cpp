@@ -24,8 +24,7 @@ auto Filesystem::Entry::inspect(View::Path path) -> Entry {
   const auto native = path.get_native().get_view();
   WIN32_FILE_ATTRIBUTE_DATA status;
   const Bool inspected = GetFileAttributesExA(
-      Data::cast<const char>(native.get_data()), GetFileExInfoStandard,
-      &status);
+      Data::cast<const char>(native.get_data()), GetFileExInfoStandard, &status);
   if (!inspected) {
     return {};
   }
@@ -35,19 +34,18 @@ auto Filesystem::Entry::inspect(View::Path path) -> Entry {
                     : attributes & FILE_ATTRIBUTE_DIRECTORY   ? Kind::Directory
                     : attributes & FILE_ATTRIBUTE_DEVICE      ? Kind::Other
                                                               : Kind::File;
+
   // Windows leaves directory size undefined, so report zero for those records.
-  const Count size =
-      attributes & FILE_ATTRIBUTE_DIRECTORY
-          ? Count(0)
-          : (Count(status.nFileSizeHigh) << 32) | Count(status.nFileSizeLow);
+  const Count size = attributes & FILE_ATTRIBUTE_DIRECTORY
+                         ? Count(0)
+                         : (Count(status.nFileSizeHigh) << 32) | Count(status.nFileSizeLow);
   return Entry(kind, size);
 
 #elifdef TOOLCHAIN_LINUX
 
   const auto native = path.get_native().get_view();
   struct stat status;
-  const S32 inspected =
-      lstat(Data::cast<const char>(native.get_data()), &status);
+  const S32 inspected = lstat(Data::cast<const char>(native.get_data()), &status);
   if (inspected != 0) {
     return {};
   }
@@ -64,5 +62,4 @@ auto Filesystem::Entry::inspect(View::Path path) -> Entry {
   return {};
 
 #endif
-
 }

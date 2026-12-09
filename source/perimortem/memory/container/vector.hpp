@@ -1,15 +1,14 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
-
-#include "toolchain/toolchain.hpp"
 
 #include "perimortem/core/access/vector.hpp"
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/view/vector.hpp"
 #include "perimortem/memory/allocation.hpp"
+#include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Memory::Container {
 
@@ -45,6 +44,7 @@ class Vector : private allocator_type {
   // storage.
   constexpr auto insert(const type& value) -> type& {
     const auto copy_value = [&value] { return type(value); };
+
     return insert_value(copy_value);
   }
 
@@ -53,6 +53,7 @@ class Vector : private allocator_type {
   // That current value remains alive in its moved from state until relocation.
   constexpr auto insert(type&& value) -> type& {
     const auto move_value = [&value] { return type(Core::Data::take(value)); };
+
     return insert_value(move_value);
   }
 
@@ -70,25 +71,18 @@ class Vector : private allocator_type {
     const Count required_size = size + view.get_size();
     if (required_size <= block.get_capacity()) {
       for (Count index = 0; index < view.get_size(); index++) {
-        const auto copy_value = [&view, index] {
-          return type(view.get_data()[index]);
-        };
+        const auto copy_value = [&view, index] { return type(view.get_data()[index]); };
 
-        get_allocator().construct(
-            block.get_data() + previous_size + index, copy_value);
+        get_allocator().construct(block.get_data() + previous_size + index, copy_value);
       }
     } else {
       const Count requested_capacity =
           get_allocator().next_capacity(block.get_capacity(), required_size);
-      auto allocation =
-          get_allocator().template allocate<type>(requested_capacity);
+      auto allocation = get_allocator().template allocate<type>(requested_capacity);
       for (Count index = 0; index < view.get_size(); index++) {
-        const auto copy_value = [&view, index] {
-          return type(view.get_data()[index]);
-        };
+        const auto copy_value = [&view, index] { return type(view.get_data()[index]); };
 
-        get_allocator().construct(
-            allocation.get_data() + previous_size + index, copy_value);
+        get_allocator().construct(allocation.get_data() + previous_size + index, copy_value);
       }
 
       replace_allocation(Core::Data::take(allocation));
@@ -112,18 +106,15 @@ class Vector : private allocator_type {
     if constexpr (__is_trivially_copyable(type)) {
       if (index != last_index) {
         if consteval {
-          get_allocator().replace(
-              block.get_data() + index, block.get_data()[last_index]);
+          get_allocator().replace(block.get_data() + index, block.get_data()[last_index]);
         } else {
           Core::Data::copy(
-              Core::Data::cast<U8>(block.get_data() + index),
-              block.get_data() + last_index);
+              Core::Data::cast<U8>(block.get_data() + index), block.get_data() + last_index);
         }
       }
     } else {
       if (index != last_index) {
-        get_allocator().replace(
-            block.get_data() + index, block.get_data()[last_index]);
+        get_allocator().replace(block.get_data() + index, block.get_data()[last_index]);
       }
     }
 
@@ -148,19 +139,17 @@ class Vector : private allocator_type {
       if (index != last_index) {
         if consteval {
           for (Count shift = index; shift < last_index; shift++) {
-            get_allocator().replace(
-                block.get_data() + shift, block.get_data()[shift + 1]);
+            get_allocator().replace(block.get_data() + shift, block.get_data()[shift + 1]);
           }
         } else {
           Core::Data::move(
-              Core::Data::cast<U8>(block.get_data() + index),
-              block.get_data() + index + 1, last_index - index);
+              Core::Data::cast<U8>(block.get_data() + index), block.get_data() + index + 1,
+              last_index - index);
         }
       }
     } else {
       for (Count shift = index; shift < last_index; shift++) {
-        get_allocator().replace(
-            block.get_data() + shift, block.get_data()[shift + 1]);
+        get_allocator().replace(block.get_data() + shift, block.get_data()[shift + 1]);
       }
     }
 
@@ -191,6 +180,7 @@ class Vector : private allocator_type {
     ensure_capacity(new_size);
     for (Count index = size; index < new_size; index++) {
       const auto create_value = [] { return type(); };
+
       get_allocator().construct(block.get_data() + index, create_value);
     }
 
@@ -209,8 +199,7 @@ class Vector : private allocator_type {
   // have unspecified state and must be completely overwritten before they are
   // read.
   constexpr auto forgetful_resize(Count new_size) -> void
-    requires(
-        __is_trivially_constructible(type) && __is_trivially_destructible(type))
+    requires(__is_trivially_constructible(type) && __is_trivially_destructible(type))
   {
     const Count current_capacity = block.get_capacity();
     if (new_size <= current_capacity && new_size > (current_capacity >> 1)) {
@@ -242,18 +231,15 @@ class Vector : private allocator_type {
       if constexpr (__is_trivially_copyable(type)) {
         if consteval {
           for (Count index = 0; index < retained; index++) {
-            get_allocator().replace(
-                block.get_data() + index, block.get_data()[start + index]);
+            get_allocator().replace(block.get_data() + index, block.get_data()[start + index]);
           }
         } else {
           Core::Data::move(
-              Core::Data::cast<U8>(block.get_data()), block.get_data() + start,
-              retained);
+              Core::Data::cast<U8>(block.get_data()), block.get_data() + start, retained);
         }
       } else {
         for (Count index = 0; index < retained; index++) {
-          get_allocator().replace(
-              block.get_data() + index, block.get_data()[start + index]);
+          get_allocator().replace(block.get_data() + index, block.get_data()[start + index]);
         }
       }
     }
@@ -277,6 +263,7 @@ class Vector : private allocator_type {
     }
 
     block = {};
+
     size = 0;
   }
 
@@ -290,16 +277,14 @@ class Vector : private allocator_type {
 
     const Count requested_capacity =
         get_allocator().next_capacity(block.get_capacity(), required_size);
-    auto allocation =
-        get_allocator().template allocate<type>(requested_capacity);
+    auto allocation = get_allocator().template allocate<type>(requested_capacity);
     replace_allocation(Core::Data::take(allocation));
   }
 
   // Returns the value at `index`, or None when the index is outside the current
   // size. The returned reference remains current until an operation replaces
   // the allocation or relocates or replaces the value at that address.
-  constexpr auto operator[](Count index) const
-      -> Core::Storage::Option<const type&> {
+  constexpr auto operator[](Count index) const -> Core::Storage::Option<const type&> {
     if (index >= size) {
       return {};
     }
@@ -316,7 +301,9 @@ class Vector : private allocator_type {
   }
 
   constexpr auto get_size() const -> Count { return size; }
+
   constexpr auto get_capacity() const -> Count { return block.get_capacity(); }
+
   constexpr auto get_view() const -> Core::View::Vector<type> {
     if (is_empty()) {
       return Core::View::Vector<type>();
@@ -336,10 +323,12 @@ class Vector : private allocator_type {
 
  protected:
   constexpr Vector() = default;
+
   // Explicit construction keeps an allocator argument from silently creating
   // an independent container with its own storage.
   constexpr explicit Vector(allocator_type allocator)
       : allocator_type(Core::Data::take(allocator)) {}
+
   Vector(const Vector&) = delete;
   Vector(Vector&&) = delete;
   auto operator=(const Vector&) -> Vector& = delete;
@@ -351,9 +340,7 @@ class Vector : private allocator_type {
     }
   }
 
-  constexpr auto copy_from(const Vector& rhs) -> void {
-    copy_from(rhs.get_view());
-  }
+  constexpr auto copy_from(const Vector& rhs) -> void { copy_from(rhs.get_view()); }
 
   constexpr auto copy_from(Core::View::Vector<type> rhs) -> void {
     if (rhs.get_size() == 0) {
@@ -363,9 +350,7 @@ class Vector : private allocator_type {
 
     ensure_capacity(rhs.get_size());
     for (Count index = 0; index < rhs.get_size(); index++) {
-      const auto copy_value = [&rhs, index] {
-        return type(rhs.get_data()[index]);
-      };
+      const auto copy_value = [&rhs, index] { return type(rhs.get_data()[index]); };
 
       get_allocator().construct(block.get_data() + index, copy_value);
     }
@@ -377,13 +362,13 @@ class Vector : private allocator_type {
     block = Core::Data::take(rhs.block);
     size = rhs.size;
     rhs.block = {};
+
     rhs.size = 0;
   }
 
   constexpr auto get_allocator() -> allocator_type& { return *this; }
-  constexpr auto get_allocator() const -> const allocator_type& {
-    return *this;
-  }
+
+  constexpr auto get_allocator() const -> const allocator_type& { return *this; }
 
  private:
   constexpr auto retire_range(Count begin, Count end) -> void {
@@ -399,18 +384,15 @@ class Vector : private allocator_type {
     const Count index = size;
     const Count required_size = size + 1;
     if (required_size <= block.get_capacity()) {
-      get_allocator().construct(
-          block.get_data() + index, Core::Data::take(factory));
+      get_allocator().construct(block.get_data() + index, Core::Data::take(factory));
     } else {
       const Count requested_capacity =
           get_allocator().next_capacity(block.get_capacity(), required_size);
-      auto allocation =
-          get_allocator().template allocate<type>(requested_capacity);
+      auto allocation = get_allocator().template allocate<type>(requested_capacity);
 
       // The source used by `factory` may be a current value. Construct the
       // insertion before relocation can move from or retire that source.
-      get_allocator().construct(
-          allocation.get_data() + index, Core::Data::take(factory));
+      get_allocator().construct(allocation.get_data() + index, Core::Data::take(factory));
       replace_allocation(Core::Data::take(allocation));
     }
 
@@ -418,8 +400,7 @@ class Vector : private allocator_type {
     return block.get_data()[index];
   }
 
-  constexpr auto relocate_values(type* destination, type* source, Count count)
-      -> void {
+  constexpr auto relocate_values(type* destination, type* source, Count count) -> void {
     if (source == nullptr) {
       return;
     }
@@ -443,6 +424,7 @@ class Vector : private allocator_type {
 
   template <typename allocation_type>
   constexpr auto replace_allocation(allocation_type&& allocation) -> void {
+
     // Relocation completes before the allocator can reclaim the former
     // allocation. Publish the replacement only after every current value has
     // reached it.

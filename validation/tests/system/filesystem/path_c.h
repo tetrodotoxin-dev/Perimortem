@@ -6,7 +6,6 @@
 
 #include "perimortem/system/filesystem/view/path.h"
 
-C_LINKAGE U32
-    perimortem_validation_path_c(perimortem_filesystem_view_path path);
+C_LINKAGE U32 perimortem_validation_path_c(perimortem_filesystem_view_path path);
 
 #endif

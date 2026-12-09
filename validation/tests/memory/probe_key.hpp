@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -12,10 +12,10 @@ namespace Perimortem::Validation {
 // buckets without depending on the numeric hash implementation.
 class ProbeKey {
  public:
-  constexpr ProbeKey(Count home, Count identity)
-      : home(home), identity(identity) {}
+  constexpr ProbeKey(Count home, Count identity) : home(home), identity(identity) {}
 
   constexpr auto hash() const -> U64 { return home; }
+
   constexpr auto operator==(const ProbeKey& rhs) const -> Bool {
     return home == rhs.home && identity == rhs.identity;
   }

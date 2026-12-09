@@ -1,9 +1,7 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/serialization/formats/png.hpp"
-
-#include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/algorithm/search.hpp"
 #include "perimortem/core/storage/bytes.hpp"
@@ -11,6 +9,7 @@
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
+#include "toolchain/validation/test.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;
@@ -33,9 +32,10 @@ static auto read_fixture(View::Bytes path) -> Global::Bytes {
   text.concat(path);
 
   const auto missing = []() -> Global::Bytes { return {}; };
-  const auto read_path =
-      [&](const Filesystem::Path<>& selected) -> Global::Bytes {
+
+  const auto read_path = [&](const Filesystem::Path<>& selected) -> Global::Bytes {
     const auto retain = [](Global::Bytes& bytes) { return Data::take(bytes); };
+
     return Filesystem::File::read(selected).visit(retain, missing);
   };
 
@@ -96,11 +96,9 @@ VALIDATION_TEST(SerializationPng, unaligned_input) {
   Thread::Vector<U8> storage;
   storage.resize(source.get_size() + 1);
   Data::copy(
-      storage.get_access().get_data() + 1, source.get_access().get_data(),
-      source.get_size());
+      storage.get_access().get_data() + 1, source.get_access().get_data(), source.get_size());
 
-  const View::Bytes shifted(
-      storage.get_access().get_data()[1], source.get_size());
+  const View::Bytes shifted(storage.get_access().get_data()[1], source.get_size());
   auto image = Formats::Png::decode(shifted);
   const auto pixels = image.get_view().get_values();
 
@@ -193,8 +191,7 @@ VALIDATION_TEST(SerializationPng, decode_pattern_8x1) {
 #endif
 
 VALIDATION_TEST(SerializationPng, decode_invalid) {
-  constexpr Storage::Bytes<8> garbage = {
-    {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}};
+  constexpr Storage::Bytes<8> garbage = {{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}};
 
   auto image = Formats::Png::decode(garbage);
   EXPECT_EQ(image.get_column_count(), U32(0));
@@ -203,6 +200,7 @@ VALIDATION_TEST(SerializationPng, decode_invalid) {
 
 // The altered IHDR has a matching CRC so decoding reaches the extent check.
 // It must reject the claimed storage before inflating the tiny source payload.
+
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationPng, decoded_extent_overflow) {
@@ -309,8 +307,7 @@ VALIDATION_TEST(SerializationPng, roundtrip_64x64) {
   }
 
   auto source_image = Matrix<Formats::Rgba8>::create(
-      Math::Domain<2>(Math::Size<U32, 2>({{width, height}})),
-      source_pixels.get_view());
+      Math::Domain<2>(Math::Size<U32, 2>({{width, height}})), source_pixels.get_view());
 
   auto encoded = Formats::Png::encode(source_image);
   ASSERT(encoded.get_size() > 0);
@@ -337,21 +334,20 @@ VALIDATION_TEST(SerializationPng, empty_image) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationPng, chunk_header_trunc) {
+
   // A complete IHDR followed by a partial chunk header must fail before the
   // decoder reads the missing length and type bytes.
-  auto source =
-      read_fixture("validation/data/pngs/error_truncated_header.png"_view);
+  auto source = read_fixture("validation/data/pngs/error_truncated_header.png"_view);
   ASSERT_NOT(source.is_empty());
 
   auto image = Formats::Png::decode(source);
 
   EXPECT_EQ(image.get_column_count(), 0);
-  EXPECT(
-      Log::error_contains(
-          "Png: Chunk at offset 33 truncated before header end"_view));
+  EXPECT(Log::error_contains("Png: Chunk at offset 33 truncated before header end"_view));
 }
 
 VALIDATION_TEST(SerializationPng, chunk_length_overrun) {
+
   // PNG with a chunk that claims a length of 4294967295 bytes.
   auto source = read_fixture("validation/data/pngs/error_overrun.png"_view);
   ASSERT_NOT(source.is_empty());
@@ -397,18 +393,16 @@ VALIDATION_TEST(SerializationPng, roundtrip_icon) {
 #ifndef NDEBUG
 
 VALIDATION_TEST(SerializationPng, crc_mismatch) {
+
   // PNG with corrupted chunk CRC should log the chunk type and offset so the
   // caller can identify which chunk was damaged.
-  auto source =
-      read_fixture("validation/data/pngs/error_crc_mismatch.png"_view);
+  auto source = read_fixture("validation/data/pngs/error_crc_mismatch.png"_view);
   ASSERT_NOT(source.is_empty());
 
   auto image = Formats::Png::decode(source);
 
   EXPECT_EQ(image.get_column_count(), 0);
-  EXPECT(
-      Log::error_contains(
-          "Png: CRC-32 mismatch for chunk 'IHDR' at offset 8"_view));
+  EXPECT(Log::error_contains("Png: CRC-32 mismatch for chunk 'IHDR' at offset 8"_view));
 }
 
 #endif
