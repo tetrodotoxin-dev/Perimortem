@@ -88,7 +88,6 @@ static auto set_system_thread_name(View::Bytes name) -> void {
   const Count byte_size = name.get_size();
   Count prefix_size = byte_size < 255 ? byte_size : Count(255);
   if (prefix_size < byte_size) {
-
     // Clipping may stop inside a scalar. Exclude that complete scalar so the
     // decoder can still validate the prefix used for the debugger's name.
     while (prefix_size > 0 && (name[prefix_size] & 0xC0) == 0x80) {

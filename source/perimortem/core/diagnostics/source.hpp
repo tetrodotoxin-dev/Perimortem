@@ -8,7 +8,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Diagnostics {
-
 // Source converts compiler locations into bounded byte views before publishing
 // them to Perimortem diagnostics. Explicit byte views let another runtime
 // provide the same information without adopting the compiler ABI.

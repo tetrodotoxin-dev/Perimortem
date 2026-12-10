@@ -7,7 +7,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::System::Process {
-
 // Thread runs one callback on a separate native thread through the same API on
 // every supported host. It applies the supplied name to Perimortem diagnostics
 // and the host debugger, then joins before releasing the native handle.

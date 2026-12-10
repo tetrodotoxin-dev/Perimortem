@@ -6,7 +6,6 @@
 #include "perimortem/core/math/scalar.hpp"
 
 namespace Perimortem::Core::View {
-
 // Vector provides allocation free read access to one contiguous range of typed
 // values. Indexing and slicing never read outside the provided range with out
 // of bounds indices returning zero initialized values. `get_data` is the

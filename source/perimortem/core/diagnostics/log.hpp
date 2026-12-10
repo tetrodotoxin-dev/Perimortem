@@ -8,7 +8,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Diagnostics {
-
 // Log separates diagnostic production from its final destination. Runtime
 // systems publish through one synchronous boundary while each thread applies
 // its own minimum level and selected Sink. `file_sink` writes to a separate

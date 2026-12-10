@@ -11,7 +11,6 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Storage {
-
 // Table compiles a fixed set of byte keys into one immutable lookup layout. Key
 // length selects a bucket directly, and each bucket packs its key bytes inline
 // beside mapping indexes without per entry pointers or hashes.
@@ -88,7 +87,6 @@ class Table {
 
   struct Storage {
     consteval Storage() {
-
       // Length buckets must be counted before coordinates are assigned because
       // each bucket begins after the complete bytes of every shorter key.
       Count buckets[max_length()] = {0};

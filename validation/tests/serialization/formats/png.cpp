@@ -335,7 +335,6 @@ VALIDATION_TEST(SerializationPng, empty_image) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationPng, chunk_header_trunc) {
-
   // A complete IHDR followed by a partial chunk header must fail before the
   // decoder reads the missing length and type bytes.
   auto source = read_fixture("validation/data/pngs/error_truncated_header.png"_view);
@@ -348,7 +347,6 @@ VALIDATION_TEST(SerializationPng, chunk_header_trunc) {
 }
 
 VALIDATION_TEST(SerializationPng, chunk_length_overrun) {
-
   // PNG with a chunk that claims a length of 4294967295 bytes.
   auto source = read_fixture("validation/data/pngs/error_overrun.png"_view);
   ASSERT_NOT(source.is_empty());
@@ -394,7 +392,6 @@ VALIDATION_TEST(SerializationPng, roundtrip_icon) {
 #ifndef NDEBUG
 
 VALIDATION_TEST(SerializationPng, crc_mismatch) {
-
   // PNG with corrupted chunk CRC should log the chunk type and offset so the
   // caller can identify which chunk was damaged.
   auto source = read_fixture("validation/data/pngs/error_crc_mismatch.png"_view);

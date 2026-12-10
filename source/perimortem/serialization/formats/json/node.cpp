@@ -270,7 +270,6 @@ static constexpr auto is_json_digit(U8 value) -> Bool {
 static auto
     skip_json_whitespace(View::Bytes source, const U8* data, Count& position, Bool commas = False)
         -> void {
-
   // Containers enable comma skipping before each value. Consuming zero or more
   // commas makes them optional, repeatable and valid before a closing token.
   while (position < source.get_size() &&
@@ -297,7 +296,6 @@ static auto parse_json_string(
       const U64 word = Data::read<Data::ByteOrder::Little, U64>(data + position);
       const U64 special = zero_byte_mask(word ^ quotes) | zero_byte_mask(word ^ slashes);
       if (special != 0) {
-
         // Each matching byte contributes its high bit to the mask. Its
         // trailing zero count therefore locates the first quote or escape
         // without rescanning the preceding bytes.

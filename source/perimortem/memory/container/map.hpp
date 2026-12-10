@@ -11,7 +11,6 @@
 #include "perimortem/memory/container/bucket.hpp"
 
 namespace Perimortem::Memory::Container {
-
 // Map provides unordered lookup of key value pairs. Its allocator supplies
 // storage and controls the lifetime of stored keys and values.
 //
@@ -342,7 +341,6 @@ class Map : private allocator_type {
   }
 
   constexpr auto requires_rehash() const -> Bool {
-
     // Sentinels from removals count toward the load so missing key probes still
     // reach an empty control. Rehashing recovers the space they occupy.
     return Count(active_buckets) * 10 > Count(bucket_count) * 9;
@@ -372,7 +370,6 @@ class Map : private allocator_type {
 
   template <typename factory_type>
   auto construct_bucket(Count bucket, U32 hash, factory_type factory) -> void {
-
     // Reusing a sentinel does not consume another terminating empty control.
     const Bool activates_bucket = hashes[bucket] == 0;
     get_allocator().construct(buckets + bucket, Core::Data::take(factory));
@@ -424,7 +421,6 @@ class Map : private allocator_type {
   auto relocate_bucket(
       Container::Bucket<key_type, value_type>* destination,
       Container::Bucket<key_type, value_type>& source) -> void {
-
     // Byte copying begins the lifetime of a trivial bucket in raw table storage
     // without adding constructor overhead to scalar rehashing. Nontrivial
     // buckets delegate their lifetime transition to the allocator.
@@ -469,7 +465,6 @@ class Map : private allocator_type {
   }
 
   auto grow(U32 new_bucket_count, Count tracked_bucket = Count(-1)) -> Count {
-
     // Contiguous control hashes reject most probes before loading a key or
     // value. Sharing their allocation with the aligned buckets keeps table
     // growth and release to one allocator operation each.

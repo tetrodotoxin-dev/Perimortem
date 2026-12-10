@@ -11,7 +11,6 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Serialization::Formats {
-
 // Version represents an ordered sequence of exactly `component_extent` U16
 // components. The component count is part of the type and defaults to two.
 // Construction and parsing zero fill unspecified trailing components, while

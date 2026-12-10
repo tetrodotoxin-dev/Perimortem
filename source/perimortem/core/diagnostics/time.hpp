@@ -6,7 +6,6 @@
 #include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Core::Diagnostics {
-
 // Time samples a host monotonic clock for diagnostic timestamps, profiling and
 // other instrumentation. Each sample stores a nanosecond position on the
 // current host boot timeline. Wall clock corrections cannot reorder those

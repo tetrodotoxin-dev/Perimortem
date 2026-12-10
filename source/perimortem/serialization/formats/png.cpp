@@ -129,7 +129,6 @@ constexpr auto number_of_color_channels(ColorType color_type) -> Count {
 }
 
 constexpr auto populate_crc_table() -> Storage::Vector<U32, 256> {
-
   // PNG chunk CRC32 uses the reflected IEEE polynomial. Constant evaluation
   // expands each possible byte prefix so payload checks need one lookup per
   // byte instead of eight polynomial steps.
@@ -641,7 +640,6 @@ constexpr auto convert_to_pixels(
 }
 
 constexpr auto read_header(const View::Bytes source) -> ImageInfo {
-
   // Require the signature and complete IHDR chunk before taking any source
   // slices. This bound includes the chunk length, type, payload, and CRC32.
   constexpr Count required_size = png_signature.get_size() + chunk_metadata_size + ImageInfo::size;
@@ -699,7 +697,6 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
 
 constexpr auto process_data(const ImageInfo info, View::Bytes source, View::Bytes palette)
     -> Storage::Option<Matrix<Formats::Rgba8>> {
-
   // Both pixel extents are U32, so their product fits in Count. The filtered
   // stream also carries one control byte per row, so its byte extent needs a
   // separate check before the inflater reserves that storage.
@@ -761,7 +758,6 @@ constexpr auto process_data(const ImageInfo info, View::Bytes source, View::Byte
     }
 
   } else {
-
     // Other channel layouts need an intermediate byte buffer before conversion
     // can fill the Rgba8 vector.
     Thread::Bytes raw_pixels = Thread::Bytes();
@@ -799,7 +795,6 @@ constexpr auto process_data(const ImageInfo info, View::Bytes source, View::Byte
 }
 
 auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
-
   // `read_header` uses zero dimensions as its failure state. PNG also forbids
   // an empty dimension, so both cases produce the same empty result.
   ImageInfo info = read_header(source);
@@ -833,7 +828,6 @@ auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
       if (binary_data.is_empty()) {
         binary_data = chunk.get_data();
       } else {
-
         // The second IDAT copies the first payload from `source` into
         // `merged_data`.
         // Each following `concat` may relocate that storage, so refresh the

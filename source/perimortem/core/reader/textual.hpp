@@ -6,7 +6,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Reader {
-
 // Textual decodes bytes, flags and numbers in fixed notation from one read only
 // byte range without allocating. Numeric and flag reads skip JSON whitespace,
 // while `read_byte` consumes the next byte exactly. Each token consumes its

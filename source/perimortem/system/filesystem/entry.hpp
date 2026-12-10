@@ -6,7 +6,6 @@
 #include "perimortem/system/filesystem/view/path.hpp"
 
 namespace Perimortem::System::Filesystem {
-
 // Entry records the kind and byte size reported for a filesystem path. Unknown
 // means no entry type was established. Size reports the host's byte count
 // wherever available and is zero otherwise. A directory's metadata size is

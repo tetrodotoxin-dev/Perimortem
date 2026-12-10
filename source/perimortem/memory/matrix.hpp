@@ -11,7 +11,6 @@
 #include "perimortem/memory/thread/vector.hpp"
 
 namespace Perimortem::Memory {
-
 // Matrix stores a two dimensional Domain in one contiguous row major
 // allocation. Adjacent columns occupy adjacent values without a separate
 // allocation for each row. A flat index cannot distinguish a column past the

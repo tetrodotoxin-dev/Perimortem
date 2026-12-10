@@ -9,7 +9,6 @@
 #include "perimortem/core/storage/vector.hpp"
 
 namespace Perimortem::Core::Algorithm {
-
 // Sort orders mutable contiguous values in place without allocating and returns
 // access to that same range. Ordering requires `operator>`, move construction
 // and move assignment. Values exchange through a temporary, which leaves a

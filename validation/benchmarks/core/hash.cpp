@@ -63,7 +63,6 @@ VALIDATION_BENCHMARK(HashBench, u64_x8192) {
 
 template <Count hash_length>
 static auto compute_hash() -> void {
-
   // Slide the window by one byte per iteration so the optimizer cannot prove
   // all calls return the same value and fold the XOR chain to zero.
   constexpr Count max_offset = 8;

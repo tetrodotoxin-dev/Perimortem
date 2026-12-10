@@ -9,7 +9,6 @@
 #include "perimortem/memory/thread/bytes.hpp"
 
 namespace Perimortem::Serialization::Encodings {
-
 // Base64 converts arbitrary bytes to and from the padded RFC 4648 encoding.
 // Encoded text contains complete four byte groups drawn from A-Z, a-z, 0-9,
 // `+` and `/`. One or two `=` bytes may complete only the final group, and bits

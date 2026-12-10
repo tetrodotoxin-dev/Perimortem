@@ -10,7 +10,6 @@
 #include "perimortem/system/filesystem/view/path.hpp"
 
 namespace Perimortem::System::Filesystem {
-
 // Enables reading and writing entire files without needing to manage OS
 // wrappers. I/O operations are performed syncronously. Paging and streaming
 // aren't supported so the entire file must fit into memory which can make File

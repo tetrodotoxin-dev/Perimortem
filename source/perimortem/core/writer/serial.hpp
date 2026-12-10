@@ -9,7 +9,6 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Writer {
-
 // Serial writes signed integers and byte blobs into a caller supplied mutable
 // range using Perimortem's schemaless Serial format. Integers use one type byte
 // followed by the narrowest one, two, four or eight byte magnitude. Negative

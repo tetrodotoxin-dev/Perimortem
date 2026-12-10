@@ -8,7 +8,6 @@
 #include "perimortem/core/identity/uuid.h"
 
 namespace Perimortem::Core::Identity {
-
 // Uuid represents a 128 bit identifier independently of its generation and
 // text format. Generation and assignment policies determine what the
 // identifier names and any uniqueness guarantees.

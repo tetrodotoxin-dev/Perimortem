@@ -12,7 +12,6 @@
 #include "perimortem/memory/allocator/arena.hpp"
 
 namespace Perimortem::Serialization::Encodings {
-
 // Converts a raw View::Bytes into a verified UTF-8 string. The conversion
 // is allocation free and the resulting string remains a view.
 //
@@ -38,7 +37,6 @@ class Utf8 {
   // on failure. The underlying View is reused so the code is always allocation
   // free.
   static constexpr auto decode(Core::View::Bytes source) -> Core::Storage::Option<Utf8> {
-
     // Keep validation constexpr so literals use the same rules as runtime
     // input. Leading bits select the sequence length. Only the first
     // continuation needs narrower bounds to exclude invalid scalar ranges.
@@ -100,7 +98,6 @@ class Utf8 {
   // Counts Unicode scalars on demand. This is neither a byte count nor a count
   // of displayed characters. Leaving it uncached keeps Utf8 the size of Bytes.
   constexpr auto get_size() const -> Count {
-
     // Validation guarantees one leading byte per scalar, so counting bytes
     // without the 10 prefix avoids decoding their values again.
     Count size = 0;

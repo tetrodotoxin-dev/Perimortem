@@ -229,7 +229,6 @@ VALIDATION_TEST(CompressionTests, inflate_single_byte) {
 }
 
 VALIDATION_TEST(CompressionTests, truncated_input) {
-
   // Exercise the boundary immediately below the minimum zlib stream size.
   auto out = Deflate::inflate(hello_compressed.slice(0, 6));
   EXPECT_NOT(out);
@@ -318,7 +317,6 @@ VALIDATION_TEST(CompressionTests, roundtrip_short) {
 }
 
 VALIDATION_TEST(CompressionTests, roundtrip_binary) {
-
   // Every possible byte value prevents a text only round trip from masking
   // signed conversion or lookup table errors.
   Storage::Bytes<256> all_bytes;
@@ -362,7 +360,6 @@ VALIDATION_TEST(CompressionTests, repeating_value) {
 }
 
 VALIDATION_TEST(CompressionTests, roundtrip_large) {
-
   // 8 KB of structured data spanning multiple stored blocks in deflate output.
   constexpr Count size = 8192;
   Storage::Bytes<size> large;

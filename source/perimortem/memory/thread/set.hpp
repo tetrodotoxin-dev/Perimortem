@@ -8,7 +8,6 @@
 #include "perimortem/memory/container/set.hpp"
 
 namespace Perimortem::Memory::Thread {
-
 // Thread Set stores its control hashes and keys in the current thread's
 // Bibliotheca archive. Every key lifetime ends before the allocation is
 // remitted. The Set remains in its allocating thread through access, growth and

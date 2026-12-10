@@ -7,7 +7,6 @@
 #include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Allocator {
-
 // Aligns a value block while preserving the address required by its allocator.
 // Requests within the allocator's guarantee pass through. Stronger alignments
 // reserve padding and one original address immediately before the values, so

@@ -74,7 +74,6 @@ auto BitStream::Reader::read_code(Count count) -> U32 {
 }
 
 auto BitStream::Reader::read_raw_bytes(Count count) -> View::Bytes {
-
   // Raw blocks begin at the next byte boundary. Fractional buffered bits are
   // discarded. Complete buffered bytes were prefetched from the source, so
   // moving `byte_position` backward makes them part of the returned View.

@@ -8,7 +8,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Compression::BitStream {
-
 // Reader decodes one DEFLATE packed View inside Deflate without allocating.
 // Each byte is consumed from its least significant bit, while Huffman codes
 // accumulate from their most significant bit to preserve canonical code order.

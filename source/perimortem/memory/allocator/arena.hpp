@@ -11,7 +11,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Memory::Allocator {
-
 // Allocates objects whose access ends together when the Arena resets or is
 // destroyed, allowing fast allocation and bulk storage reclamation.
 //
@@ -45,7 +44,6 @@ class Arena {
   auto operator=(Arena&&) -> Arena& = delete;
 
   inline auto allocate(Count bytes_requested) -> Core::Access::Bytes {
-
     // Fetch a new page if we are full due to either running out of our current
     // page, or needing to allocate an object larger than our page size.
     //

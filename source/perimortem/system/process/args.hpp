@@ -10,7 +10,6 @@
 #include "perimortem/memory/managed/vector.hpp"
 
 namespace Perimortem::System::Process {
-
 // Args safely extracts a raw process argument stream into a Map from each name
 // to its authored values. It validates option names and groups repeated options
 // and positional values without interpreting their contents. The same

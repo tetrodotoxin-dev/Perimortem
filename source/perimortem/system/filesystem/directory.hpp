@@ -9,7 +9,6 @@
 #include "perimortem/system/filesystem/path.hpp"
 
 namespace Perimortem::System::Filesystem {
-
 // Directory creates host directories and enumerates their immediate children.
 // Callers retain their paths and choose whether to visit Views or list owning
 // copies.

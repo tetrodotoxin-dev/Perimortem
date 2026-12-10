@@ -6,7 +6,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Serialization::Stream {
-
 // Textual appends primitive representations and raw byte Views to Thread or
 // Managed Bytes. Booleans, integers and Reals use the same representation as
 // Core::Writer::Textual. Raw bytes append unchanged.

@@ -11,7 +11,6 @@
 #include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Container {
-
 // Bytes stores contiguous mutable bytes with independent size and capacity.
 // Its allocator selects storage and growth while range and copying operations
 // share one compiled implementation.

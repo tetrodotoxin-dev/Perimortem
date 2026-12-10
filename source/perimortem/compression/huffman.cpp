@@ -11,7 +11,6 @@ using namespace Perimortem::Compression;
 auto Huffman::compute_lengths(View::Vector<U32> frequencies, Access::Vector<U8> lengths) -> void {
   const Count symbol_count = frequencies.get_size();
   struct Node {
-
     // Merging as many as 320 U32 symbol counters can exceed U32 before any
     // individual counter wraps. U64 prevents that combined sum from wrapping
     // and changing node order for inputs spanning many gigabytes.

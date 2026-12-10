@@ -81,7 +81,6 @@ VALIDATION_TEST(CoreTextualReader, integers_and_text) {
 }
 
 VALIDATION_TEST(CoreTextualReader, boolean) {
-
   // C++ native bool narrows to int and prints as 1/0 so make sure we test for
   // that for ABI reasons, and use Bool (proper ABI) for "true"/"false".
   Reader::Textual reader("10truefalseTrueFalse"_view);
@@ -196,7 +195,6 @@ VALIDATION_TEST(CoreTextualReader, set_location) {
 }
 
 VALIDATION_TEST(CoreTextualReader, multiple_readers) {
-
   // Sharing source storage does not share cursor or validity state. Advancing
   // either reader therefore leaves the other reader at its previous location.
   View::Bytes source = "a12 true"_view;

@@ -26,7 +26,6 @@ Allocator::Arena::~Arena() {
 }
 
 auto Allocator::Arena::reset() -> void {
-
   // Retain the oldest page so the next transaction can allocate without another
   // Bibliotheca checkout. Newer pages are remitted and allocation resumes after
   // the embedded link in the retained page.
@@ -43,7 +42,6 @@ auto Allocator::Arena::reset() -> void {
 }
 
 auto Allocator::Arena::fetch_page(Count bytes_requested) -> void {
-
   // The page link and final bump alignment both need room. Bibliotheca sees
   // only the resulting byte count, so reject arithmetic overflow here first.
   constexpr Count overhead = arena_alignment + arena_alignment - 1;

@@ -9,7 +9,6 @@
 #include "perimortem/memory/container/set.hpp"
 
 namespace Perimortem::Memory::Managed {
-
 // Managed Set stores control hashes and keys under one Arena lifetime.
 // Rehashing constructs a current table while former keys remain at their
 // previous addresses until the Arena resets. A pointer to a former key

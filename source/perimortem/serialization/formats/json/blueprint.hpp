@@ -10,7 +10,6 @@
 #include "perimortem/serialization/formats/json/node.hpp"
 
 namespace Perimortem::Serialization::Formats::Json {
-
 // Blueprint describes a temporary JSON tree without allocating and materializes
 // that complete tree in the caller's Arena. Container construction names array
 // or object shape explicitly, so no child name or ordering selects the shape.

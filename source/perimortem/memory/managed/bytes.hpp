@@ -10,7 +10,6 @@
 #include "perimortem/memory/container/bytes.hpp"
 
 namespace Perimortem::Memory::Managed {
-
 // Managed Bytes allocates every attached block from its recorded Arena, which
 // must therefore be supplied during construction. Arena bump allocation makes
 // growth fast by trading independent release for a shared lifetime. Every View

@@ -6,7 +6,6 @@
 #include "perimortem/core/algorithm/hash.hpp"
 
 namespace Perimortem::Validation {
-
 // ArenaRetainedValue records copies and destructor calls while retaining the
 // address established by each constructor. Managed container tests can then
 // distinguish a valid copy into Arena storage from a byte copy and prove that

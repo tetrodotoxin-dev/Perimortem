@@ -28,7 +28,6 @@ static auto next(View::Bytes source, Count& index) -> U32 {
   }
 
   for (Count tail = 0; tail < tails; ++tail) {
-
     // Strip each 10 prefix and concatenate its six payload bits after the
     // leading byte's payload. Validation already established the byte count.
     value = (value << 6) | (source[index++] & 0x3F);
@@ -90,7 +89,6 @@ auto Encodings::Utf8::utf8_size(View::Vector<U16> source) -> Storage::Option<Cou
 }
 
 auto Encodings::Utf8::to_utf16(Allocator::Arena& arena) const -> View::Vector<U16> {
-
   // Measure before reserving so the Arena needs one complete allocation and
   // no growth copies. Utf8 is already validated, so emission cannot fail.
   const Count size = utf16_size(bytes);
@@ -109,7 +107,6 @@ auto Encodings::Utf8::to_utf16(Allocator::Arena& arena) const -> View::Vector<U1
     if (value <= 0xFFFF) {
       data[output++] = U16(value);
     } else {
-
       // Removing 0x10000 leaves twenty bits, split
       // between a high surrogate and a low surrogate in that order.
       const U32 supplementary = value - 0x10000;

@@ -9,7 +9,6 @@
 #include "perimortem/core/storage/bytes.hpp"
 
 namespace Perimortem::Serialization::Formats {
-
 // Uuid converts Core::Identity::Uuid values to and from hexadecimal text.
 // The high word supplies the first sixteen digits and the low word supplies
 // the final sixteen. Conversion uses fixed storage without allocating.

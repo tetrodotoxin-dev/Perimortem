@@ -89,7 +89,6 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
 
   // The same scan handles the vector tail and targets without AVX2.
   for (; i < src.get_size() - tail_offset; i++) {
-
     // Skip unless both head and tail bytes match. Any mismatch rules out this
     // position without touching the middle bytes.
     if (src[i] != value[0] || src[i + tail_offset] != value[tail_offset]) {

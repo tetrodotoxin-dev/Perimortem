@@ -205,18 +205,15 @@ static constexpr Count keyword_count = Data::array_size(keyword_source);
 
 static Storage::Vector<const View::Bytes*, max_key_count> lookup_scramble;
 static auto create_scramble(Count mask) -> void {
-
   // Build the lookup sequence before timing so random generation is excluded
   // from each sample. Random order prevents declaration order from biasing
   // cache and branch behavior, while `mask` selects the hit rate.
   for (Count i = 0; i < max_key_count; i++) {
     auto index = Random::generate();
     if (index & mask) {
-
       // Miss
       lookup_scramble[i] = &non_keyword_source[index % keyword_count].key;
     } else {
-
       // Hit
       lookup_scramble[i] = &keyword_source[index % keyword_count].key;
     }

@@ -8,7 +8,6 @@
 #include "perimortem/memory/container/set.hpp"
 
 namespace Perimortem::Memory::Global {
-
 // Global Set stores its control hashes and keys in process heap storage that
 // can be released from any thread. This supports explicit transfer across
 // thread boundaries at the cost of process allocator synchronization.

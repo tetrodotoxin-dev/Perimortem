@@ -9,7 +9,6 @@
 #include "perimortem/core/writer/textual.hpp"
 
 namespace Perimortem::Core::Diagnostics {
-
 // Message assembles one diagnostic across conditional writes and submits it
 // when the guard leaves scope.
 //

@@ -8,7 +8,6 @@
 #include "perimortem/memory/container/map.hpp"
 
 namespace Perimortem::Memory::Global {
-
 // Global Map stores its control hashes, keys and values in process heap storage
 // that can be released from any thread. This supports explicit transfer across
 // thread boundaries at the cost of process allocator synchronization.

@@ -9,7 +9,6 @@
 #include "perimortem/memory/container/bytes.hpp"
 
 namespace Perimortem::Memory::Global {
-
 // Global Bytes uses the process heap so allocation and release can occur on
 // different threads. This supports explicit transfer across thread boundaries
 // at the cost of the process allocator's synchronization. The policy does not

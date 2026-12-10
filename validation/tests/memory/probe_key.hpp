@@ -6,7 +6,6 @@
 #include "perimortem/core/algorithm/hash.hpp"
 
 namespace Perimortem::Validation {
-
 // ProbeKey separates bucket selection from key identity. Tests can place
 // several identities at one home bucket or build a chosen sequence of home
 // buckets without depending on the numeric hash implementation.

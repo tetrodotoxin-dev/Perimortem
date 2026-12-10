@@ -10,7 +10,6 @@
 #include "perimortem/memory/container/vector.hpp"
 
 namespace Perimortem::Memory::Managed {
-
 // Managed Vector allocates every attached block from its recorded Arena, which
 // must therefore be supplied during construction. Arena bump allocation makes
 // growth fast by trading independent release for a shared lifetime. Every
@@ -83,7 +82,6 @@ class Vector final : public Container::Vector<type, Allocator::Managed> {
   auto operator=(Core::View::Vector<type> source) -> Vector&
     requires(__is_constructible(type, const type&))
   {
-
     // Materialize every source value before detaching this block because
     // `source` may reference this Vector. Assignment preserves the selected
     // Arena.

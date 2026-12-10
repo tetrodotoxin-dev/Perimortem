@@ -6,7 +6,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Reader {
-
 // Serial decodes signed integers and byte blobs from Perimortem's schemaless
 // Serial format without allocating. Each field begins with one type byte whose
 // low nibble selects a one, two, four or eight byte little endian magnitude.

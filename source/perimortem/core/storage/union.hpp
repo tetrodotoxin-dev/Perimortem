@@ -9,7 +9,6 @@
 #include "perimortem/core/storage/option.hpp"
 
 namespace Perimortem::Core::Storage {
-
 // Union holds either no value or one value from a fixed set of distinct,
 // trivially destructible types. The selected value lives directly in Union
 // storage, so selection requires no allocation. The U8 tag reserves zero for
@@ -128,7 +127,6 @@ class Union {
   template <typename value_type, typename... Rest, typename Self, typename Visitor>
   constexpr static auto visit_active(Self& self, Visitor& visitor) -> decltype(auto) {
     if constexpr (sizeof...(Rest) == 0) {
-
       // The final alternative must match because construction only stores tags
       // belonging to this Union's declared types.
       return visitor(self.template active<value_type>());

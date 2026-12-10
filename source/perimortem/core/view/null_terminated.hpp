@@ -8,7 +8,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::View {
-
 // NullTerminated calculates the byte extent of a bounded C string once. The
 // resulting View references the source storage and excludes the first null byte
 // without extending that storage's lifetime. Relocating or releasing the source

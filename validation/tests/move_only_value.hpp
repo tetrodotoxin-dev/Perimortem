@@ -6,7 +6,6 @@
 #include "perimortem/core/algorithm/hash.hpp"
 
 namespace Perimortem::Validation {
-
 // MoveOnlyValue gives capability tests one scalar whose source changes during
 // move construction and which cannot satisfy a copy requirement. Equality and
 // hashing let the same fixture test stored values and associative keys without

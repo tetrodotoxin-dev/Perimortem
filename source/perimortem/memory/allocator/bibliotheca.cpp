@@ -219,7 +219,6 @@ class Preface {
   // we can safely use a union here to both shrink the size and save on clearing
   // values manually.
   union {
-
     // Counts active reservations that must be remitted before reuse.
     U64 reservations;
 
@@ -330,7 +329,6 @@ class Librarian {
   }
 
   Librarian() {
-
     // Establish one inventory head so allocation never needs a null slab check.
     secret_archive.slab_requests++;
     inventory = Slab::get(Slab::allocator_size);
@@ -386,7 +384,6 @@ auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
 
   // An empty size class carves another block from the slab inventory.
   if (secret_archive.collections[archive_index].initial_entry == nullptr) {
-
     // Keeping the Librarian local to this branch delays its initial slab until
     // the thread's first free list miss.
     thread_local static Librarian dave;

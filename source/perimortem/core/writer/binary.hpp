@@ -9,7 +9,6 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Writer {
-
 // Binary writes typed values into a caller supplied mutable byte range without
 // allocating. Each successful write appends exactly one scalar or vector at the
 // current cursor using the declared byte order. No alignment padding is added,

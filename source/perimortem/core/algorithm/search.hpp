@@ -7,7 +7,6 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Algorithm {
-
 // Search evaluates positional queries over contiguous storage. Source values
 // remain in place while the result identifies the location that satisfies the
 // query.

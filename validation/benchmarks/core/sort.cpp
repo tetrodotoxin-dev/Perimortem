@@ -158,7 +158,6 @@ static auto populate_words() -> void {
 // favoring an ordered or reverse ordered case.
 template <typename word_array>
 static auto fill_words(word_array& target) -> void {
-
   // Randomly selects 4 Byte::View chunks to fill the array with.
   for (Count i = 0; i < target.get_size(); i += 4) {
     U64 random_indexes = Random::generate();

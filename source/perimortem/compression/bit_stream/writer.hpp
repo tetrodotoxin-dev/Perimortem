@@ -8,7 +8,6 @@
 #include "perimortem/memory/thread/bytes.hpp"
 
 namespace Perimortem::Compression::BitStream {
-
 // Writer appends the Deflate packed stream to caller supplied Thread Bytes. The
 // output can grow during encoding, unlike the fixed Access range consumed by
 // Core Writer.

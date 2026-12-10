@@ -10,7 +10,6 @@
 #include "perimortem/memory/managed/bytes.hpp"
 
 namespace Perimortem::Serialization::Formats::Json {
-
 // Perimortem uses a JSON dialect for configuration and RPC data. Ordinary JSON
 // values retain their familiar tree, but the following valid JSON forms are
 // outside the deliberately bounded parser:

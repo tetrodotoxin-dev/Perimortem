@@ -9,7 +9,6 @@
 #include "perimortem/memory/thread/vector.hpp"
 
 namespace Perimortem::Compression {
-
 // Lz77 maintains the Deflate sliding hash chain from each three byte prefix to
 // earlier source positions. Match selection walks recent candidates within the
 // Deflate window and caller supplied depth, preserving enough history for

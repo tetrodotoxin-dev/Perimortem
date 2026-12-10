@@ -7,7 +7,6 @@
 #include "perimortem/memory/thread/bytes.hpp"
 
 namespace Perimortem::Compression {
-
 // Deflate converts arbitrary bytes to and from zlib wrapped DEFLATE streams.
 // Compression accepts every byte sequence, including an empty sequence.
 // Inflation selects Bytes only after validating the wrapper and complete block

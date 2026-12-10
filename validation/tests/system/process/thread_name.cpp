@@ -53,7 +53,6 @@ static auto inspect_name(void* context) -> void {
 }
 
 VALIDATION_TEST(SystemThreadName, prefix) {
-
   // The emoji crosses the 255 byte debugger bound. The native name must retain
   // the complete ASCII prefix rather than losing the name to invalid UTF-8.
   Thread::Bytes name;

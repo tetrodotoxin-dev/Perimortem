@@ -8,7 +8,6 @@
 #include "perimortem/core/identity/uuid.hpp"
 
 namespace Perimortem::System {
-
 // Random provides one fast Philox stream for each thread. The stream supports
 // simulations, identifiers and other work that values throughput over
 // cryptographic unpredictability. Native threads prefer RDRAND and fall back to

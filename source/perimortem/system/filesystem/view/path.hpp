@@ -9,7 +9,6 @@
 #include "perimortem/system/filesystem/view/path.h"
 
 namespace Perimortem::System::Filesystem::View {
-
 // Path shares a validated native location with filesystem I/O. File, Entry and
 // Library accept this View so the owner can use any Bytes allocator without
 // copying its storage. Mutating or releasing the owner invalidates the View.

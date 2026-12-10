@@ -8,7 +8,6 @@
 #include "perimortem/memory/allocator/values.hpp"
 
 namespace Perimortem::Memory::Allocator {
-
 // Managed constructs values under one Arena lifetime. Earlier allocations and
 // their values remain accessible until the Arena resets or is destroyed.
 //
@@ -43,7 +42,6 @@ class Managed : public Values {
   template <typename type, typename factory_type>
   auto construct(type* destination, factory_type factory) -> type& {
     if constexpr (needs_materialization<type>()) {
-
       // A composite value can contain members with destructors. Staging the
       // complete value in the Arena avoids introducing individual destruction
       // while its members are rebound to this Arena.

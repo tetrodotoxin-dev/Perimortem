@@ -8,7 +8,6 @@
 #include "perimortem/core/data.hpp"
 
 namespace Perimortem::Core::Storage {
-
 // Perimortem's error type that selects exactly one value or error. Results are
 // not meant to be stored in anyway and are only to be used as transiant return
 // types.

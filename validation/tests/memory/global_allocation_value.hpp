@@ -8,7 +8,6 @@
 #include "perimortem/memory/allocator/global.hpp"
 
 namespace Perimortem::Validation {
-
 // GlobalAllocationValue gives container tests a resource whose allocation can
 // cross thread boundaries. Copying duplicates the resource, moving transfers
 // it, and destruction returns it through the Global allocator. The counters

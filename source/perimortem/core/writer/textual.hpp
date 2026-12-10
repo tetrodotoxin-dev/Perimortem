@@ -7,7 +7,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Writer {
-
 // Textual writes primitive values into a caller supplied mutable byte range
 // without allocating or appending a null terminator. Each write begins at the
 // current cursor. Boolean values use lowercase `true` and `false`, integers use

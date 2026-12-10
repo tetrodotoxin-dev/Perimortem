@@ -9,7 +9,6 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::View {
-
 // Matrix provides allocation free read access to one value for every coordinate
 // in its multidimensional Size. Axis zero is contiguous and each following axis
 // advances by the product of the preceding extents. Construction preserves the

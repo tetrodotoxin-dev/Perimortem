@@ -10,7 +10,6 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Memory::Compile {
-
 // Range provides fixed contiguous working storage to a constant expression.
 // Construction begins every value lifetime. Copies receive independent
 // storage, while moves preserve the addresses observed before the transfer.

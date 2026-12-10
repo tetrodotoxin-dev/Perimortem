@@ -8,7 +8,6 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Access {
-
 // Vector provides allocation free write access to one contiguous range of typed
 // values. Indexing and slicing never access values outside the provided range
 // with out of bounds indices returning None. `get_data` is the explicit escape

@@ -6,7 +6,6 @@
 #include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Core::Math {
-
 // Scalar provides mathematics over individual numeric values. Its constexpr
 // ordering and modular operations preserve the input type. Integer magnitude
 // and bit width make representation boundaries explicit. Runtime square root

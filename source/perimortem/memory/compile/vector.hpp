@@ -8,7 +8,6 @@
 #include "perimortem/memory/container/vector.hpp"
 
 namespace Perimortem::Memory::Compile {
-
 // `Compile::Vector` provides temporary values only during constant evaluation.
 // Every capacity slot has a live value, so insertion and relocation assign
 // existing objects rather than beginning individual lifetimes in raw storage.

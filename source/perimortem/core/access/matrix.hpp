@@ -10,7 +10,6 @@
 #include "perimortem/core/view/matrix.hpp"
 
 namespace Perimortem::Core::Access {
-
 // Matrix provides allocation free write access to one value for every
 // coordinate in its multidimensional Size. Axis zero is contiguous and each
 // following axis advances by the product of the preceding extents. Its value

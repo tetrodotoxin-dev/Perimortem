@@ -8,7 +8,6 @@
 #include "perimortem/memory/allocator/values.hpp"
 
 namespace Perimortem::Memory::Allocator {
-
 // Thread constructs values in Bibliotheca blocks and remits them after use.
 // Every operation on a block stays on the thread that allocated it.
 class Thread : public Values {

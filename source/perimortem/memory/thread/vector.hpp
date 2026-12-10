@@ -9,7 +9,6 @@
 #include "perimortem/memory/container/vector.hpp"
 
 namespace Perimortem::Memory::Thread {
-
 // Thread Vector uses the current thread's Bibliotheca archive. This avoids
 // process wide allocation synchronization and reuses the archive's size class
 // blocks. Every value lifetime ends before its block is remitted. A Vector
@@ -70,7 +69,6 @@ class Vector final : public Container::Vector<type, Allocator::Thread> {
   auto operator=(Core::View::Vector<type> source) -> Vector&
     requires(__is_constructible(type, const type&))
   {
-
     // Materialize every source value before releasing this block because
     // `source` may reference this Vector.
     Vector replacement(source);

@@ -8,7 +8,6 @@
 #include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Allocator {
-
 // Global obtains untyped storage from the process heap. `release` can return an
 // allocation from a different thread, although concurrent access to its bytes
 // still requires synchronization.

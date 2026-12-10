@@ -9,7 +9,6 @@
 #include "perimortem/memory/container/bytes.hpp"
 
 namespace Perimortem::Memory::Thread {
-
 // Thread Bytes uses the current thread's Bibliotheca archive. This avoids
 // process wide allocation synchronization and reuses the archive's size class
 // blocks. A Bytes object holding storage remains in its allocating thread

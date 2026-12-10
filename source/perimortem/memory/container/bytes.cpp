@@ -47,7 +47,6 @@ auto Container::Bytes<allocator_type>::concat(View::Bytes view) -> void {
 
   const Count required_size = size + view.get_size();
   if (required_size <= capacity) {
-
     // A View over the current values ends no later than the append
     // destination begins. Those source and destination ranges cannot overlap.
     Data::copy(source_block + size, view.get_data(), view.get_size());
@@ -159,7 +158,6 @@ auto Container::Bytes<allocator_type>::reframe(S64 start, Count new_size) -> voi
 
   ensure_capacity(new_size);
   if (copied_size) {
-
     // Move retained values before clearing padding because a negative start can
     // shift source values into the range that becomes leading zeros.
     Data::move(source_block + destination_start, source_block + source_start, copied_size);
@@ -212,7 +210,6 @@ auto Container::Bytes<allocator_type>::ensure_capacity(Count required_size) -> v
   const Count requested_capacity = get_allocator().next_capacity(capacity, required_size, 32);
   auto allocation = get_allocator().template allocate<U8>(requested_capacity);
   if (source_block) {
-
     // Only values below the current size belong to the Bytes object. Remaining
     // allocation contents are not copied into replacement storage.
     Data::copy(allocation.get_data(), source_block, size);

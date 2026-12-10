@@ -8,7 +8,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Reader {
-
 // Reads typed values from a dense byte buffer.
 //
 // Each read consumes exactly the bytes for the requested type from the current

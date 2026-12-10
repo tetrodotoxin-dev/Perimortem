@@ -8,7 +8,6 @@
 #include "perimortem/memory/allocator/values.hpp"
 
 namespace Perimortem::Memory::Allocator {
-
 // Heap constructs values in process heap storage and releases them
 // individually. Allocation and destruction may occur on different threads.
 class Heap : public Values {

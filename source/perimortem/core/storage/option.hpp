@@ -9,7 +9,6 @@
 #include "perimortem/core/data.hpp"
 
 namespace Perimortem::Core::Storage {
-
 // Option stores either one value directly or None without allocating separate
 // storage. The value does not need to support default construction. Copy and
 // move operations exist only when the value supports the corresponding

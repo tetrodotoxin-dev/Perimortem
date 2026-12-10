@@ -9,7 +9,6 @@
 #include "perimortem/system/filesystem/view/path.hpp"
 
 namespace Perimortem::System::Process {
-
 // Library retains one native loader handle in the current process. Each
 // successful open returns a distinct handle, and destruction asks the host to
 // release it. A rejected release logs an error and leaves final module cleanup

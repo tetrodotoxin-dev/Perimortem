@@ -8,7 +8,6 @@
 #include "perimortem/memory/container/map.hpp"
 
 namespace Perimortem::Memory::Thread {
-
 // Thread Map stores its control hashes, keys and values in the current thread's
 // Bibliotheca archive. Every key and value lifetime ends before the allocation
 // is remitted. The Map remains in its allocating thread through access, growth

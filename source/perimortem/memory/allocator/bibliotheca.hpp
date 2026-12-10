@@ -6,7 +6,6 @@
 #include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Allocator {
-
 // Bibliotheca supplies reusable raw blocks to Perimortem systems whose complete
 // allocation and remittance stay on one native thread.
 //

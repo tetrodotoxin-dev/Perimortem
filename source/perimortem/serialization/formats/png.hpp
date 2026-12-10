@@ -9,7 +9,6 @@
 #include "perimortem/serialization/formats/rgba8.hpp"
 
 namespace Perimortem::Serialization::Formats {
-
 // Png decodes chunks into an owning Matrix of four byte Rgba8 samples and
 // encodes any exact two dimensional View of those samples. The codec expands
 // source channels and reverses filters on decode, then selects filters and

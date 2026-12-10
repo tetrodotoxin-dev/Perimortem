@@ -8,7 +8,6 @@
 #include "perimortem/memory/allocator/values.hpp"
 
 namespace Perimortem::Memory::Allocator {
-
 // Array supplies temporary typed storage during constant evaluation. Every
 // capacity slot is alive, so value operations assign into existing objects.
 class Array : public Values {

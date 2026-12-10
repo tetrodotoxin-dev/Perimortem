@@ -713,7 +713,6 @@ constexpr auto collect_lz77_tokens(
     Thread::Vector<Token>& tokens,
     Storage::Vector<U32, deflate_literal_len_count>& literal_len_frequencies,
     Storage::Vector<U32, deflate_distance_count>& distance_frequencies) -> void {
-
   // Matches at least this long emit immediately because another chain search is
   // unlikely to recover its cost. The threshold follows the zlib level 6 lazy
   // matching heuristic.

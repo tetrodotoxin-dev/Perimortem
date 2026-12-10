@@ -9,7 +9,6 @@
 #include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Allocator {
-
 // Values supplies C++ object lifetime operations for allocators of raw storage.
 // Construction and destruction leave allocation ownership with the allocator.
 //

@@ -73,7 +73,6 @@ static auto log_transfer_failure(
 }
 
 static auto open_read(Filesystem::View::Path path) -> FILE* {
-
   // Get the path in it's native form. By default we only explicitly support
   // ASCII and UTF-8 paths. On Windows it's up to users to set their codepage to
   // UTF-8 if they need support beyond ASCII. Perimortem doesn't perform
@@ -94,7 +93,6 @@ static auto close_file(
     FILE* file,
     Filesystem::View::Path path,
     Perimortem::Core::View::Bytes operation) -> Bool {
-
   // Buffered writes can succeed before the host rejects their final flush.
   // Closure therefore participates in success rather than just cleanup.
   const S32 closed = fclose(file);
@@ -106,7 +104,6 @@ static auto close_file(
 }
 
 static auto read_size(FILE* file, Filesystem::View::Path path, Count& size) -> Bool {
-
   // Size and content come from the same opened stream. A separate Entry query
   // could observe a replacement at this path while this stream still reads
   // the previous file. This still permits concurrent changes to that file.
@@ -250,7 +247,6 @@ auto Filesystem::File::write(Perimortem::Core::View::Bytes data, View::Path path
 }
 
 auto Filesystem::File::copy(View::Path source, View::Path destination) -> Bool {
-
   // Retain all source bytes before truncating the destination. This permits
   // copying onto the same file and preserves the destination if reading fails.
   Allocator::Arena arena;

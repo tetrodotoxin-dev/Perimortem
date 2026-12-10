@@ -6,7 +6,6 @@
 #include "perimortem/core/storage/vector.hpp"
 
 namespace Perimortem::Core::Math {
-
 // Size stores one nonnegative finite extent for each axis. Construction
 // preserves finite values greater than zero and zero. Negative values, NaN and
 // infinities become zero. A Size is empty when any axis is zero. Storage stays

@@ -49,7 +49,6 @@ static constexpr auto is_separator(U8 value) -> Bool {
 }
 
 static auto valid_components(Perimortem::Core::View::Bytes source) -> Bool {
-
   // This is portable path syntax, not a host filename query. Colons could
   // select Windows streams, and dot navigation would require resolving the
   // location again after each append or detach.
@@ -294,7 +293,6 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
 }
 
 auto Filesystem::View::Path::get_anchor(U8 index) -> Perimortem::Core::View::Bytes {
-
   // Keeping capture outside the owning template gives every allocator type
   // the same roots. First use avoids startup work for unused filesystem code.
   // Later working directory or environment changes do not retarget old Paths.

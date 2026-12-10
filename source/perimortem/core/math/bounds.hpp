@@ -7,7 +7,6 @@
 #include "perimortem/core/math/size.hpp"
 
 namespace Perimortem::Core::Math {
-
 // Bounds describes one axis aligned region in Point's coordinate space. The
 // origin is included and every upper edge is excluded, so adjacent regions can
 // share an edge without sharing points. Size normalizes invalid extents before

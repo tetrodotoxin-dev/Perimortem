@@ -7,14 +7,12 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Algorithm {
-
 // Hash produces 64 bit values for byte sequences, numeric values, pointers, and
 // types that provide a `hash` operation. Byte input uses two accumulation lanes
 // and includes its length before the lanes are combined. These values serve
 // runtime lookup tables and provide neither cryptographic protection nor a
 // persistent identity contract.
 class Hash {
-
   // `memcpy` produces the preferred runtime loads but cannot run during
   // constant evaluation. Clang does not replace the equivalent byte shifts with
   // those loads, so `if consteval` keeps the slower sequence out of runtime
@@ -107,7 +105,6 @@ class Hash {
     // benchmark corpus.
     [[clang::code_align(32)]]
     for (Count processed = 0; processed + block_stride <= block_count; processed += block_stride) {
-
       // `memcpy_64` expresses potentially unaligned loads without selecting a
       // host instruction set. Explicit SSE loads were slightly slower while
       // processing two blocks in local benchmarks.

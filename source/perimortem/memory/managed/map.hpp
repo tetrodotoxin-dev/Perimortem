@@ -9,7 +9,6 @@
 #include "perimortem/memory/container/map.hpp"
 
 namespace Perimortem::Memory::Managed {
-
 // Managed Map stores control hashes, keys and values under one Arena lifetime.
 // Rehashing constructs a current table while former keys and values remain at
 // their previous addresses until the Arena resets. A pointer to a former key or

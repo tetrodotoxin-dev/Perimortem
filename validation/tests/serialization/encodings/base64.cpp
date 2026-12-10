@@ -129,7 +129,6 @@ VALIDATION_TEST(SerializationBase64, alphabet) {
 }
 
 VALIDATION_TEST(SerializationBase64, padded_vector_tail) {
-
   // A final padded quartet can end exactly at a vector batch boundary. It
   // still belongs to the scalar tail, otherwise subtracting that batch from
   // the unpadded input count underflows and the decoder walks past the source.

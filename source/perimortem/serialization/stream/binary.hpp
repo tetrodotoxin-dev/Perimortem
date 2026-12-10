@@ -8,7 +8,6 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Serialization::Stream {
-
 // Binary appends packed scalar and vector values to Thread or Managed Bytes.
 // Scalars and multi byte vector elements use the declared byte order. Byte
 // Views and one byte elements retain their existing representation. No

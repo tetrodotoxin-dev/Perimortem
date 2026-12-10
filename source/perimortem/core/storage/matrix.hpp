@@ -11,7 +11,6 @@
 #include "perimortem/core/view/matrix.hpp"
 
 namespace Perimortem::Core::Storage {
-
 // Matrix embeds one value for every coordinate in its compile time Size. Axis
 // zero is contiguous and each following axis advances by the product of the
 // preceding extents. The shape and value addresses never change, so views and

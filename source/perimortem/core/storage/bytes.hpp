@@ -10,7 +10,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Storage {
-
 // Bytes stores exactly `literal_size` inline bytes. Its extent never changes,
 // so views and writable access remain at the same address for the value's
 // lifetime. Copying duplicates the complete array without using an allocator.

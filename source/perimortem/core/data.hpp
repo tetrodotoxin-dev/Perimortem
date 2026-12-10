@@ -8,7 +8,6 @@
 #include "perimortem/core/data.h"
 
 namespace Perimortem::Core {
-
 // Data provides storage neutral operations over object representations. These
 // operations align locations, copy bytes, adapt byte order, or expose a
 // requested type without allocating or releasing caller storage.

@@ -10,7 +10,6 @@
 #include "perimortem/system/filesystem/view/path.hpp"
 
 namespace Perimortem::System::Filesystem {
-
 // Safely wraps filesystem paths by canonicalizing input forms as validated
 // UTF-8 absolute host locations. Path guarantees a canonicalized location, but
 // does not guarantee that it exists on disk or is reachable. Paths containing

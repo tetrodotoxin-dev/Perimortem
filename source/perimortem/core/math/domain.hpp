@@ -12,7 +12,6 @@
 #include "perimortem/core/storage/vector.hpp"
 
 namespace Perimortem::Core::Math {
-
 // Domain maps signed coordinates into discrete index limits starting at zero.
 // Size stores each upper limit while Boundary selects the behavior outside it.
 //

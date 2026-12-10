@@ -26,7 +26,6 @@ constexpr Count window_mask = window_size - 1;
 constexpr U32 null_entry = 0xFFFFFFFF;
 
 constexpr auto compute_hash(Storage::Bytes<3> data) -> Count {
-
   // Multiplication by the Knuth constant mixes all 24 source bits into the
   // upper 15 bits used to select one of the 32768 hash slots.
   constexpr U32 knuth_multiplier = 2654435761;

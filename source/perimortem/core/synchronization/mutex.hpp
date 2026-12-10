@@ -6,7 +6,6 @@
 #include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Core::Synchronization {
-
 // Mutex serializes one critical section among threads in the same process.
 // Fixed opaque storage keeps host synchronization declarations out of the
 // public interface without requiring an allocation. Acquisition can block

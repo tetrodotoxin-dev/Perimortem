@@ -6,7 +6,6 @@
 #include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Serialization::Formats {
-
 // Rgba8 stores four sample bytes in red, green, blue, alpha order. PNG expands
 // other channel layouts to this value before returning a decoded matrix. Color
 // samples retain their decoded byte values, while missing alpha becomes fully

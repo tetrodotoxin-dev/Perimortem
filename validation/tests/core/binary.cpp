@@ -292,7 +292,6 @@ VALIDATION_TEST(CoreBinaryWriter, little_endian_signed) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, little_endian_reals) {
-
   // R32 value 3 uses bits 0x40400000 and R64 value 1.5 uses bits
   // 0x3FF8000000000000.
 
@@ -342,7 +341,6 @@ VALIDATION_TEST(CoreBinaryWriter, big_endian_signed) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, big_endian_reals) {
-
   // R32 value 3 uses bits 0x40400000 and R64 value 1.5 uses bits
   // 0x3FF8000000000000.
 

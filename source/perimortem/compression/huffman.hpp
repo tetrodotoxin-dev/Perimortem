@@ -10,7 +10,6 @@
 #include "perimortem/core/storage/vector.hpp"
 
 namespace Perimortem::Compression {
-
 // Huffman derives the encode and decode tables for one DEFLATE symbol alphabet.
 // Canonical assignment orders codes by length and then by symbol index for
 // equal lengths. Deriving both directions from that single rule prevents the
@@ -148,7 +147,6 @@ class Huffman {
   }
 
   constexpr auto decode_symbol(BitStream::Reader& reader) const -> U16 {
-
     // Fast path: one 9 bit peek + table lookup covers codes up to 9 bits long.
     const auto fast_key = reader.peek_code(fast_bits);
     const FastEntry& fast_entry = fast_table[fast_key];

@@ -7,7 +7,6 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Storage {
-
 // Vector stores exactly `literal_size` values inline. Its size and capacity
 // never change, so views and writable access keep the same address for the
 // Vector lifetime. Vector requests no allocation for the array. Construction

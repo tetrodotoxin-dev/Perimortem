@@ -12,7 +12,6 @@
 #include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Container {
-
 // Vector stores contiguous mutable values with independent size and capacity.
 // The allocator supplies storage and value lifetimes while the container
 // shares the sequence operations across allocation systems.
@@ -425,7 +424,6 @@ class Vector : private allocator_type {
 
   template <typename allocation_type>
   constexpr auto replace_allocation(allocation_type&& allocation) -> void {
-
     // Relocation completes before the allocator can reclaim the former
     // allocation. Publish the replacement only after every current value has
     // reached it.

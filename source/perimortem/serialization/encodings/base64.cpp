@@ -322,7 +322,6 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
   // The vector loop can then load from that prefix without reading before the
   // caller supplied storage.
   if (source_bytes > full_channel_width * 2) {
-
     // AVX2 cannot shuffle values across its 128 bit lane boundary. Encoding two
     // scalar groups supplies the offset needed to place six complete groups
     // across that boundary.
@@ -431,7 +430,6 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
   // bound leaves four trailing bytes beyond the final complete iteration.
   while (source_bytes > input_bytes_per_iteration + 4) {
     for (auto ymm = fused_channels - 1; ymm >= 0; ymm--) {
-
       // Underreading by four bytes places six groups across the lane boundary.
       //
       //  32   32   32   32  |  32   32   32   32

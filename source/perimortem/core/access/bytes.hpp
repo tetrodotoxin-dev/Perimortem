@@ -8,7 +8,6 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Access {
-
 // Bytes provides allocation free write access to one contiguous range of
 // arbitrary bytes without assigning them an explicit structure. Indexing and
 // slicing never access bytes outside the provided range with out of bounds

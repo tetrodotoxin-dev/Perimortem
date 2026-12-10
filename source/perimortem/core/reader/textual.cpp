@@ -60,7 +60,6 @@ static auto parse_unsigned(View::Bytes source, Count& cursor, U8 radix, U64 limi
 }
 
 static auto skip_whitespace(View::Bytes source, Count& cursor) -> void {
-
   // Outer loop already does a bounds check so grab the raw pointer.
   auto text = source.get_data();
   while (cursor < source.get_size()) {

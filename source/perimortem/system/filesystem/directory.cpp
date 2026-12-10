@@ -257,7 +257,6 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
   Path<Memory::Thread::Bytes> child(path);
   Bool succeeded = True;
   while (true) {
-
     // `readdir` uses null for both completion and failure. A callback may have
     // changed `errno`, so clear it immediately before each host read.
     errno = 0;

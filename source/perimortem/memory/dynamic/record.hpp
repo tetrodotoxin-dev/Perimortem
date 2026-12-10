@@ -9,7 +9,6 @@
 #include "perimortem/memory/allocator/bibliotheca.hpp"
 
 namespace Perimortem::Memory::Dynamic {
-
 // Copies share one value and a reservation on its Bibliotheca allocation. The
 // last Record destroys that value before returning the allocation. Records
 // stay on the allocating thread because Bibliotheca is thread local.

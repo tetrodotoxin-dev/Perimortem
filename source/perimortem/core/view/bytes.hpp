@@ -9,7 +9,6 @@
 #include "perimortem/core/view/bytes.h"
 
 namespace Perimortem::Core::View {
-
 // Bytes provides allocation free read access to one contiguous range of
 // arbitrary bytes without assigning them an explicit structure. Indexing and
 // slicing never read outside the provided range with out of bounds indices
