@@ -469,7 +469,6 @@ static auto check_removal_lifetimes(Test::TestResult& result) -> void {
 
       // Removing from the middle and then the front exercises both ordering
       // policies while keeping resource counts tied to the original values.
-
       EXPECT(remove(1));
       EXPECT_EQ(values.get_size(), Count(3));
       EXPECT_EQ(values.get_access().get_data()[0].value, U32(0));
@@ -495,7 +494,6 @@ static auto check_removal_lifetimes(Test::TestResult& result) -> void {
 
       // The last value has no replacement. Its lifetime still ends exactly
       // once, including when removing it leaves the vector empty.
-
       EXPECT(remove(1));
       EXPECT_EQ(values.get_size(), Count(1));
       EXPECT_EQ(values.get_access().get_data()[0].value, U32(2));
