@@ -3,6 +3,8 @@
 
 #include "perimortem/system/process/library.hpp"
 
+#include "toolchain/compile/source_location.hpp"
+
 #ifdef TOOLCHAIN_WINDOWS
 
 #include <errhandlingapi.h>
@@ -18,6 +20,7 @@
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/diagnostics/message.hpp"
+#include "perimortem/core/diagnostics/source.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/writer/textual.hpp"
@@ -45,6 +48,32 @@ constexpr Count max_loader_message_size = 4096;
 
 #endif
 
+// Give the unload diagnostic its own stack frame so only a failed release
+// reserves space for the message buffer.
+[[gnu::cold, clang::noinline]] static auto log_unload_failure(
+    Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
+    -> void {
+
+#ifdef TOOLCHAIN_WINDOWS
+
+  const U32 error = GetLastError();
+  constexpr Count message_capacity = 256;
+
+#else
+
+  const auto error =
+      Perimortem::Core::View::NullTerminated(dlerror(), max_loader_message_size).get_view();
+  constexpr Count message_capacity = max_loader_message_size + 192;
+
+#endif
+
+  Diagnostics::Message<message_capacity> failure(
+      Diagnostics::Log::Level::Error, Diagnostics::Source(location));
+  failure << "Process::Library could not release its native module handle. "
+             "The module may remain loaded until process exit. error="_view
+          << error;
+}
+
 Process::Library::Library(Library&& source) : handle(source.handle) {
   source.handle = nullptr;
 }
@@ -54,34 +83,22 @@ Process::Library::~Library() {
     return;
   }
 
-  // Perimortem avoids Fatal logs as part of it's standard library contract.
-
 #ifdef TOOLCHAIN_WINDOWS
 
   // `open` stores LoadLibraryExA's HMODULE in Library's `void*` field. Recreate
   // the Windows handle type only while returning that same value to
   // FreeLibrary.
   const Bool released = FreeLibrary(Data::bit_cast<HMODULE>(handle));
-  if (!released) {
-    const U32 unload_error = GetLastError();
-    Diagnostics::Message<256> failure(Diagnostics::Log::Level::Error);
-    failure << "Process::Library could not release its native module handle. "
-               "The module may remain loaded until process exit. error="_view
-            << unload_error;
-  }
 
 #else
 
-  const S32 released = dlclose(handle);
-  if (released != 0) {
-    Diagnostics::Message<max_loader_message_size + 192> failure(Diagnostics::Log::Level::Error);
-    failure
-        << "Process::Library could not release its native module handle. "
-           "The module may remain loaded until process exit. error="_view
-        << Perimortem::Core::View::NullTerminated(dlerror(), max_loader_message_size).get_view();
-  }
+  const Bool released = dlclose(handle) == 0;
 
 #endif
+
+  if (!released) [[unlikely]] {
+    log_unload_failure();
+  }
 }
 
 auto Process::Library::open(Filesystem::View::Path path)
