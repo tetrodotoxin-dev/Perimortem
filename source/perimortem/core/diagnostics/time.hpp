@@ -6,11 +6,12 @@
 #include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Core::Diagnostics {
-// Time samples a host monotonic clock for diagnostic timestamps, profiling and
-// other instrumentation. Each sample stores a nanosecond position on the
-// current host boot timeline. Wall clock corrections cannot reorder those
-// positions. They do not identify Unix or calendar time and cannot be compared
-// with samples produced during another host boot.
+// Time uses the host's monotonic clock to order local events and measure elapsed time. Each sample
+// counts nanoseconds from an origin chosen by the host. Wall clock adjustments leave that timeline
+// alone, and consecutive samples can tie.
+//
+// Use samples within the current run. Store elapsed durations when timing data needs to survive
+// a restart, since a duration doesn't depend on the clock's origin.
 class Time {
  public:
   // Duration stores the absolute nanosecond distance between two monotonic
@@ -40,24 +41,15 @@ class Time {
 
   constexpr Time() = default;
 
-  // Restores a position from nanoseconds that share the current host monotonic
-  // clock's origin. This names the clock domain at the construction boundary
-  // instead of accepting an untagged integer conversion.
+  // Restores a position measured in nanoseconds from the same clock origin as `now()`.
   static constexpr auto from_nanoseconds(U64 nanoseconds) -> Time { return Time(nanoseconds); }
 
-  // Samples the current monotonic position normalized to nanoseconds. Samples
-  // never decrease while the host is running and wall clock corrections do not
-  // affect them. Nanoseconds are the common unit rather than a precision
-  // guarantee: Windows derives the value from its performance counter, while
-  // Linux and WebAssembly inherit the resolution of their monotonic host
-  // clock. Consecutive calls can return the same position, and whether time
-  // spent suspended advances the clock remains platform defined.
+  // Samples the host clock in nanoseconds. The host controls the clock's resolution and whether
+  // it advances while the system is suspended.
   static EXPORTED(PERIMORTEM) auto now() -> Time;
 
-  // Provides one shared origin for elapsed diagnostic timestamps. The sample
-  // is captured during Perimortem dynamic initialization, so static
-  // initialization order and host clock resolution can shift its approximation
-  // of module load time by a few milliseconds.
+  // Returns the sample taken when Perimortem initializes. The diagnostic log uses it as the shared
+  // origin for elapsed timestamps across threads.
   static EXPORTED(PERIMORTEM) auto boot() -> Time;
 
   constexpr auto operator==(const Time& rhs) const -> Bool {
@@ -68,9 +60,8 @@ class Time {
 
   constexpr auto get_nanoseconds() const -> U64 { return nanoseconds; }
 
-  // Returns the absolute distance between two positions from the current host
-  // boot. Requiring an endpoint prevents an implicit read from changing the
-  // interval while it is being inspected.
+  // Returns the absolute distance between two positions on the same host clock. The explicit
+  // endpoint lets multiple measurements reuse the same sample.
   constexpr auto measure(const Time& endpoint) const -> Duration {
     if (nanoseconds < endpoint.nanoseconds) {
       return Duration(endpoint.nanoseconds - nanoseconds);
