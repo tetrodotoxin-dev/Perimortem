@@ -80,6 +80,13 @@ class Result {
 
   template <typename candidate_type>
   static consteval auto accepts() -> bool {
+    if constexpr (__is_lvalue_reference(value_type) && selects_value<candidate_type>()) {
+      // Binding an lvalue can still create a temporary. Its address would dangle after
+      // construction.
+      return __is_convertible(candidate_type&, value_type) &&
+             !__reference_converts_from_temporary(value_type, candidate_type&);
+    }
+
     return selects_value<candidate_type>() != selects_error<candidate_type>();
   }
 

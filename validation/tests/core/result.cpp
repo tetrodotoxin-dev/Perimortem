@@ -199,6 +199,16 @@ static_assert(!__is_constructible(Storage::Result<S32, ResultError>));
 static_assert(__is_constructible(Storage::Result<S32, ResultError>, S32));
 static_assert(__is_constructible(Storage::Result<S32, ResultError>, ResultError));
 static_assert(!__is_constructible(Storage::Result<S32&, ResultError>, S32&&));
+static_assert(__is_constructible(Storage::Result<const S64&, ResultError>, S64&));
+static_assert(__is_constructible(
+    Storage::Result<const Container::Bytes<Allocator::Thread>&, ResultError>,
+    Thread::Bytes&));
+static_assert(!__is_constructible(Storage::Result<const S64&, ResultError>, U8&));
+static_assert(!__is_constructible(Storage::Result<const S64&, ResultError>, S64&&));
+static_assert(
+    !__is_constructible(Storage::Result<const View::Bytes&, ResultError>, Thread::Bytes&));
+static_assert(__is_constructible(Storage::Result<const S64&, U8>, U8&));
+static_assert(!__is_constructible(Storage::Result<const S64&, U32>, U8&));
 static_assert(!__is_trivially_destructible(ResultValue));
 static_assert(__is_trivially_destructible(Storage::Result<S32, ResultError>));
 static_assert(__is_constructible(Storage::Result<ResultValue, ResultError>, ResultValue&&));

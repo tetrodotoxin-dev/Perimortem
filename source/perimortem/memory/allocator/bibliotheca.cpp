@@ -64,7 +64,10 @@ class alignas(64) Slab {
     // Browser linear memory uses aligned allocations rather than mapped pages.
     // Each returned pointer still begins one Slab allocation that
     // `Slab::release` later returns as a complete unit.
-    size = Data::align<64>(block_size > allocator_size ? block_size : allocator_size);
+    // The header and block share this allocation. Reserve both before rounding
+    // so a large block cannot extend beyond aligned_alloc's boundary.
+    const Count required_size = sizeof(Slab) + block_size;
+    size = Data::align<64>(required_size > allocator_size ? required_size : allocator_size);
 
     // Count remains a 64 bit quantity on Wasm32. The allocator boundary accepts
     // a CppSize so every Slab records the exact size passed to aligned_alloc.

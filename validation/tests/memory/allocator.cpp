@@ -7,6 +7,7 @@
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/vector.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/allocator/bibliotheca.hpp"
 #include "perimortem/memory/allocator/heap.hpp"
 #include "perimortem/memory/compile/object.hpp"
 #include "perimortem/memory/compile/range.hpp"
@@ -25,6 +26,19 @@ using namespace Perimortem::Memory;
 using namespace Toolchain::Validation;
 
 static Harness Allocators = {.name = "Memory::Allocator"};
+
+VALIDATION_TEST(Allocators, large_slab) {
+  const Count requested = Count(1) << 26;
+  auto block = Allocator::Bibliotheca::check_out(requested);
+  EXPECT(block.get_capacity() >= requested);
+
+  U8* data = block.get_data();
+  data[0] = 0x12;
+  data[block.get_capacity() - 1] = 0x34;
+  EXPECT_EQ(data[0], U8(0x12));
+  EXPECT_EQ(data[block.get_capacity() - 1], U8(0x34));
+  EXPECT_EQ(Allocator::Bibliotheca::remit(data), Count(0));
+}
 
 template <typename... types>
 static consteval auto hides_raw_data() -> bool {
