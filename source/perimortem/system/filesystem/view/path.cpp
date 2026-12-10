@@ -110,8 +110,8 @@ auto perimortem_filesystem_view_path_get_extension(perimortem_filesystem_view_pa
     -> perimortem_view_bytes {
   const Perimortem::Core::View::Bytes name(perimortem_filesystem_view_path_get_name(path));
   const Count size = name.get_size();
-  for (Count index = size; index > 0; --index) {
-    if (name[index - 1] == '.' && index > 1 && index < size) {
+  for (Count index = size; index > 1; --index) {
+    if (name[index - 1] == '.') {
       return name.slice(index);
     }
   }

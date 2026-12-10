@@ -14,7 +14,7 @@ using namespace Perimortem::Memory;
 Allocator::Arena::Arena() {
   rented_block = nullptr;
 
-  fetch_page(page_size);
+  fetch_page(0);
 }
 
 Allocator::Arena::~Arena() {

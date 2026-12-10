@@ -20,6 +20,7 @@
 #include <fileapi.h>
 #include <handleapi.h>
 #include <sdkddkver.h>
+#include <stddef.h>
 #include <windef.h>
 #include <winerror.h>
 
@@ -28,8 +29,6 @@
 // Handle queries return complete UTF-16 records in our supplied buffer, while
 // CreateFileA still consumes the UTF-8 path directly.
 #include <winbase.h>
-
-#include "perimortem/core/storage/bytes.hpp"
 
 #endif
 
@@ -120,7 +119,10 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
   }
 
   constexpr Count buffer_size = 4096;
-  alignas(FILE_FULL_DIR_INFO) Storage::Bytes<buffer_size> buffer;
+  constexpr Count header_size = offsetof(FILE_FULL_DIR_INFO, FileName);
+  static_assert(header_size % sizeof(U16) == 0);
+  static_assert(sizeof(FILE_FULL_DIR_INFO::FileName[0]) == sizeof(U16));
+  alignas(FILE_FULL_DIR_INFO) U16 buffer[buffer_size / sizeof(U16)];
 
   // Recursive callbacks can leave unread records in this call's query buffer,
   // so that buffer must stay on the stack which eats up 4KB per stack frame.
@@ -142,8 +144,8 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
   Bool succeeded = True;
   Bool active = True;
   while (True) {
-    const Bool received = GetFileInformationByHandleEx(
-        handle, FileFullDirectoryInfo, buffer.get_access().get_data(), U32(buffer.get_size()));
+    const Bool received =
+        GetFileInformationByHandleEx(handle, FileFullDirectoryInfo, buffer, U32(sizeof(buffer)));
     if (!received) {
       const U32 error = GetLastError();
       if (error != ERROR_NO_MORE_FILES) [[unlikely]] {
@@ -156,10 +158,21 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
 
     Count offset = 0;
     while (True) {
-      const auto& entry = *Data::cast<FILE_FULL_DIR_INFO>(buffer.get_access().get_data() + offset);
-      static_assert(sizeof(entry.FileName[0]) == sizeof(U16));
+      if (offset > buffer_size - header_size || offset % sizeof(U16) != 0) [[unlikely]] {
+        log_failure(path, "read"_view, "record_offset"_view, S64(offset));
+        succeeded = False;
+        active = False;
+        break;
+      }
+
+      // Each record begins with a Windows header. Its trailing filename already
+      // occupies U16 storage and stays in the query buffer during conversion.
+      FILE_FULL_DIR_INFO entry;
+      Data::copy(Data::cast<U8>(&entry), Data::cast<const U8>(buffer) + offset, header_size);
+
       const Count name_bytes = entry.FileNameLength;
-      if (name_bytes == 0 || name_bytes % sizeof(U16) != 0 || name_bytes > buffer_size)
+      const Count name_start = offset + header_size;
+      if (name_bytes == 0 || name_bytes % sizeof(U16) != 0 || name_bytes > buffer_size - name_start)
           [[unlikely]] {
         log_failure(path, "decode_name"_view, "utf16_bytes"_view, name_bytes);
         succeeded = False;
@@ -169,11 +182,8 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
 
       const Count unit_count = name_bytes / sizeof(U16);
 
-      // `FILE_FULL_DIR_INFO` stores name characters in objects distinct from
-      // U16. Both use 16 bits here, so this cast avoids copying the filename.
-      // C++ object access rules do not guarantee reading through that pointer.
-      const U16* units = Data::cast<U16>(entry.FileName);
-      const Perimortem::Core::View::Vector<U16> source(units[0], unit_count);
+      const Perimortem::Core::View::Vector<U16> source(
+          buffer[name_start / sizeof(U16)], unit_count);
       const auto encoded = Encodings::Utf8::from_utf16(source, Access::Bytes(name_buffer));
       const auto selected = [](const Encodings::Utf8& text) -> Perimortem::Core::View::Bytes {
         return text.get_view();

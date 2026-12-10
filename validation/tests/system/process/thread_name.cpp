@@ -11,6 +11,10 @@
 // LocalFree releases the name returned by GetThreadDescription.
 #include <winbase.h>
 
+#elifdef TOOLCHAIN_LINUX
+
+#include <pthread.h>
+
 #endif
 
 #include "toolchain/validation/test.hpp"
@@ -24,9 +28,13 @@ using namespace Perimortem::Memory;
 using namespace Perimortem::System;
 using namespace Toolchain::Validation;
 
-#ifdef TOOLCHAIN_WINDOWS
+#if defined(TOOLCHAIN_WINDOWS) || defined(TOOLCHAIN_LINUX)
 
 static Harness SystemThreadName = {.name = "System::Process::Thread::Name"};
+
+#endif
+
+#ifdef TOOLCHAIN_WINDOWS
 
 struct NameObservation {
   Bool matched = False;
@@ -68,6 +76,28 @@ VALIDATION_TEST(SystemThreadName, prefix) {
   started.visit(join, failed);
   EXPECT(observation.matched);
   EXPECT(observation.released);
+}
+
+#elifdef TOOLCHAIN_LINUX
+
+static auto inspect_name(void* context) -> void {
+  char name[16];
+  const auto read = pthread_getname_np(pthread_self(), name, sizeof(name));
+  if (read == 0) {
+    *Data::cast<Bool>(context) =
+        View::NullTerminated(name, sizeof(name)).get_view() == "12345678901234"_view;
+  }
+}
+
+VALIDATION_TEST(SystemThreadName, prefix) {
+  Bool matched = False;
+  auto started = Process::Thread::start("12345678901234🐡"_view, inspect_name, &matched);
+  const auto join = [](Process::Thread& thread) { thread.join(); };
+
+  const auto failed = [&](Process::Thread::StartFailure) { EXPECT(False); };
+
+  started.visit(join, failed);
+  EXPECT(matched);
 }
 
 #endif

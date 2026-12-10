@@ -76,24 +76,29 @@ static auto copy_thread_name(View::Bytes source) -> View::Bytes {
   return View::Bytes(allocation.get_data()[0], source.get_size());
 }
 
+#if defined(TOOLCHAIN_WINDOWS) || defined(TOOLCHAIN_LINUX)
+
+static auto debugger_prefix(View::Bytes name, Count limit) -> View::Bytes {
+  if (name.get_size() <= limit) {
+    return name;
+  }
+
+  // A continuation byte at the cutoff belongs to the preceding UTF-8 character.
+  while (limit > 0 && (name[limit] & 0xC0) == 0x80) {
+    --limit;
+  }
+
+  return name.slice(0, limit);
+}
+
+#endif
+
 static auto set_system_thread_name(View::Bytes name) -> void {
   if (name.is_empty()) {
     return;
   }
 
 #ifdef TOOLCHAIN_WINDOWS
-
-  // Diagnostics retain the complete UTF-8 name. The debugger receives a
-  // bounded prefix converted in temporary Arena storage.
-  const Count byte_size = name.get_size();
-  Count prefix_size = byte_size < 255 ? byte_size : Count(255);
-  if (prefix_size < byte_size) {
-    // Clipping may stop inside a scalar. Exclude that complete scalar so the
-    // decoder can still validate the prefix used for the debugger's name.
-    while (prefix_size > 0 && (name[prefix_size] & 0xC0) == 0x80) {
-      --prefix_size;
-    }
-  }
 
   Allocator::Arena arena;
   const auto encode = [&](const Encodings::Utf8& text) -> View::Vector<U16> {
@@ -102,18 +107,14 @@ static auto set_system_thread_name(View::Bytes name) -> void {
 
   const auto invalid = []() -> View::Vector<U16> { return {}; };
 
-  const auto encoded = Encodings::Utf8::decode(name.slice(0, prefix_size)).visit(encode, invalid);
+  const auto encoded = Encodings::Utf8::decode(debugger_prefix(name, 255)).visit(encode, invalid);
   if (!encoded.is_empty()) {
     SetThreadDescription(GetCurrentThread(), Data::bit_cast<PCWSTR>(encoded.get_data()));
   }
 
 #elifdef TOOLCHAIN_LINUX
 
-  // Pthreads accept at most fifteen name bytes plus one null terminator.
-  // Zero extension terminates shorter names, while the final assignment keeps
-  // a clipped prefix terminated.
-  Storage::Bytes<16> native_name(name);
-  native_name[15] = 0;
+  Storage::Bytes<16> native_name(debugger_prefix(name, 15));
   pthread_setname_np(pthread_self(), Data::cast<char>(native_name.get_view().get_data()));
 
 #endif

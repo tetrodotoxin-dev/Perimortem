@@ -397,13 +397,14 @@ VALIDATION_TEST(SystemPath, alias) {
 
 VALIDATION_TEST(SystemPath, extensions) {
   const View::Bytes inputs[] = {
-    "[work]:/.main"_view, "[work]:/main."_view, "[work]:/archive.tar.gz"_view};
+    "[work]:/.main"_view, "[work]:/main."_view, "[work]:/archive.tar.gz"_view,
+    "[work]:/archive.tar."_view};
 
-  const View::Bytes expected[] = {{}, {}, "gz"_view};
+  const View::Bytes expected[] = {{}, {}, "gz"_view, {}};
 
   const auto invalid = [&] { EXPECT(False); };
 
-  for (Count index = 0; index < 3; ++index) {
+  for (Count index = 0; index < Data::array_size(inputs); ++index) {
     const auto inspect = [&](const Filesystem::Path<>& path) {
       EXPECT_EQ(path.get_view().get_extension(), expected[index]);
     };

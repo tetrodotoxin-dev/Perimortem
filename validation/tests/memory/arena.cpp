@@ -5,6 +5,8 @@
 
 #include "toolchain/validation/test.hpp"
 
+#include "perimortem/memory/allocator/bibliotheca.hpp"
+
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Toolchain::Validation;
@@ -54,6 +56,23 @@ class ArenaValue {
  private:
   U32 value = 1;
 };
+
+VALIDATION_TEST(Arena, first_page) {
+  const Count initial = Allocator::Bibliotheca::allocated_memory();
+  Allocator::Arena arena;
+  const Count payload = Allocator::Arena::page_size - Allocator::Arena::arena_alignment;
+  auto first = arena.allocate(payload);
+  EXPECT_EQ(first.get_size(), payload);
+  auto empty = arena.allocate(0);
+  EXPECT(empty.is_empty());
+  EXPECT_EQ(empty.get_data(), first.get_data() + payload);
+  EXPECT_EQ(Allocator::Bibliotheca::allocated_memory() - initial, Allocator::Arena::page_size);
+
+  arena.reset();
+
+  auto reused = arena.allocate(payload);
+  EXPECT_EQ(reused.get_data(), first.get_data());
+}
 
 VALIDATION_TEST(Arena, reserve) {
   class RequiredValue {
