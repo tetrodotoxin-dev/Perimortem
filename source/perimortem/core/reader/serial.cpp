@@ -3,9 +3,12 @@
 
 #include "perimortem/core/reader/serial.hpp"
 
+#include "toolchain/compile/source_location.hpp"
+
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/diagnostics/message.hpp"
+#include "perimortem/core/diagnostics/source.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 
 using namespace Perimortem::Core;
@@ -15,28 +18,68 @@ constexpr auto stream_endian = Data::ByteOrder::Little;
 constexpr auto negate_flag = 0x10;
 constexpr auto blob_flag = 0x20;
 
-auto Reader::Serial::read() -> Value {
-  if (!has_content()) {
-    Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Serial read overran data buffer while reading type at byte location "_view
-                  << cursor << ". source_size="_view << source.get_size();
+enum class ReadFailure : U8 {
+  MissingType,
+  TruncatedValue,
+  InvalidEncodingSize,
+  MagnitudeOverflow,
+  NegativeBlobSize,
+  TruncatedBlob,
+};
 
-    cursor = Count(-1);
-    return Value();
+// Keep the message buffer out of the decoder's stack frame. Invalidate the
+// cursor before the message's destructor delivers it to the log sink.
+[[gnu::cold, clang::noinline]] static auto fail_read(
+    Reader::Serial& reader,
+    ReadFailure failure,
+    Count position,
+    U64 size = 0,
+    Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
+    -> Reader::Serial::Value {
+  Diagnostics::Message<128> message(Diagnostics::Log::Level::Error, Diagnostics::Source(location));
+  switch (failure) {
+  case ReadFailure::MissingType:
+    message << "Serial read overran data buffer while reading type at byte location "_view
+            << position << ". source_size="_view << reader.get_size();
+    break;
+  case ReadFailure::TruncatedValue:
+    message << "Serial read overran data buffer while reading value at byte location "_view
+            << position << ". source_size="_view << reader.get_size() << " encoded_size="_view
+            << size;
+    break;
+  case ReadFailure::InvalidEncodingSize:
+    message << "Serial read found invalid encoding size "_view << size << " at byte location "_view
+            << position << '.';
+    break;
+  case ReadFailure::MagnitudeOverflow:
+    message << "Serial magnitude exceeds the signed range at byte location "_view << position
+            << '.';
+    break;
+  case ReadFailure::NegativeBlobSize:
+    message << "Serial read found a negative blob size at byte location "_view << position << '.';
+    break;
+  case ReadFailure::TruncatedBlob:
+    message << "Serial read of blob sized "_view << size
+            << " bytes overran source buffer at location "_view << position << ". source_size="_view
+            << reader.get_size() << " blob_size="_view << size;
+    break;
+  }
+
+  reader.set_location(Count(-1));
+  return Reader::Serial::Value();
+}
+
+auto Reader::Serial::read() -> Value {
+  if (!has_content()) [[unlikely]] {
+    return fail_read(*this, ReadFailure::MissingType, cursor);
   }
 
   const Count field_start = cursor;
   auto data = source.get_data();
   auto byte_flag = data[cursor++];
   U8 encoded_size = byte_flag & 0xF;
-  if (cursor + encoded_size > source.get_size()) {
-    Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Serial read overran data buffer while reading value at byte location "_view
-                  << cursor << ". source_size="_view << source.get_size() << " encoded_size="_view
-                  << encoded_size;
-
-    cursor = Count(-1);
-    return Value();
+  if (cursor + encoded_size > source.get_size()) [[unlikely]] {
+    return fail_read(*this, ReadFailure::TruncatedValue, cursor, encoded_size);
   }
 
   U64 magnitude;
@@ -57,14 +100,8 @@ auto Reader::Serial::read() -> Value {
   case 8:
     magnitude = Data::read<stream_endian, U64>(data + cursor);
     break;
-  default: {
-    Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Serial read found invalid encoding size "_view << (encoded_size)
-                  << " at byte location "_view << cursor << "."_view;
-
-    cursor = Count(-1);
-    return Value();
-  }
+  default:
+    return fail_read(*this, ReadFailure::InvalidEncodingSize, cursor, encoded_size);
   }
 
   cursor += encoded_size;
@@ -73,12 +110,7 @@ auto Reader::Serial::read() -> Value {
   constexpr U64 signed_maximum = U64(-1) >> 1;
   const U64 limit = negative ? signed_maximum + 1 : signed_maximum;
   if (magnitude > limit) [[unlikely]] {
-    Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Serial magnitude exceeds the signed range at byte location "_view
-                  << field_start << '.';
-
-    cursor = Count(-1);
-    return Value();
+    return fail_read(*this, ReadFailure::MagnitudeOverflow, field_start);
   }
 
   // Reconstruct the original two's complement bits with unsigned subtraction.
@@ -95,25 +127,14 @@ auto Reader::Serial::read() -> Value {
     return Value(value);
   }
 
-  if (value < 0) {
-    Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Serial read found a negative blob size at byte location "_view << field_start
-                  << "."_view;
-
-    cursor = Count(-1);
-    return Value();
+  if (value < 0) [[unlikely]] {
+    return fail_read(*this, ReadFailure::NegativeBlobSize, field_start);
   }
 
   const Count blob_size = Count(value);
   const Count source_size = source.get_size();
   if (cursor > source_size || blob_size > source_size - cursor) [[unlikely]] {
-    Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Serial read of blob sized "_view << value
-                  << " bytes overran source buffer at location "_view << cursor
-                  << ". source_size="_view << source.get_size() << " blob_size="_view << value;
-
-    cursor = Count(-1);
-    return Value();
+    return fail_read(*this, ReadFailure::TruncatedBlob, cursor, U64(value));
   }
 
   // The returned View references bytes in the Serial source. Advance past that

@@ -3,6 +3,8 @@
 
 #include "perimortem/system/process/thread.hpp"
 
+#include "toolchain/compile/source_location.hpp"
+
 #ifdef TOOLCHAIN_WINDOWS
 
 #include <process.h>
@@ -30,6 +32,7 @@
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/diagnostics/message.hpp"
+#include "perimortem/core/diagnostics/source.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/writer/textual.hpp"
@@ -256,6 +259,38 @@ auto Process::Thread::start(View::Bytes name, Function& function, void* context)
   return Data::take(thread);
 }
 
+#ifdef TOOLCHAIN_WINDOWS
+
+[[gnu::cold, clang::noinline]] static auto log_close_failure(
+    Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
+    -> void {
+  const U32 close_error = GetLastError();
+  Diagnostics::Message<256> failure(Diagnostics::Log::Level::Error, Diagnostics::Source(location));
+  failure << "Process::Thread finished its callback but could not release "
+             "the native handle. Execution can continue, but the handle may "
+             "remain until process exit. error="_view
+          << close_error;
+}
+
+#endif
+
+// A failed wait can leave the callback running. Terminate before the caller
+// can reclaim its context. Keep the diagnostic buffer off the join stack.
+[[noreturn, gnu::cold, clang::noinline]] static auto fail_join(
+    S64 error,
+    Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
+    -> void {
+  Storage::Bytes<320> diagnostic;
+  Writer::Textual message(diagnostic);
+  message << "Process::Thread cannot guarantee its callback stopped after the "
+             "native join failed. Terminating before caller context can become "
+             "inaccessible. Check for native handle corruption or concurrent "
+             "join calls. error="_view
+          << error;
+  Diagnostics::Log::fatal(
+      diagnostic.slice(0, message.get_location()), Diagnostics::Source(location));
+}
+
 auto Process::Thread::join() -> void {
   if (!active) {
     return;
@@ -268,45 +303,27 @@ auto Process::Thread::join() -> void {
   // WaitForSingleObject and CloseHandle. No other operation interprets it.
   HANDLE native_thread = Data::bit_cast<HANDLE>(handle);
   const auto waited = WaitForSingleObject(native_thread, INFINITE);
-  const Bool joined = waited == WAIT_OBJECT_0;
-  if (joined) {
-    const Bool closed = CloseHandle(native_thread);
-    if (!closed) [[unlikely]] {
-      const U32 close_error = GetLastError();
-      Diagnostics::Message<256> failure(Diagnostics::Log::Level::Error);
-      failure << "Process::Thread finished its callback but could not release "
-                 "the native handle. Execution can continue, but the handle may "
-                 "remain until process exit. error="_view
-              << close_error;
-    }
+  if (waited != WAIT_OBJECT_0) [[unlikely]] {
+    const U32 error = waited == WAIT_FAILED ? GetLastError() : waited;
+    fail_join(error);
   }
 
-  const U64 join_error = waited == WAIT_FAILED ? GetLastError() : U64(waited);
+  const Bool closed = CloseHandle(native_thread);
+  if (!closed) [[unlikely]] {
+    log_close_failure();
+  }
 
 #else
 
   pthread_t native_thread;
   Data::copy(Data::cast<U8>(&native_thread), Data::cast<const U8>(&handle), sizeof(native_thread));
 
-  const S32 join_error = pthread_join(native_thread, nullptr);
-  const Bool joined = join_error == 0;
+  const S32 error = pthread_join(native_thread, nullptr);
+  if (error != 0) [[unlikely]] {
+    fail_join(error);
+  }
 
 #endif
-
-  // A failed wait leaves callback execution and caller context lifetime
-  // unresolved. Returning would allow destruction to make that context
-  // inaccessible while the native thread may still use it, so Thread cannot
-  // publish a recoverable state.
-  if (!joined) {
-    Storage::Bytes<320> diagnostic;
-    Writer::Textual message(diagnostic);
-    message << "Process::Thread cannot guarantee its callback stopped after the "
-               "native join failed. Terminating before caller context can become "
-               "inaccessible. Check for native handle corruption or concurrent "
-               "join calls. error="_view
-            << join_error;
-    Diagnostics::Log::fatal(diagnostic.slice(0, message.get_location()));
-  }
 
   handle = 0;
   active = False;
