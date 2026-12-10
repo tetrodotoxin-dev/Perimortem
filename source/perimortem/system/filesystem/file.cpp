@@ -9,13 +9,15 @@
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/diagnostics/message.hpp"
+#include "perimortem/memory/allocator/limits.hpp"
 #include "perimortem/memory/managed/bytes.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Perimortem::System;
 
-static constexpr Count max_read_size = Count(1) << 36;
+static constexpr Count arena_read_limit =
+    Allocator::largest_block_size - Allocator::Arena::arena_alignment;
 
 static auto describe_failure(
     Diagnostics::Message<768>& warning,
@@ -42,10 +44,10 @@ static auto log_failure(
   warning << " errno="_view << error;
 }
 
-static auto log_size_limit(Filesystem::View::Path path, S64 measured) -> void {
+static auto log_size_limit(Filesystem::View::Path path, S64 measured, Count limit) -> void {
   Diagnostics::Message<768> warning(Diagnostics::Log::Level::Warning);
   describe_failure(warning, path, "read"_view, "size"_view);
-  warning << " value="_view << measured << " limit="_view << max_read_size;
+  warning << " value="_view << measured << " limit="_view << limit;
 }
 
 static auto log_transfer_failure(
@@ -103,7 +105,7 @@ static auto close_file(
   return closed == 0;
 }
 
-static auto read_size(FILE* file, Filesystem::View::Path path, Count& size) -> Bool {
+static auto read_size(FILE* file, Filesystem::View::Path path, Count limit, Count& size) -> Bool {
   // Size and content come from the same opened stream. A separate Entry query
   // could observe a replacement at this path while this stream still reads
   // the previous file. This still permits concurrent changes to that file.
@@ -129,8 +131,8 @@ static auto read_size(FILE* file, Filesystem::View::Path path, Count& size) -> B
     return False;
   }
 
-  if (Count(measured) > max_read_size) [[unlikely]] {
-    log_size_limit(path, measured);
+  if (Count(measured) > limit) [[unlikely]] {
+    log_size_limit(path, measured, limit);
     return False;
   }
 
@@ -173,7 +175,7 @@ auto Filesystem::File::read(View::Path path) -> Storage::Option<Global::Bytes> {
   }
 
   Count size = 0;
-  const Bool sized = read_size(file, path, size);
+  const Bool sized = read_size(file, path, Allocator::largest_block_size, size);
   if (!sized) {
     close_file(file, path, "read"_view);
     return {};
@@ -200,7 +202,7 @@ auto Filesystem::File::read(Allocator::Arena& arena, View::Path path)
   }
 
   Count size = 0;
-  const Bool sized = read_size(file, path, size);
+  const Bool sized = read_size(file, path, arena_read_limit, size);
   if (!sized) {
     close_file(file, path, "read"_view);
     return {};

@@ -205,7 +205,7 @@ static auto resize_sparse(Filesystem::View::Path path, Count size) -> Bool {
     return False;
   }
 
-  // FSCTL_SET_SPARSE lets this test extend the file without reserving 64 GB.
+  // FSCTL_SET_SPARSE lets this test extend the file without reserving disk space for its contents.
   U8 enabled = 1;
   DWORD returned = 0;
   const Bool sparse =
@@ -238,13 +238,32 @@ VALIDATION_TEST(SystemFile, limit) {
     auto file = directory;
     ASSERT(file.append("large"_view));
     ASSERT(Filesystem::File::write({}, file));
-    if (!resize_sparse(file, (Count(1) << 36) + 1)) {
+    constexpr Count first_oversize = (Count(1) << 35) + 1;
+    if (!resize_sparse(file, first_oversize)) {
       SKIP("The host cannot create the sparse size-limit fixture."_view);
     }
 
     EXPECT_NOT(Filesystem::File::read(file));
-    EXPECT(Log::warning_contains("stage=size value="_view));
-    EXPECT(Log::warning_contains("limit=68719476736"_view));
+    EXPECT(Log::warning_contains("stage=size value=34359738369 limit=34359738368"_view));
+  };
+
+  with_directory(exercise, result);
+}
+
+VALIDATION_TEST(SystemFile, arena_limit) {
+  const auto exercise = [&](const Filesystem::Path<>& directory) {
+    auto file = directory;
+    ASSERT(file.append("large"_view));
+    ASSERT(Filesystem::File::write({}, file));
+    constexpr Count block_size = Count(1) << 35;
+    constexpr Count first_oversize = block_size - Allocator::Arena::arena_alignment + 1;
+    if (!resize_sparse(file, first_oversize)) {
+      SKIP("The host cannot create the sparse size-limit fixture."_view);
+    }
+
+    Allocator::Arena arena;
+    EXPECT_NOT(Filesystem::File::read(arena, file));
+    EXPECT(Log::warning_contains("stage=size value=34359738361 limit=34359738360"_view));
   };
 
   with_directory(exercise, result);

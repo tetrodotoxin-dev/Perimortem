@@ -27,6 +27,7 @@
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/math/scalar.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/allocator/limits.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -38,9 +39,7 @@ constexpr auto log2_pre_shift(U64 value) -> U64 {
   return 64 - __builtin_clzg(value - 1, S32(sizeof(U64) * 8));
 }
 
-// If Count is 64 bits then limit us to some level below the 256 TB limits.
-// The upper radix is exclusive so the largest block holds 32 GiB.
-static constexpr U8 max_radix = sizeof(Count) * 8 > 32 ? 36 : sizeof(Count) * 8;
+static constexpr Count max_radix = Allocator::largest_block_radix + 1;
 static constexpr U8 min_radix = log2_pre_shift(64);
 static constexpr Count min_size = (1 << min_radix);
 static constexpr Count radix_range = max_radix - min_radix;

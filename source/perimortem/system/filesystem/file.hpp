@@ -17,13 +17,15 @@ namespace Perimortem::System::Filesystem {
 class File {
  public:
   // Reads the opened file into a new Global Bytes allocation.
-  // Reads require a seekable stream and are limited to 64 GB. A shorter
-  // transfer fails and later growth is not included.
+  // Reads require a seekable stream and use the platform's largest Bibliotheca
+  // block as the size limit. A shorter transfer fails and later growth is
+  // left unread.
   static EXPORTED(PERIMORTEM) auto read(View::Path path)
       -> Core::Storage::Option<Memory::Global::Bytes>;
 
   // Reads into the caller Arena and returns a View to the allocated bytes.
   // Stream sizing, transfer and closure follow the Global Bytes overload.
+  // The file must fit in one Arena allocation after reserving its page link.
   static EXPORTED(PERIMORTEM) auto read(Memory::Allocator::Arena& arena, View::Path path)
       -> Core::Storage::Option<Core::View::Bytes>;
 
@@ -36,8 +38,8 @@ class File {
   // replacement. A read failure leaves the destination untouched. A write
   // failure may leave partial destination content, as write documents. Copying
   // the same location is valid because source bytes are retained through the
-  // write. Metadata is not copied. The read uses the stream and size
-  // limits of File::read and retains its temporary allocation until return.
+  // write. Metadata is not copied. Copy uses the Arena read overload and
+  // retains its temporary allocation until return.
   static EXPORTED(PERIMORTEM) auto copy(View::Path source, View::Path destination) -> Bool;
 
   // Delegates removal to the host without preclassifying the selected
