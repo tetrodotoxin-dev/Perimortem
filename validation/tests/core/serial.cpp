@@ -56,16 +56,38 @@ VALIDATION_TEST(CoreSerialReader, negative_values) {
   EXPECT_EQ(reader.get_location(), reader.get_size());
 }
 
-VALIDATION_TEST(CoreSerialReader, negative_boundaries) {
+VALIDATION_TEST(CoreSerialReader, signed_boundaries) {
+  constexpr S64 maximum = 9223372036854775807LL;
   constexpr S64 minimum = -9223372036854775807LL - 1;
-  Storage::Bytes<11> buffer =
+  Storage::Bytes<20> buffer =
+      "\x08\xFF\xFF\xFF\xFF\xFF\xFF\xFF\x7F"
       "\x11\x01"
       "\x18\x00\x00\x00\x00\x00\x00\x00\x80"_view;
   Reader::Serial reader(buffer);
 
+  EXPECT_EQ(reader.read_value(), maximum);
   EXPECT_EQ(reader.read_value(), -1);
   EXPECT_EQ(reader.read_value(), minimum);
   EXPECT_EQ(reader.get_location(), reader.get_size());
+}
+
+VALIDATION_TEST(CoreSerialReader, magnitude_overflow) {
+  constexpr View::Bytes malformed[] = {
+    "\x08\x00\x00\x00\x00\x00\x00\x00\x80"_view,
+    "\x18\x01\x00\x00\x00\x00\x00\x00\x80"_view,
+    "\x38\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\x2A"_view,
+  };
+
+  for (const auto source : malformed) {
+    Reader::Serial reader(source);
+    auto value = reader.read();
+
+    EXPECT_EQ(value.get_value(), S64(0));
+    EXPECT(value.get_view().is_empty());
+    EXPECT_EQ(reader.get_location(), Count(-1));
+  }
+
+  EXPECT(Log::error_contains("Serial magnitude exceeds the signed range at byte location 0."_view));
 }
 
 VALIDATION_TEST(CoreSerialReader, small_blobs) {

@@ -69,10 +69,22 @@ auto Reader::Serial::read() -> Value {
 
   cursor += encoded_size;
 
+  const Bool negative = (byte_flag & negate_flag) != 0;
+  constexpr U64 signed_maximum = U64(-1) >> 1;
+  const U64 limit = negative ? signed_maximum + 1 : signed_maximum;
+  if (magnitude > limit) [[unlikely]] {
+    Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
+    error_message << "Serial magnitude exceeds the signed range at byte location "_view
+                  << field_start << '.';
+
+    cursor = Count(-1);
+    return Value();
+  }
+
   // Reconstruct the original two's complement bits with unsigned subtraction.
   // This restores the minimum S64 without signed overflow.
   U64 signed_bits = magnitude;
-  if (byte_flag & negate_flag) {
+  if (negative) {
     signed_bits = U64(0) - magnitude;
   }
 
