@@ -14,8 +14,9 @@ namespace Perimortem::System::Process {
 // release it. A rejected release logs an error and leaves final module cleanup
 // to the process rather than aborting otherwise valid execution.
 //
-// A symbol address remains valid while its Library lives. The caller converts
-// that address to the function or data type declared by the loaded interface.
+// A symbol address remains valid while a Library keeps its module loaded. A
+// move transfers that ownership to the destination. The caller converts the
+// address to the function or data type declared by the loaded interface.
 // Failure text owns its bytes in the calling thread. The Result releases that
 // storage when it is replaced or destroyed.
 class Library {
@@ -30,6 +31,8 @@ class Library {
   auto operator=(const Library&) -> Library& = delete;
   EXPORTED(PERIMORTEM) ~Library();
 
+  // Looks up a symbol in the loaded module. A missing symbol or a Library
+  // whose handle has moved returns owned error text.
   EXPORTED(PERIMORTEM) auto symbol(Core::View::Bytes name) const
       -> Core::Storage::Result<void*, Memory::Thread::Bytes>;
 

@@ -79,6 +79,9 @@ VALIDATION_TEST(SystemPath, storage) {
     Filesystem::Path<> moved(Data::take(copied));
     EXPECT_EQ(moved, source);
 
+    copied = source;
+    EXPECT_EQ(copied, source);
+
     Filesystem::Path<Thread::Bytes> threaded(source);
     EXPECT_EQ(threaded, source);
 

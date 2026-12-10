@@ -28,6 +28,9 @@ namespace Perimortem::System::Filesystem {
 // Paths own the full native location. Their Views expose inspection and encode
 // the longest matching anchor into caller supplied storage.
 //
+// Moving a Path can leave the source without a location. Assign it a valid Path
+// before using the source for filesystem operations, comparison or conversion to a View.
+//
 // Anchors are only captured once on first use. Each anchor is stored as UTF-8
 // and uses 512 bytes including its terminator. Anchored paths larger than the
 // available storage are marked as unavailable.

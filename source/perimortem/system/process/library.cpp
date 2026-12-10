@@ -127,6 +127,10 @@ auto Process::Library::open(Filesystem::View::Path path)
 
 auto Process::Library::symbol(Perimortem::Core::View::Bytes name) const
     -> Storage::Result<void*, Thread::Bytes> {
+  if (!handle) [[unlikely]] {
+    return Thread::Bytes("Library has no module handle."_view);
+  }
+
   Thread::Bytes terminated(name);
   terminated.append(0);
 

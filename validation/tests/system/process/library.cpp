@@ -70,6 +70,12 @@ VALIDATION_TEST(SystemProcessLibrary, symbol_and_move_lifetime) {
 
     const auto unexpected = [&](void*) { EXPECT(False); };
 
+    const auto empty = [&](const Thread::Bytes& error) {
+      EXPECT_EQ(error.get_view(), "Library has no module handle."_view);
+    };
+
+    library.symbol(host_symbol).visit(unexpected, empty);
+
     const auto missing = [&](const Thread::Bytes& error) { EXPECT_NOT(error.is_empty()); };
 
     moved.symbol("perimortem_validation_missing_symbol"_view).visit(unexpected, missing);
