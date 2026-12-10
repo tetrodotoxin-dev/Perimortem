@@ -3,8 +3,9 @@
 
 #include "perimortem/serialization/formats/uuid.hpp"
 
-#include "perimortem/core/view/null_terminated.hpp"
 #include "toolchain/validation/test.hpp"
+
+#include "perimortem/core/view/null_terminated.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Serialization;

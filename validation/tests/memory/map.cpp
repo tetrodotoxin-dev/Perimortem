@@ -3,6 +3,8 @@
 
 #include "perimortem/memory/thread/map.hpp"
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
@@ -12,7 +14,6 @@
 #include "perimortem/memory/managed/map.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/process/thread.hpp"
-#include "toolchain/validation/test.hpp"
 #include "validation/tests/memory/arena_retained_value.hpp"
 #include "validation/tests/memory/global_allocation_value.hpp"
 #include "validation/tests/memory/probe_key.hpp"
@@ -183,12 +184,12 @@ static auto check_map_contract(
   EXPECT_EQ(capacity_values.get_capacity(), capacity);
 
   for (Count key = 0; key < capacity; key++) {
-    EXPECT(capacity_values.insert(key, key));
+    EXPECT(capacity_values.insert(S32(key), S32(key)));
   }
 
   EXPECT_EQ(capacity_values.get_size(), capacity);
   EXPECT_EQ(capacity_values.get_capacity(), capacity);
-  EXPECT(capacity_values.insert(capacity, capacity));
+  EXPECT(capacity_values.insert(S32(capacity), S32(capacity)));
   EXPECT(capacity_values.get_capacity() > capacity);
 
   auto move_values = create_move_values(0);
@@ -450,7 +451,7 @@ VALIDATION_TEST(ThreadMap, duplicate_empty_keys) {
   Count i = 0;
   while (i < 1000) {
     i++;
-    empty_map.find_or_create(Thread::Bytes()) = i;
+    empty_map.find_or_create(Thread::Bytes()) = S32(i);
   }
 
   EXPECT_EQ(empty_map.get_size(), 1);
@@ -466,7 +467,7 @@ VALIDATION_TEST(ThreadMap, key_construction) {
   {
     Thread::Map<TrackedValue, S32> custom_map;
     for (Count i = 0; i < 100; i++) {
-      custom_map.insert(TrackedValue(i, counts), i);
+      custom_map.insert(TrackedValue(i, counts), S32(i));
     }
 
     EXPECT_EQ(custom_map.get_size(), 100);
@@ -486,7 +487,7 @@ VALIDATION_TEST(ThreadMap, value_construction) {
   {
     Thread::Map<S32, TrackedValue> custom_map;
     for (Count i = 0; i < 100; i++) {
-      custom_map.insert(i, TrackedValue(i, counts));
+      custom_map.insert(S32(i), TrackedValue(i, counts));
     }
 
     EXPECT_EQ(custom_map.get_size(), 100);
@@ -494,7 +495,7 @@ VALIDATION_TEST(ThreadMap, value_construction) {
       auto visitor = [&](const TrackedValue& value) { ASSERT(value == TrackedValue(i, counts)); };
 
       expect_selected(
-          custom_map[i], visitor,
+          custom_map[S32(i)], visitor,
 
           result);
     }
@@ -761,7 +762,7 @@ VALIDATION_TEST(ThreadMap, leak_test) {
   {
     Thread::Map<S32, S32> large_map;
     for (Count i = 0; i < 1000; i++) {
-      large_map.insert(i, i + 2);
+      large_map.insert(S32(i), S32(i + 2));
     }
   }
 

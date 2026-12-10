@@ -3,9 +3,10 @@
 
 #pragma once
 
+#include "toolchain/toolchain.hpp"
+
 #include "perimortem/core/identity/uuid.hpp"
 #include "perimortem/core/storage/bytes.hpp"
-#include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Serialization::Formats {
 

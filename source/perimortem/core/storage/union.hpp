@@ -3,9 +3,10 @@
 
 #pragma once
 
+#include "toolchain/memory/lifetime.hpp"
+
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/storage/option.hpp"
-#include "toolchain/memory/lifetime.hpp"
 
 namespace Perimortem::Core::Storage {
 
@@ -128,7 +129,8 @@ class Union {
   constexpr static auto visit_active(Self& self, Visitor& visitor) -> decltype(auto) {
     if constexpr (sizeof...(Rest) == 0) {
 
-      // Excluding the earlier alternatives leaves this type selected by the tag.
+      // The final alternative must match because construction only stores tags
+      // belonging to this Union's declared types.
       return visitor(self.template active<value_type>());
     } else {
       if (self.tag == type_tag<value_type>()) {

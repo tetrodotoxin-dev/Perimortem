@@ -59,10 +59,12 @@ constexpr auto write_value(Access::Bytes target, Count& cursor, S64 value, U8 fl
     data[cursor] = U8(magnitude);
     break;
   case 2:
-    Data::copy(data + cursor, Data::ensure_endian<native_endian, stream_endian, U16>(magnitude));
+    Data::copy(
+        data + cursor, Data::ensure_endian<native_endian, stream_endian, U16>(U16(magnitude)));
     break;
   case 4:
-    Data::copy(data + cursor, Data::ensure_endian<native_endian, stream_endian, U32>(magnitude));
+    Data::copy(
+        data + cursor, Data::ensure_endian<native_endian, stream_endian, U32>(U32(magnitude)));
     break;
   case 8:
     Data::copy(data + cursor, Data::ensure_endian<native_endian, stream_endian, U64>(magnitude));

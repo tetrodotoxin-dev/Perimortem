@@ -3,6 +3,8 @@
 
 #include "perimortem/serialization/encodings/base64.hpp"
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/access/vector.hpp"
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/storage/bytes.hpp"
@@ -10,7 +12,6 @@
 #include "perimortem/core/view/vector.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
-#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;

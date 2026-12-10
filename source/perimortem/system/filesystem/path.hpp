@@ -43,16 +43,6 @@ namespace Perimortem::System::Filesystem {
 template <typename bytes_type = Memory::Global::Bytes>
 class Path {
  public:
-#ifdef TOOLCHAIN_WINDOWS
-
-  static constexpr U8 native_separator = '\\';
-
-#else
-
-  static constexpr U8 native_separator = '/';
-
-#endif
-
   // Each table index selects the same captured anchor for every Bytes type.
   static constexpr Core::Storage::Pair<Core::View::Bytes, U8> anchor_prefixes[] = {
     {"[root]:"_view, 0}, {"[temp]:"_view, 1}, {"[home]:"_view, 2},

@@ -28,6 +28,20 @@
 
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
+
+// Local separators keep Path's public headers independent of host spelling.
+// Keep this value aligned with `view/path.cpp`.
+
+#ifdef TOOLCHAIN_WINDOWS
+
+static constexpr U8 native_separator = '\\';
+
+#else
+
+static constexpr U8 native_separator = '/';
+
+#endif
+
 using namespace Perimortem::Serialization;
 
 static constexpr auto is_separator(U8 value) -> Bool {
@@ -118,8 +132,7 @@ static auto save_anchor(Perimortem::Core::View::Bytes source, Storage::Bytes<512
   }
 
   for (Count index = 0; index < size; ++index) {
-    output[prefix_size + index] =
-        is_separator(source[index]) ? Filesystem::Path<>::native_separator : source[index];
+    output[prefix_size + index] = is_separator(source[index]) ? native_separator : source[index];
   }
 
   output[prefix_size + size] = 0;
@@ -162,7 +175,7 @@ static auto save_anchor(Perimortem::Core::View::Bytes source, Storage::Bytes<512
 
 static auto get_directory(Perimortem::Core::View::Bytes source) -> Perimortem::Core::View::Bytes {
   for (Count index = source.get_size(); index > 0; --index) {
-    if (source[index - 1] == Filesystem::Path<>::native_separator) {
+    if (source[index - 1] == native_separator) {
       const Bool root = index == 1 || (index == 3 && source[1] == ':');
       return source.slice(0, root ? index : index - 1);
     }
@@ -401,8 +414,7 @@ auto perimortem_filesystem_path_write(
   }
 
   const Count suffix_size = suffix.get_size();
-  const Bool separator =
-      suffix_size != 0 && root[root_size - 1] != Filesystem::Path<>::native_separator;
+  const Bool separator = suffix_size != 0 && root[root_size - 1] != native_separator;
   const Count start = root_size + (separator ? Count(1) : Count(0));
   if (suffix_size >= capacity - start) {
     return {};
@@ -418,12 +430,12 @@ auto perimortem_filesystem_path_write(
   }
 
   if (separator) {
-    data[root_size] = Filesystem::Path<>::native_separator;
+    data[root_size] = native_separator;
   }
 
   for (Count index = 0; index < suffix_size; ++index) {
     const U8 byte = suffix[index];
-    data[start + index] = is_separator(byte) ? Filesystem::Path<>::native_separator : byte;
+    data[start + index] = is_separator(byte) ? native_separator : byte;
   }
 
   data[start + suffix_size] = 0;
@@ -442,7 +454,7 @@ static auto get_parent_size(Perimortem::Core::View::Bytes location, Count layers
 
   while (size > root_size && layers > 0) {
     --size;
-    if (location[size] == Filesystem::Path<>::native_separator) {
+    if (location[size] == native_separator) {
       --layers;
     }
   }

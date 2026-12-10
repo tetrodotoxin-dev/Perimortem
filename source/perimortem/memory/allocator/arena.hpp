@@ -3,11 +3,12 @@
 
 #pragma once
 
+#include "toolchain/memory/lifetime.hpp"
+
 #include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/access/vector.hpp"
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/bytes.hpp"
-#include "toolchain/memory/lifetime.hpp"
 
 namespace Perimortem::Memory::Allocator {
 

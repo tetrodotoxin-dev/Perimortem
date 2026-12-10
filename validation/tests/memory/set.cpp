@@ -3,6 +3,8 @@
 
 #include "perimortem/memory/thread/set.hpp"
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/algorithm/hash.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
@@ -12,7 +14,6 @@
 #include "perimortem/memory/managed/set.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/process/thread.hpp"
-#include "toolchain/validation/test.hpp"
 #include "validation/tests/memory/arena_retained_value.hpp"
 #include "validation/tests/memory/global_allocation_value.hpp"
 #include "validation/tests/memory/probe_key.hpp"
@@ -133,12 +134,12 @@ static auto check_set_contract(
   EXPECT_EQ(capacity_values.get_capacity(), capacity);
 
   for (Count key = 0; key < capacity; key++) {
-    EXPECT(capacity_values.insert(key));
+    EXPECT(capacity_values.insert(S32(key)));
   }
 
   EXPECT_EQ(capacity_values.get_size(), capacity);
   EXPECT_EQ(capacity_values.get_capacity(), capacity);
-  EXPECT(capacity_values.insert(capacity));
+  EXPECT(capacity_values.insert(S32(capacity)));
   EXPECT(capacity_values.get_capacity() > capacity);
 
   auto move_values = create_move_values(0);
@@ -439,7 +440,7 @@ VALIDATION_TEST(ThreadSet, leak_test) {
   {
     Thread::Set<S32> large_set;
     for (Count i = 0; i < 1000; i++) {
-      large_set.insert(i);
+      large_set.insert(S32(i));
     }
   }
 

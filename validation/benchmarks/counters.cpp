@@ -1,8 +1,9 @@
 // Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
-#include "perimortem/memory/allocator/bibliotheca.hpp"
 #include "toolchain/validation/benchmark.hpp"
+
+#include "perimortem/memory/allocator/bibliotheca.hpp"
 
 using namespace Perimortem::Memory;
 using namespace Toolchain::Validation;

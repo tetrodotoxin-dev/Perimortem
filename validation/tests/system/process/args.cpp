@@ -3,6 +3,8 @@
 
 #include "perimortem/system/process/args.hpp"
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/algorithm/search.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/storage/bytes.hpp"
@@ -10,7 +12,6 @@
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
 #include "perimortem/memory/managed/map.hpp"
-#include "toolchain/validation/test.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;

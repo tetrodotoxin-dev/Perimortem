@@ -68,7 +68,7 @@ static auto write_file_label(Writer::Textual& writer, View::Bytes name) -> void 
 
 static auto write_message(FILE* output, View::Bytes message) -> void {
   message = normalize_message(message);
-  fwrite(message.get_data(), 1, message.get_size(), output);
+  fwrite(message.get_data(), 1, CppSize(message.get_size()), output);
   if (message[message.get_size() - 1] != '\n') {
     constexpr char newline = '\n';
     fwrite(&newline, 1, 1, output);
@@ -98,7 +98,7 @@ class ThreadWriter {
       return False;
     }
 
-    fwrite(header.get_data(), 1, header.get_size(), file);
+    fwrite(header.get_data(), 1, CppSize(header.get_size()), file);
     write_message(file, message);
     return True;
   }
@@ -280,8 +280,8 @@ auto Diagnostics::Log::color_sink(Level level, View::Bytes message, const Source
 
   Synchronization::Mutex::Lock lock(output_mutex);
   FILE* stream = (level >= Level::Error) ? stderr : stdout;
-  fwrite(color.get_data(), 1, color.get_size(), stream);
-  fwrite(header.get_data(), 1, header.get_size(), stream);
+  fwrite(color.get_data(), 1, CppSize(color.get_size()), stream);
+  fwrite(header.get_data(), 1, CppSize(header.get_size()), stream);
   write_message(stream, message);
   fwrite(reset.get_data(), 1, reset.get_size(), stream);
   fflush(stream);
@@ -293,7 +293,7 @@ auto Diagnostics::Log::stderr_sink(Level level, View::Bytes message, const Sourc
   const View::Bytes header = generate_header(level, location, header_buffer);
 
   Synchronization::Mutex::Lock lock(output_mutex);
-  fwrite(header.get_data(), 1, header.get_size(), stderr);
+  fwrite(header.get_data(), 1, CppSize(header.get_size()), stderr);
   write_message(stderr, message);
   fflush(stderr);
 }

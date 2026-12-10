@@ -3,8 +3,9 @@
 
 #include "perimortem/core/storage/union.hpp"
 
-#include "perimortem/core/view/null_terminated.hpp"
 #include "toolchain/validation/test.hpp"
+
+#include "perimortem/core/view/null_terminated.hpp"
 #include "validation/tests/move_only_value.hpp"
 
 using namespace Perimortem::Core;

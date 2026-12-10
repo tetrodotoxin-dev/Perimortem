@@ -3,6 +3,9 @@
 
 #include "perimortem/memory/thread/map.hpp"
 
+#include "toolchain/toolchain.hpp"
+#include "toolchain/validation/benchmark.hpp"
+
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/pair.hpp"
@@ -11,8 +14,6 @@
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/view/vector.hpp"
 #include "perimortem/system/random.hpp"
-#include "toolchain/toolchain.hpp"
-#include "toolchain/validation/benchmark.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -49,7 +50,7 @@ static auto map_test() -> void {
     local_map.insert(lookup_keys[i], S32(i));
   }
 
-  S32 accumulator = local_map.get_size();
+  S32 accumulator = S32(local_map.get_size());
   if constexpr (lookup) {
     Benchmark::start_time();
     accumulator = 0;
@@ -226,12 +227,12 @@ template <Count values, Count mask>
 static auto keyword_test() -> void {
   Thread::Map<View::Bytes, S32> local_map(keyword_count);
   for (Count i = 0; i < keyword_count; i++) {
-    local_map.insert(keyword_source[i].key, keyword_source[i].value);
+    local_map.insert(keyword_source[i].key, S32(keyword_source[i].value));
   }
 
   create_scramble(mask);
 
-  S32 accumulator = local_map.get_size();
+  S32 accumulator = S32(local_map.get_size());
 
   Benchmark::start_time();
   for (Count i = 0; i < values; i++) {
@@ -256,7 +257,7 @@ static auto keyword_table() -> void {
   Benchmark::start_time();
   for (Count i = 0; i < values; i++) {
     auto value = Storage::Table<Count, keyword_source>::find(*lookup_scramble[i]);
-    auto reference_visitor = [](S32 selected) { return selected; };
+    auto reference_visitor = [](Count selected) { return S32(selected); };
 
     auto none_visitor = [] { return S32(-1); };
 

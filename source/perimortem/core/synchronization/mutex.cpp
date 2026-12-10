@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #include "perimortem/core/synchronization/mutex.hpp"
@@ -7,10 +7,14 @@
 #include <stdlib.h>
 
 #ifdef TOOLCHAIN_WINDOWS
+
 #include <sdkddkver.h>
 #include <synchapi.h>
+
 #else
+
 #include <pthread.h>
+
 #endif
 
 #include "toolchain/memory/lifetime.hpp"
@@ -19,25 +23,6 @@
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Memory;
-
-#ifdef TOOLCHAIN_WINDOWS
-
-using NativeMutex = SRWLOCK;
-
-#else
-
-using NativeMutex = pthread_mutex_t;
-
-#endif
-
-static_assert(sizeof(NativeMutex) <= 64, "native mutex exceeds opaque storage");
-static_assert(
-    alignof(NativeMutex) <= 16,
-    "native mutex exceeds opaque alignment");
-
-static auto get_native(U8* implementation) -> NativeMutex& {
-  return *Data::cast<NativeMutex>(implementation);
-}
 
 // Diagnostics::Log uses Mutex to serialize shared sinks. A native mutex failure
 // cannot reenter Log without depending on the failed synchronization path, so
@@ -49,6 +34,85 @@ static auto get_native(U8* implementation) -> NativeMutex& {
   abort();
 }
 
+// NativeMutex owns the host primitive behind Mutex's fixed storage.
+// Its complete lifetime stays here so the SDK needs no host declarations.
+class NativeMutex {
+ public:
+  NativeMutex() {
+
+#ifdef TOOLCHAIN_WINDOWS
+
+    InitializeSRWLock(&native);
+
+#else
+
+    if (pthread_mutex_init(&native, nullptr) != 0) {
+      native_failure("Core::Synchronization::Mutex could not initialize its native mutex.");
+    }
+
+#endif
+  }
+
+  ~NativeMutex() {
+
+#ifndef TOOLCHAIN_WINDOWS
+
+    if (pthread_mutex_destroy(&native) != 0) {
+      native_failure("Core::Synchronization::Mutex was destroyed while still in use.");
+    }
+
+#endif
+  }
+
+  auto lock() -> void {
+
+#ifdef TOOLCHAIN_WINDOWS
+
+    AcquireSRWLockExclusive(&native);
+
+#else
+
+    if (pthread_mutex_lock(&native) != 0) {
+      native_failure("Core::Synchronization::Mutex could not acquire its native mutex.");
+    }
+
+#endif
+  }
+
+  auto unlock() -> void {
+
+#ifdef TOOLCHAIN_WINDOWS
+
+    ReleaseSRWLockExclusive(&native);
+
+#else
+
+    if (pthread_mutex_unlock(&native) != 0) {
+      native_failure("Core::Synchronization::Mutex could not release its native mutex.");
+    }
+
+#endif
+  }
+
+ private:
+#ifdef TOOLCHAIN_WINDOWS
+
+  SRWLOCK native;
+
+#else
+
+  pthread_mutex_t native;
+
+#endif
+};
+
+static_assert(sizeof(NativeMutex) <= 64, "native mutex exceeds opaque storage");
+static_assert(alignof(NativeMutex) <= 16, "native mutex exceeds opaque alignment");
+
+static auto get_native(U8* implementation) -> NativeMutex& {
+  return *Data::cast<NativeMutex>(implementation);
+}
+
 Synchronization::Mutex::Lock::Lock(Mutex& mutex) : mutex(mutex) {
   mutex.lock();
 }
@@ -58,68 +122,17 @@ Synchronization::Mutex::Lock::~Lock() {
 }
 
 Synchronization::Mutex::Mutex() {
-  auto& native = Lifetime::construct<NativeMutex>(implementation);
-
-#ifdef TOOLCHAIN_WINDOWS
-
-  InitializeSRWLock(&native);
-
-#else
-
-  if (pthread_mutex_init(&native, nullptr) != 0) {
-    native.~NativeMutex();
-    native_failure(
-        "Core::Synchronization::Mutex could not initialize its native mutex.");
-  }
-
-#endif
+  Lifetime::construct<NativeMutex>(implementation);
 }
 
 Synchronization::Mutex::~Mutex() {
-  auto& native = get_native(implementation);
-
-#ifndef TOOLCHAIN_WINDOWS
-
-  if (pthread_mutex_destroy(&native) != 0) {
-    native_failure(
-        "Core::Synchronization::Mutex was destroyed while still in use.");
-  }
-
-#endif
-
-  native.~NativeMutex();
+  get_native(implementation).~NativeMutex();
 }
 
 auto Synchronization::Mutex::lock() -> void {
-  auto& native = get_native(implementation);
-
-#ifdef TOOLCHAIN_WINDOWS
-
-  AcquireSRWLockExclusive(&native);
-
-#else
-
-  if (pthread_mutex_lock(&native) != 0) {
-    native_failure(
-        "Core::Synchronization::Mutex could not acquire its native mutex.");
-  }
-
-#endif
+  get_native(implementation).lock();
 }
 
 auto Synchronization::Mutex::unlock() -> void {
-  auto& native = get_native(implementation);
-
-#ifdef TOOLCHAIN_WINDOWS
-
-  ReleaseSRWLockExclusive(&native);
-
-#else
-
-  if (pthread_mutex_unlock(&native) != 0) {
-    native_failure(
-        "Core::Synchronization::Mutex could not release its native mutex.");
-  }
-
-#endif
+  get_native(implementation).unlock();
 }

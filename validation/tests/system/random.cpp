@@ -5,8 +5,9 @@
 
 #include <time.h>
 
-#include "perimortem/core/view/null_terminated.hpp"
 #include "toolchain/validation/test.hpp"
+
+#include "perimortem/core/view/null_terminated.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;

@@ -3,8 +3,9 @@
 
 #pragma once
 
-#include "perimortem/core/identity/uuid.h"
 #include "toolchain/toolchain.hpp"
+
+#include "perimortem/core/identity/uuid.h"
 
 namespace Perimortem::Core::Identity {
 

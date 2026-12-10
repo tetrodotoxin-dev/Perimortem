@@ -62,7 +62,7 @@ class Huffman {
     U32 canonical_code = 0;
     for (Count i = 1; i <= max_bits; i++) {
       base_code[i] = canonical_code;
-      canonical_code = (canonical_code + bit_length_count[i]) << 1;
+      canonical_code = (canonical_code + U32(bit_length_count[i])) << 1;
     }
 
     Count symbol_index = 0;

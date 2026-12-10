@@ -3,8 +3,9 @@
 
 #include "perimortem/core/storage/option.hpp"
 
-#include "perimortem/core/view/null_terminated.hpp"
 #include "toolchain/validation/test.hpp"
+
+#include "perimortem/core/view/null_terminated.hpp"
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;

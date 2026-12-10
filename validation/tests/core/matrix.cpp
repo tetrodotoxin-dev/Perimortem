@@ -3,11 +3,12 @@
 
 #include "perimortem/core/access/matrix.hpp"
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/math/point.hpp"
 #include "perimortem/core/math/size.hpp"
 #include "perimortem/core/storage/matrix.hpp"
 #include "perimortem/core/view/matrix.hpp"
-#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;

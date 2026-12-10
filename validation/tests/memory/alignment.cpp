@@ -1,6 +1,8 @@
 // Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/data.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
 #include "perimortem/memory/allocator/bibliotheca.hpp"
@@ -13,7 +15,6 @@
 #include "perimortem/memory/thread/map.hpp"
 #include "perimortem/memory/thread/set.hpp"
 #include "perimortem/memory/thread/vector.hpp"
-#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;

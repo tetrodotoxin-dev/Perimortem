@@ -102,19 +102,19 @@ static constexpr auto zero_byte_mask(U64 value) -> U64 {
 
 auto Formats::Json::Node::set(const View::Bytes value) -> void {
   data.ptr = value.get_data();
-  data.size = value.get_size();
+  data.size = U32(value.get_size());
   data.state = U32(State::String);
 }
 
 auto Formats::Json::Node::set(const View::Vector<Node> value) -> void {
   data.ptr = value.get_data();
-  data.size = value.get_size();
+  data.size = U32(value.get_size());
   data.state = U32(State::Array);
 }
 
 auto Formats::Json::Node::set(const View::Vector<Member> value) -> void {
   data.ptr = value.get_data();
-  data.size = value.get_size();
+  data.size = U32(value.get_size());
   data.state = U32(State::Object);
 }
 
@@ -279,6 +279,8 @@ static auto
   }
 }
 
+static constexpr Count maximum_range_size = Count(U32(-1));
+
 static auto parse_json_string(
     Allocator::Arena& arena,
     View::Bytes source,
@@ -314,6 +316,10 @@ static auto parse_json_string(
     if (byte == '"') {
       const Count end = position++;
       if (!escaped) {
+        if (end - start > maximum_range_size) {
+          return False;
+        }
+
         value = source.slice(start, end - start);
         return True;
       }
@@ -342,6 +348,10 @@ static auto parse_json_string(
 
         decoded[write_position++] = decoded_byte;
         read_position += consumed + 1;
+      }
+
+      if (write_position > maximum_range_size) {
+        return False;
       }
 
       value = View::Bytes(decoded[0], write_position);
@@ -500,6 +510,10 @@ static auto parse_json_value(
         return False;
       }
 
+      if (members.get_size() == maximum_range_size) {
+        return False;
+      }
+
       members.insert(Formats::Json::Node::Member(name, child));
     }
 
@@ -523,6 +537,10 @@ static auto parse_json_value(
 
       Formats::Json::Node child;
       if (!parse_json_value(arena, source, mutable_source, position, child, depth + 1)) {
+        return False;
+      }
+
+      if (values.get_size() == maximum_range_size) {
         return False;
       }
 

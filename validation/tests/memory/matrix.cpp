@@ -3,9 +3,10 @@
 
 #include "perimortem/memory/matrix.hpp"
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/storage/vector.hpp"
 #include "perimortem/serialization/formats/rgba8.hpp"
-#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;

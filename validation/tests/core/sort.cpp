@@ -3,9 +3,10 @@
 
 #include "perimortem/core/algorithm/sort.hpp"
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
-#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -107,7 +108,7 @@ VALIDATION_TEST(AlgoSort, large_sort) {
   S32 test[item_count] = {};
 
   for (Count i = 0; i < item_count; i++) {
-    test[i] = item_count - i - 1;
+    test[i] = S32(item_count - i - 1);
   }
 
   auto sorted = Algorithm::sort(test);

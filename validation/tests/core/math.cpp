@@ -1,10 +1,11 @@
 // Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/math/bounds.hpp"
 #include "perimortem/core/math/domain.hpp"
 #include "perimortem/core/math/scalar.hpp"
-#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;

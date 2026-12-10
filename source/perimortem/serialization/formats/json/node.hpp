@@ -22,7 +22,8 @@ namespace Perimortem::Serialization::Formats::Json {
 //    byte, so values from `\u0080` through `\u00FF` are not converted to their
 //    multi-byte UTF-8 representation. UTF-16 escape pairs are not interpreted.
 //
-// 3. More than 256 levels of Arrays or Objects.
+// 3. More than 256 levels of Arrays or Objects, or a string, Array or Object
+//    containing more than U32(-1) bytes, values or members respectively.
 //
 // Perimortem also accepts the following forms outside the ordinary JSON
 // grammar:
@@ -47,9 +48,11 @@ namespace Perimortem::Serialization::Formats::Json {
 // number or Unicode grammar use a different codec.
 //
 // Boolean, Integer and Real values live directly in the Node. Strings and
-// containers use Views so every Node fits in sixteen bytes. Direct string and
-// container construction retains caller storage rather than extending its
-// lifetime.
+// containers use Views so four sixteen byte Nodes fit in a 64 byte cache line.
+// Their U32 length supports up to 4,294,967,295 bytes, values or members. Direct
+// construction and setters require ranges within that limit. Parsing checks it.
+// Direct string and container construction retains caller storage rather than
+// extending its lifetime.
 //
 // Indexing is total so callers can navigate an optional path without branching
 // at every component. A mismatched container type, absent object name, or
@@ -194,8 +197,5 @@ class Node {
 };
 
 static_assert(sizeof(Node) == 16, "Size of Node is required to be 16 bytes.");
-
-using Object = Core::View::Vector<Node::Member>;
-using Array = Core::View::Vector<Node>;
 
 }  // namespace Perimortem::Serialization::Formats::Json

@@ -3,9 +3,10 @@
 
 #pragma once
 
+#include "toolchain/memory/lifetime.hpp"
+
 #include "perimortem/core/data.hpp"
 #include "perimortem/memory/allocator/bibliotheca.hpp"
-#include "toolchain/memory/lifetime.hpp"
 
 namespace Perimortem::Memory::Dynamic {
 

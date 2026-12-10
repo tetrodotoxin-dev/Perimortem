@@ -3,12 +3,15 @@
 
 #pragma once
 
+#define TOOLCHAIN_PRIVATE_HEADER 1
+
 #include <stdio.h>
+
+#include "toolchain/validation/test.hpp"
 
 #include "perimortem/system/filesystem/directory.hpp"
 #include "perimortem/system/filesystem/path.hpp"
 #include "perimortem/system/random.hpp"
-#include "toolchain/validation/test.hpp"
 
 namespace Perimortem::Tests {
 

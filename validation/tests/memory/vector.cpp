@@ -3,6 +3,8 @@
 
 #include "perimortem/core/storage/vector.hpp"
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
@@ -15,7 +17,6 @@
 #include "perimortem/memory/managed/vector.hpp"
 #include "perimortem/memory/thread/vector.hpp"
 #include "perimortem/system/process/thread.hpp"
-#include "toolchain/validation/test.hpp"
 #include "validation/tests/memory/arena_retained_value.hpp"
 #include "validation/tests/memory/global_allocation_value.hpp"
 

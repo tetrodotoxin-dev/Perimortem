@@ -8,6 +8,19 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
 
+// Local separators keep Path's public headers independent of host spelling.
+// Keep this value aligned with `filesystem/path.cpp`.
+
+#ifdef TOOLCHAIN_WINDOWS
+
+static constexpr U8 native_separator = '\\';
+
+#else
+
+static constexpr U8 native_separator = '/';
+
+#endif
+
 auto perimortem_filesystem_view_path_encode(
     perimortem_filesystem_view_path path,
     perimortem_access_bytes storage) -> perimortem_view_bytes {
@@ -34,7 +47,7 @@ auto perimortem_filesystem_view_path_encode(
 
     // A byte prefix alone would encode a sibling such as `/tmp2` beneath
     // `/tmp`. A root ending in a separator already establishes the boundary.
-    const U8 separator = Filesystem::Path<>::native_separator;
+    const U8 separator = native_separator;
     if (location_size > size && root[size - 1] != separator && location[size] != separator) {
       continue;
     }
@@ -50,7 +63,7 @@ auto perimortem_filesystem_view_path_encode(
   // Captured directories omit a trailing separator, while filesystem roots
   // keep theirs. The portable anchor contributes exactly one '/' in both cases.
   Count start = selected_size;
-  if (location[start] == Filesystem::Path<>::native_separator) {
+  if (location[start] == native_separator) {
     ++start;
   }
 
@@ -71,7 +84,7 @@ auto perimortem_filesystem_view_path_encode(
   output[prefix_size - 1] = '/';
   for (Count index = start; index < location.get_size(); ++index) {
     output[prefix_size + index - start] =
-        location[index] == Filesystem::Path<>::native_separator ? U8('/') : location[index];
+        location[index] == native_separator ? U8('/') : location[index];
   }
 
   return destination.get_view().slice(0, size);
@@ -86,7 +99,7 @@ auto perimortem_filesystem_view_path_get_name(perimortem_filesystem_view_path pa
   }
 
   Count start = location.get_size();
-  while (start > root_size && location[start - 1] != Filesystem::Path<>::native_separator) {
+  while (start > root_size && location[start - 1] != native_separator) {
     --start;
   }
 

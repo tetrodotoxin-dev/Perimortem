@@ -3,8 +3,9 @@
 
 #pragma once
 
-#include "perimortem/core/data.hpp"
 #include "toolchain/memory/lifetime.hpp"
+
+#include "perimortem/core/data.hpp"
 
 namespace Perimortem::Core::Storage {
 

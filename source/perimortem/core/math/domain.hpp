@@ -153,7 +153,7 @@ class Domain {
         selected = Scalar::wrap(coordinate, limit);
       }
 
-      mapped[axis] = selected;
+      mapped[axis] = U32(selected);
       return resolve_axis<axis + 1>(point, mapped);
     }
   }

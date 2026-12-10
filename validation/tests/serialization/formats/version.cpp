@@ -3,9 +3,10 @@
 
 #include "perimortem/serialization/formats/version.hpp"
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
-#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Serialization;

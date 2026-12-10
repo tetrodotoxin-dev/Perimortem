@@ -3,9 +3,10 @@
 
 #include "perimortem/core/reader/textual.hpp"
 
+#include "toolchain/validation/test.hpp"
+
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/writer/textual.hpp"
-#include "toolchain/validation/test.hpp"
 
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;

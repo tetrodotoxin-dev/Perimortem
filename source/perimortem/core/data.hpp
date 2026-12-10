@@ -1,4 +1,4 @@
-// # Tetrodotoxin
+// Tetrodotoxin Project
 // Copyright (c) 2023-present Matt Kaes and contributors
 
 #pragma once
@@ -41,6 +41,7 @@ class Data {
     }
 
     constexpr Count alignment_filter = alignment_size - 1;
+
     // Powers of two can align with a mask instead of division. Subtracting one
     // leaves every lower bit set, so its intersection with the original value
     // is zero only for a single set bit. The earlier branch handles zero and
@@ -49,10 +50,8 @@ class Data {
       const auto required_alignment = (~offset + 1) & (alignment_filter);
       return offset + required_alignment;
     } else {
-      const auto required_alignment =
-          alignment_size - (offset % alignment_size);
-      return required_alignment == alignment_size ? offset
-                                                  : offset + required_alignment;
+      const auto required_alignment = alignment_size - (offset % alignment_size);
+      return required_alignment == alignment_size ? offset : offset + required_alignment;
     }
   }
 
@@ -89,8 +88,7 @@ class Data {
   // Copies `count` consecutive object representations. A zero count performs
   // no memory access and returns `dest` unchanged.
   template <typename storage_type>
-  static auto copy(U8* dest, const storage_type* src, Count count)
-      -> storage_type* {
+  static auto copy(U8* dest, const storage_type* src, Count count) -> storage_type* {
     if (count == 0) {
       return reinterpret_cast<storage_type*>(dest);
     }
@@ -104,8 +102,7 @@ class Data {
   // unread input. A zero count leaves both ranges untouched.
   template <typename storage_type>
     requires(__is_trivially_copyable(storage_type))
-  static auto move(U8* dest, const storage_type* src, Count count)
-      -> storage_type* {
+  static auto move(U8* dest, const storage_type* src, Count count) -> storage_type* {
     if (count == 0) {
       return reinterpret_cast<storage_type*>(dest);
     }
@@ -142,10 +139,8 @@ class Data {
   }
 
   template <typename storage_type>
-  static constexpr auto compare(
-      const storage_type* dest,
-      const storage_type* src,
-      Count count = 1) -> Bool {
+  static constexpr auto compare(const storage_type* dest, const storage_type* src, Count count = 1)
+      -> Bool {
     if consteval {
       for (Count i = 0; i < count; i++) {
         if (dest[i] != src[i]) {
@@ -155,8 +150,7 @@ class Data {
 
       return true;
     } else {
-      return Bool(perimortem_data_compare(
-          dest, src, U64(sizeof(storage_type)) * count));
+      return Bool(perimortem_data_compare(dest, src, U64(sizeof(storage_type)) * count));
     }
   }
 
@@ -202,9 +196,8 @@ class Data {
       storage_type value = 0;
       if consteval {
         for (Count index = 0; index < sizeof(storage_type); index++) {
-          const Count shift = source == ByteOrder::Little
-                                  ? index * 8
-                                  : (sizeof(storage_type) - index - 1) * 8;
+          const Count shift =
+              source == ByteOrder::Little ? index * 8 : (sizeof(storage_type) - index - 1) * 8;
           value |= storage_type(source_data[index]) << shift;
         }
 

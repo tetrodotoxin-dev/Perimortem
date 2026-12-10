@@ -3,8 +3,9 @@
 
 #pragma once
 
-#include "perimortem/core/view/bytes.hpp"
 #include "toolchain/compile/source_location.hpp"
+
+#include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Diagnostics {
 
