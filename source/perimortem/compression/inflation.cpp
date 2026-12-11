@@ -80,8 +80,8 @@ static auto inflate_symbols(
         Data::copy(destination + i, match, Math::Scalar::min(match_offset, match_length - i));
       }
     } else {
-      // Once a full period is written, the decoded prefix can supply longer
-      // copies. Each copy ends within that prefix before the destination begins.
+      // Once a full period is written, the decoded prefix can supply longer copies. Each copy ends
+      // within that prefix before the destination begins.
       Data::copy(destination, match, match_offset);
 
       Count copied = match_offset;
@@ -139,9 +139,9 @@ static auto inflate_fixed(BitStream::Reader& reader, Access::Bytes output, Count
   return inflate_symbols(literal_table, distance_table, reader, output, written);
 }
 
-// Huffman construction indexes fixed tables without repeating length checks.
-// Dynamic headers cross the untrusted stream boundary here, so establish the
-// symbol limit, code width and Kraft inequality before constructing any table.
+// Huffman construction indexes fixed tables without repeating length checks. Dynamic headers cross
+// the untrusted stream boundary here, so establish the symbol limit, code width and Kraft
+// inequality before constructing any table.
 constexpr auto valid_huffman_lengths(View::Vector<U8> lengths) -> Bool {
   if (lengths.get_size() > Huffman::max_symbol_count) {
     return False;

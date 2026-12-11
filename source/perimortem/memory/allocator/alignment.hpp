@@ -7,18 +7,17 @@
 #include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Allocator {
-// Aligns a value block while preserving the address required by its allocator.
-// Requests within the allocator's guarantee pass through. Stronger alignments
-// reserve padding and one original address immediately before the values, so
-// growth and release can still return the exact original block.
+// Aligns a value block while preserving the address required by its allocator. Requests within the
+// allocator's guarantee pass through. Stronger alignments reserve padding and one original address
+// immediately before the values, so growth and release can still return the exact original block.
 template <Count required_alignment, Count source_alignment>
 class Alignment {
   static_assert(required_alignment != 0);
   static_assert((required_alignment & (required_alignment - 1)) == 0);
 
  public:
-  // Preserve an overflowing request as an impossible allocation size rather
-  // than wrapping it into a small block with an unsafe advertised capacity.
+  // Preserve an overflowing request as an impossible allocation size rather than wrapping it into a
+  // small block with an unsafe advertised capacity.
   template <typename type>
   static constexpr auto get_allocation_size(Count count) -> Count {
     static_assert(required_alignment >= alignof(type));

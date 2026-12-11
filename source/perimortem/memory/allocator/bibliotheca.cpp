@@ -32,9 +32,8 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 
-// Returns the exponent of the smallest power of two that can contain `value`.
-// Subtracting one keeps exact powers in their current size class while values
-// between powers round up.
+// Returns the exponent of the smallest power of two that can contain `value`. Subtracting one keeps
+// exact powers in their current size class while values between powers round up.
 constexpr auto log2_pre_shift(U64 value) -> U64 {
   return 64 - __builtin_clzg(value - 1, S32(sizeof(U64) * 8));
 }
@@ -49,10 +48,9 @@ class alignas(64) Slab {
   static constexpr auto kilobytes_4 = 1 << 12;
   static constexpr auto megabytes_2 = kilobytes_4 << 9;
 
-  // 32 MB chunks + 1 extra 2 MB chunk
-  // The extra 2 MB chunk gives us wiggle room for all of the slab and preface
-  // overhead which helps break up some particularly poor performing allocation
-  // chunking based on Bibliotheca access patterns.
+  // 32 MB chunks + 1 extra 2 MB chunk The extra 2 MB chunk gives us wiggle room for all of the slab
+  // and preface overhead which helps break up some particularly poor performing allocation chunking
+  // based on Bibliotheca access patterns.
   static constexpr Count allocator_size = (megabytes_2 << 4) + megabytes_2;
   static auto get(Count block_size) -> Slab* {
     // The block extent includes its Preface. Leave room for the Slab header before rounding.
@@ -64,8 +62,8 @@ class alignas(64) Slab {
     // Wasm uses aligned allocation in linear memory. The extent is a multiple of Slab alignment.
     const Count size = Data::align<alignof(Slab)>(required_size);
 
-    // Count remains a 64 bit quantity on Wasm32. The allocator boundary accepts
-    // a CppSize so every Slab records the exact size passed to aligned_alloc.
+    // Count remains a 64 bit quantity on Wasm32. The allocator boundary accepts a CppSize so every
+    // Slab records the exact size passed to aligned_alloc.
     if (size > Count(CppSize(-1))) [[unlikely]] {
       Diagnostics::Log::fatal("Requested slab exceeds the address space."_view);
     }
@@ -92,18 +90,17 @@ class alignas(64) Slab {
     auto constexpr page_access = PROT_READ | PROT_WRITE;
     auto constexpr page_flags = MAP_PRIVATE | MAP_ANONYMOUS;
 
-    // Request explicit 2 MB pages. A 1 GB page exceeds the ordinary slab
-    // workload and depends on a much scarcer reserved page pool.
+    // Request explicit 2 MB pages. A 1 GB page exceeds the ordinary slab workload and depends on a
+    // much scarcer reserved page pool.
     auto constexpr huge_page = MAP_HUGETLB | MAP_HUGE_2MB;
     mapped_memory = mmap(nullptr, size, page_access, page_flags | huge_page, -1, 0);
 
-    // `MAP_HUGETLB` draws from the reserved hugetlb pool and is independent of
-    // transparent huge pages. A missing 2MB pool, exhausted pool, or lacking
-    // permission rejects this request, so fall back to ordinary anonymous
-    // pages.
+    // `MAP_HUGETLB` draws from the reserved hugetlb pool and is independent of transparent huge
+    // pages. A missing 2MB pool, exhausted pool, or lacking permission rejects this request, so
+    // fall back to ordinary anonymous pages.
     //
-    // Failure of the ordinary mapping leaves no lower allocation mechanism to
-    // delegate to without replacing the slab allocator with a `malloc` wrapper.
+    // Failure of the ordinary mapping leaves no lower allocation mechanism to delegate to without
+    // replacing the slab allocator with a `malloc` wrapper.
     if (mapped_memory == MAP_FAILED) {
       mapped_memory = mmap(nullptr, size, page_access, page_flags, -1, 0);
 
@@ -111,10 +108,9 @@ class alignas(64) Slab {
         Diagnostics::Log::fatal("Unable to map a new slab of memory for the runtime."_view);
       }
 
-      // Mark the fallback as eligible on hosts that restrict transparent huge
-      // pages to advised ranges. Failed advice leaves the ordinary mapping
-      // valid, so it does not turn an optional optimization into allocation
-      // failure.
+      // Mark the fallback as eligible on hosts that restrict transparent huge pages to advised
+      // ranges. Failed advice leaves the ordinary mapping valid, so it does not turn an optional
+      // optimization into allocation failure.
       madvise(mapped_memory, size, MADV_HUGEPAGE);
     }
 
@@ -173,12 +169,12 @@ class alignas(64) Slab {
 
   constexpr auto get_ancestor_slot() -> Slab*& { return ancestor; }
 
-  // Bump allocation leaves size class selection and Preface construction to the
-  // Librarian. Every requested extent is a multiple of 16 bytes, so `bump_ptr`
-  // remains aligned without work on each allocation.
+  // Bump allocation leaves size class selection and Preface construction to the Librarian. Every
+  // requested extent is a multiple of 16 bytes, so `bump_ptr` remains aligned without work on each
+  // allocation.
   //
-  // Additional page boundary alignment slowed the common small block path and
-  // is therefore left to slab sizing and the operating system.
+  // Additional page boundary alignment slowed the common small block path and is therefore left to
+  // slab sizing and the operating system.
   auto alloc(Count bytes) -> U8* {
     auto location = Data::cast<U8>(this) + bump_ptr;
     bump_ptr += bytes;
@@ -199,9 +195,8 @@ class Preface {
  public:
   auto get_usable_bytes() const -> Count { return Count(1) << (archive_index + min_radix); }
 
-  // The reservation count and the next pointer are mutually exclusive states so
-  // we can safely use a union here to both shrink the size and save on clearing
-  // values manually.
+  // The reservation count and the next pointer are mutually exclusive states so we can safely use a
+  // union here to both shrink the size and save on clearing values manually.
   union {
     // Counts active reservations that must be remitted before reuse.
     U64 reservations;
@@ -229,34 +224,32 @@ class Archive {
 
   Collection collections[radix_range];
 
-  // These counters are cumulative for the current thread. They distinguish
-  // total checkout traffic from slower paths after a free list miss. A request
-  // contributes only to counters for the paths it uses.
+  // These counters are cumulative for the current thread. They distinguish total checkout traffic
+  // from slower paths after a free list miss. A request contributes only to counters for the paths
+  // it uses.
   Count check_out_requests = 0;
   Count allocation_requests = 0;
   Count inventory_ordering_passes = 0;
   Count slab_requests = 0;
 };
 
-// A POD archive avoids guarded dynamic initialization on the allocator fast
-// path while retaining one independent cache for each thread. Limiting that
-// metadata to half a KiB bounds the thread local footprint to eight cache lines
-// while blocks cycle through its size classes.
+// A POD archive avoids guarded dynamic initialization on the allocator fast path while retaining
+// one independent cache for each thread. Limiting that metadata to half a KiB bounds the thread
+// local footprint to eight cache lines while blocks cycle through its size classes.
 thread_local static Archive secret_archive;
 
 static_assert(sizeof(secret_archive) <= 512);
 
-// Librarian retains the current thread's ordered slab inventory and releases it
-// at thread exit. Archive keeps size class free lists and counters separately
-// so checked out blocks do not participate in slab ordering.
+// Librarian retains the current thread's ordered slab inventory and releases it at thread exit.
+// Archive keeps size class free lists and counters separately so checked out blocks do not
+// participate in slab ordering.
 class Librarian {
  public:
   Slab* inventory = nullptr;
 
-  // Slabs stay ordered by descending free space so allocation consumes retained
-  // capacity before mapping another slab. Reordering occurs only when the
-  // active slab cannot satisfy a request, keeping the common bump path
-  // independent of inventory length.
+  // Slabs stay ordered by descending free space so allocation consumes retained capacity before
+  // mapping another slab. Reordering occurs only when the active slab cannot satisfy a request,
+  // keeping the common bump path independent of inventory length.
   auto manage_inventory(Count bytes) -> void {
     Slab* current = inventory;
     if (current->get_ancestor()) {
@@ -264,9 +257,9 @@ class Librarian {
 
       const auto free_space = current->get_free_space();
 
-      // Keep slabs ordered by descending free space so later allocation starts
-      // with the candidate most likely to satisfy it. Since the list is always
-      // partially sorted we only have to do one linear `bubble sort` pass.
+      // Keep slabs ordered by descending free space so later allocation starts with the candidate
+      // most likely to satisfy it. Since the list is always partially sorted we only have to do one
+      // linear `bubble sort` pass.
       auto parent = &inventory;
       while (current->get_ancestor() && free_space < current->get_ancestor()->get_free_space()) {
         auto next = current->get_ancestor();
@@ -309,8 +302,8 @@ class Librarian {
     inventory = Slab::get(Slab::allocator_size);
   }
 
-  // Thread exit releases every slab, including storage for blocks that were not
-  // remitted before the thread local cache ended.
+  // Thread exit releases every slab, including storage for blocks that were not remitted before the
+  // thread local cache ended.
   ~Librarian() {
     while (inventory) {
       auto entry = inventory;
@@ -340,8 +333,8 @@ auto preface_to_corpus(Preface* entry) -> U8* {
 auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
   secret_archive.check_out_requests++;
 
-  // Power of two classes map each request to one free list. Rounding guarantees
-  // that the returned capacity is at least `requested_bytes`.
+  // Power of two classes map each request to one free list. Rounding guarantees that the returned
+  // capacity is at least `requested_bytes`.
   const Count archive_bucket = calculate_archive_bucket(requested_bytes);
   if (archive_bucket >= max_radix) [[unlikely]] {
     Diagnostics::Log::fatal("Requested allocation exceeds Bibliotheca's size classes."_view);
@@ -352,12 +345,12 @@ auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
 
   // An empty size class carves another block from the slab inventory.
   if (secret_archive.collections[archive_index].initial_entry == nullptr) {
-    // Keeping the Librarian local to this branch delays its initial slab until
-    // the thread's first free list miss.
+    // Keeping the Librarian local to this branch delays its initial slab until the thread's first
+    // free list miss.
     thread_local static Librarian dave;
 
-    // Counting a block when carved keeps `reserved_memory` stable as the block
-    // moves between checked out and free states.
+    // Counting a block when carved keeps `reserved_memory` stable as the block moves between
+    // checked out and free states.
     Preface* entry = dave.order_inventory(actual_bytes);
     secret_archive.collections[archive_index].reserved_blocks += 1;
 
@@ -369,8 +362,8 @@ auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
 
 #endif
 
-    // A new block remembers its archive for `remit` and begins with one
-    // reservation. Usable capacity excludes the Preface stored before it.
+    // A new block remembers its archive for `remit` and begins with one reservation. Usable
+    // capacity excludes the Preface stored before it.
     entry->archive_index = U32(archive_index);
     entry->reservations = 1;
     return Allocation(preface_to_corpus(entry), entry->get_usable_bytes());
@@ -380,8 +373,8 @@ auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
   secret_archive.collections[archive_index].initial_entry = entry->next;
   secret_archive.collections[archive_index].free_blocks -= 1;
 
-  // Restore the reservation count after unlinking the entry. The count and
-  // free list link share the same storage.
+  // Restore the reservation count after unlinking the entry. The count and free list link share the
+  // same storage.
   entry->reservations = 1;
   return Allocation(preface_to_corpus(entry), entry->get_usable_bytes());
 }
@@ -410,16 +403,16 @@ auto Allocator::Bibliotheca::remit(U8* data) -> Count {
 
 #ifndef NDEBUG
 
-  // Reservations must be nonzero before `remit`. Subtracting from zero wraps
-  // U64 into this high range and makes a repeated remittance fatal.
+  // Reservations must be nonzero before `remit`. Subtracting from zero wraps U64 into this high
+  // range and makes a repeated remittance fatal.
   if (entry->reservations > 1u << 30) [[unlikely]] {
     Diagnostics::Log::fatal("Reservations for the data remitted block overflowed."_view);
   }
 
 #endif
 
-  // The last remittance returns the block to its size class free list. A block
-  // with remaining reservations stays checked out.
+  // The last remittance returns the block to its size class free list. A block with remaining
+  // reservations stays checked out.
   if (entry->reservations == 0) {
     Count archive_index = entry->archive_index;
 

@@ -75,10 +75,10 @@ static auto write_message(FILE* output, View::Bytes message) -> void {
   }
 }
 
-// ThreadWriter creates no artifact until the thread publishes its first entry.
-// That entry permanently selects either one file or `color_sink` for the rest
-// of the thread. Opening uses replacement semantics, so an existing file with
-// the same generated name is overwritten rather than treated as a collision.
+// ThreadWriter creates no artifact until the thread publishes its first entry. That entry
+// permanently selects either one file or `color_sink` for the rest of the thread. Opening uses
+// replacement semantics, so an existing file with the same generated name is overwritten rather
+// than treated as a collision.
 class ThreadWriter {
  public:
   ~ThreadWriter() {
@@ -114,9 +114,8 @@ class ThreadWriter {
     Storage::Bytes<192> name_buffer;
     Writer::Textual name(name_buffer.get_access().slice(0, 191));
 
-    // Display names can contain arbitrary diagnostic text. A bounded portable
-    // alphabet produces one usable host filename without changing the complete
-    // display name retained by the thread.
+    // Display names can contain arbitrary diagnostic text. A bounded portable alphabet produces one
+    // usable host filename without changing the complete display name retained by the thread.
     name << "perimortem_"_view;
     write_file_label(name, thread_name);
 
@@ -169,8 +168,8 @@ static auto send_to_sink(
   message_sink(level, normalize_message(message), location);
 }
 
-// `log` publishes the Fatal message before entering this terminal path. Linux
-// backtrace frames reuse the selected Sink without starting termination again.
+// `log` publishes the Fatal message before entering this terminal path. Linux backtrace frames
+// reuse the selected Sink without starting termination again.
 [[noreturn]] static auto terminate_fatal() -> void {
   flush_builtin_outputs();
 
@@ -338,9 +337,9 @@ auto Diagnostics::Log::generate_header(
   Writer::Textual writer(buffer.get_access());
   writer << level_char(level) << ' ';
 
-  // Diagnostic time exposes spacing between messages without relying on wall
-  // time. A 100 microsecond reporting floor avoids promising precision beyond
-  // the practical overhead of producing a diagnostic.
+  // Diagnostic time exposes spacing between messages without relying on wall time. A 100
+  // microsecond reporting floor avoids promising precision beyond the practical overhead of
+  // producing a diagnostic.
   const auto current = Diagnostics::Time::now();
   const U64 elapsed_100_microseconds =
       Diagnostics::Time::boot().measure(current).convert_to_nanoseconds() / 100'000;

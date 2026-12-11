@@ -9,27 +9,27 @@
 #include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Allocator {
-// Values supplies C++ object lifetime operations for allocators of raw storage.
-// Construction and destruction leave allocation ownership with the allocator.
+// Values supplies C++ object lifetime operations for allocators of raw storage. Construction and
+// destruction leave allocation ownership with the allocator.
 //
-// Relocation keeps the source alive until its allocator destroys or reclaims
-// it. Allocators with a shared lifetime can reuse copying while retaining the
-// former values, and ordinary heap allocators can destroy them immediately.
+// Relocation keeps the source alive until its allocator destroys or reclaims it. Allocators with a
+// shared lifetime can reuse copying while retaining the former values, and ordinary heap allocators
+// can destroy them immediately.
 class Values {
  public:
   template <typename type>
   using Allocation = Memory::Allocation<type>;
 
-  // Constructs the factory's value directly in uninitialized storage.
-  // Guaranteed copy elision supports immovable values at their final address.
+  // Constructs the factory's value directly in uninitialized storage. Guaranteed copy elision
+  // supports immovable values at their final address.
   template <typename type, typename factory_type>
   static constexpr auto construct(type* destination, factory_type factory) -> type& {
     return Toolchain::Memory::Lifetime::construct<type>(destination, Core::Data::take(factory));
   }
 
-  // Copies or moves `source` into uninitialized `destination` storage. Copying
-  // preserves the source value when copy_first is selected. Either choice
-  // leaves the source alive until its allocator destroys or reclaims it.
+  // Copies or moves `source` into uninitialized `destination` storage. Copying preserves the source
+  // value when copy_first is selected. Either choice leaves the source alive until its allocator
+  // destroys or reclaims it.
   template <Bool copy_first = False, typename type>
   static constexpr auto relocate(type* destination, type& source) -> void {
     if constexpr (

@@ -29,8 +29,8 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
 
-// Local separators keep Path's public headers independent of host spelling.
-// Keep this value aligned with `view/path.cpp`.
+// Local separators keep Path's public headers independent of host spelling. Keep this value aligned
+// with `view/path.cpp`.
 
 #ifdef TOOLCHAIN_WINDOWS
 
@@ -49,9 +49,8 @@ static constexpr auto is_separator(U8 value) -> Bool {
 }
 
 static auto valid_components(Perimortem::Core::View::Bytes source) -> Bool {
-  // This is portable path syntax, not a host filename query. Colons could
-  // select Windows streams, and dot navigation would require resolving the
-  // location again after each append or detach.
+  // This is portable path syntax, not a host filename query. Colons could select Windows streams,
+  // and dot navigation would require resolving the location again after each append or detach.
   const Count size = source.get_size();
   Count start = 0;
   for (Count index = 0; index <= size; ++index) {
@@ -79,9 +78,8 @@ static auto valid_components(Perimortem::Core::View::Bytes source) -> Bool {
 
 #if defined(TOOLCHAIN_WINDOWS) || defined(TOOLCHAIN_LINUX)
 
-// Captured anchors have a bounded spelling. Reject overflow instead of
-// retaining a truncated location that could select a different filesystem
-// object.
+// Captured anchors have a bounded spelling. Reject overflow instead of retaining a truncated
+// location that could select a different filesystem object.
 static auto save_anchor(Perimortem::Core::View::Bytes source, Storage::Bytes<512>& destination)
     -> void {
   const Count capacity = destination.get_size();
@@ -95,10 +93,9 @@ static auto save_anchor(Perimortem::Core::View::Bytes source, Storage::Bytes<512
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  // Keep every Windows anchor in extended drive form, including short paths.
-  // A later append can then cross MAX_PATH without changing representation or
-  // depending on the machine's long path opt-in. UNC shares have no portable
-  // root in this API and fail the drive check below.
+  // Keep every Windows anchor in extended drive form, including short paths. A later append can
+  // then cross MAX_PATH without changing representation or depending on the machine's long path
+  // opt-in. UNC shares have no portable root in this API and fail the drive check below.
   const Bool extended = source.slice(0, 4) == "\\\\?\\"_view;
   const Count start = extended ? Count(4) : Count(0);
   const Bool letter = (source[start] >= 'A' && source[start] <= 'Z') ||
@@ -142,8 +139,8 @@ static auto save_anchor(Perimortem::Core::View::Bytes source, Storage::Bytes<512
     return;
   }
 
-  // A Linux backslash belongs to the name itself. Treating a captured host
-  // location as portable input would silently select a different directory.
+  // A Linux backslash belongs to the name itself. Treating a captured host location as portable
+  // input would silently select a different directory.
   for (Count index = 0; index < source.get_size(); ++index) {
     if (source[index] == '\\') {
       return;
@@ -293,9 +290,9 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
 }
 
 auto Filesystem::View::Path::get_anchor(U8 index) -> Perimortem::Core::View::Bytes {
-  // Keeping capture outside the owning template gives every allocator type
-  // the same roots. First use avoids startup work for unused filesystem code.
-  // Later working directory or environment changes do not retarget old Paths.
+  // Keeping capture outside the owning template gives every allocator type the same roots. First
+  // use avoids startup work for unused filesystem code. Later working directory or environment
+  // changes do not retarget old Paths.
   static const auto anchors = capture_anchors();
   return get_text(anchors[index]);
 }
@@ -314,9 +311,9 @@ auto perimortem_filesystem_path_prepare(perimortem_view_bytes input)
     -> perimortem_filesystem_path_parts {
   const Perimortem::Core::View::Bytes source(input);
 
-  // All supported prefixes have seven bytes before their separator. Bytes
-  // indexing returns zero outside its range, so short inputs fail this check
-  // before anchor capture or allocation is needed.
+  // All supported prefixes have seven bytes before their separator. Bytes indexing returns zero
+  // outside its range, so short inputs fail this check before anchor capture or allocation is
+  // needed.
   if (!is_separator(source[7])) {
     return {};
   }
@@ -336,9 +333,8 @@ auto perimortem_filesystem_path_prepare(perimortem_view_bytes input)
     return {};
   }
 
-  // UTF-8 text can contain zero, but the native APIs consume a terminated
-  // string. Reject it here so a host call cannot silently select a shorter
-  // path.
+  // UTF-8 text can contain zero, but the native APIs consume a terminated string. Reject it here so
+  // a host call cannot silently select a shorter path.
   for (Count index = 0; index < source.get_size(); ++index) {
     if (source[index] == 0) {
       return {};
@@ -418,10 +414,9 @@ auto perimortem_filesystem_path_write(
     return {};
   }
 
-  // Native storage is reserved before writing, so this pass only copies and
-  // converts separators. Root may already occupy the destination, and append
-  // may place its suffix at the final position. Neither case needs a new
-  // buffer.
+  // Native storage is reserved before writing, so this pass only copies and converts separators.
+  // Root may already occupy the destination, and append may place its suffix at the final position.
+  // Neither case needs a new buffer.
   U8* data = destination.get_data();
   if (data != root.get_data()) {
     Data::move(data, root.get_data(), root_size);
@@ -444,8 +439,8 @@ static auto get_parent_size(Perimortem::Core::View::Bytes location, Count layers
   const Count root_size = Filesystem::View::Path::get_root(location).get_size();
   Count size = location.get_size();
 
-  // The documented fast path for setting the path to root. Seemed simpiler to
-  // support than adding an entire clunky `clear` API or `set_to_root`.
+  // The documented fast path for setting the path to root. Seemed simpiler to support than adding
+  // an entire clunky `clear` API or `set_to_root`.
   if (layers == Count(-1)) {
     size = root_size;
   }

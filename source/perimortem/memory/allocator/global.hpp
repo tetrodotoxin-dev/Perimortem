@@ -8,13 +8,12 @@
 #include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Allocator {
-// Global obtains untyped storage from the process heap. `release` can return an
-// allocation from a different thread, although concurrent access to its bytes
-// still requires synchronization.
+// Global obtains untyped storage from the process heap. `release` can return an allocation from a
+// different thread, although concurrent access to its bytes still requires synchronization.
 class Global {
  public:
-  // The process heap supports every fundamental alignment. Heap reserves
-  // padding when typed values require a stronger alignment.
+  // The process heap supports every fundamental alignment. Heap reserves padding when typed values
+  // require a stronger alignment.
   static constexpr Count allocation_alignment = alignof(max_align_t);
 
   static EXPORTED(PERIMORTEM) auto allocate(Count requested_bytes)

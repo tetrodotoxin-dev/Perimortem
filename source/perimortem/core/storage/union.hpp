@@ -9,20 +9,17 @@
 #include "perimortem/core/storage/option.hpp"
 
 namespace Perimortem::Core::Storage {
-// Union holds either no value or one value from a fixed set of distinct,
-// trivially destructible types. The selected value lives directly in Union
-// storage, so selection requires no allocation. The U8 tag reserves zero for
-// the empty representation and limits the set to 254 alternatives.
+// Union holds either no value or one value from a fixed set of distinct, trivially destructible
+// types. The selected value lives directly in Union storage, so selection requires no allocation.
+// The U8 tag reserves zero for the empty representation and limits the set to 254 alternatives.
 //
-// Construction accepts only an exact alternative type and preserves whether
-// its source is an lvalue or rvalue for that alternative's constructor. Copy
-// operations exist only when every alternative can be copied. Move operations
-// exist only when every alternative accepts an rvalue. The source remains
-// selected after moving a Union.
+// Construction accepts only an exact alternative type and preserves whether its source is an lvalue
+// or rvalue for that alternative's constructor. Copy operations exist only when every alternative
+// can be copied. Move operations exist only when every alternative accepts an rvalue. The source
+// remains selected after moving a Union.
 //
-// `find` returns an optional reference to one requested alternative. `visit`
-// calls the matching visitor or the zero argument visitor for the empty
-// representation.
+// `find` returns an optional reference to one requested alternative. `visit` calls the matching
+// visitor or the zero argument visitor for the empty representation.
 template <typename... value_types>
 class Union {
  private:
@@ -127,8 +124,8 @@ class Union {
   template <typename value_type, typename... Rest, typename Self, typename Visitor>
   constexpr static auto visit_active(Self& self, Visitor& visitor) -> decltype(auto) {
     if constexpr (sizeof...(Rest) == 0) {
-      // The final alternative must match because construction only stores tags
-      // belonging to this Union's declared types.
+      // The final alternative must match because construction only stores tags belonging to this
+      // Union's declared types.
       return visitor(self.template active<value_type>());
     } else {
       if (self.tag == type_tag<value_type>()) {
@@ -158,8 +155,8 @@ class Union {
  public:
   constexpr Union() = default;
 
-  // Alternative construction is explicit so a value cannot silently select a
-  // Union alternative at an unrelated call boundary.
+  // Alternative construction is explicit so a value cannot silently select a Union alternative at
+  // an unrelated call boundary.
   template <typename Candidate>
     requires(accepts<Candidate>())
   explicit constexpr Union(Candidate&& value) {

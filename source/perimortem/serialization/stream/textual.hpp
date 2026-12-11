@@ -6,14 +6,13 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Serialization::Stream {
-// Textual appends primitive representations and raw byte Views to Thread or
-// Managed Bytes. Booleans, integers and Reals use the same representation as
-// Core::Writer::Textual. Raw bytes append unchanged.
+// Textual appends primitive representations and raw byte Views to Thread or Managed Bytes.
+// Booleans, integers and Reals use the same representation as Core::Writer::Textual. Raw bytes
+// append unchanged.
 //
-// Every append begins at the current size and can replace the destination
-// allocation, invalidating earlier Views and Accesses into it. A nonfinite Real
-// or one whose integer portion cannot fit S64 leaves its values and size
-// unchanged and invalidates the stream. Later appends do no work.
+// Every append begins at the current size and can replace the destination allocation, invalidating
+// earlier Views and Accesses into it. A nonfinite Real or one whose integer portion cannot fit S64
+// leaves its values and size unchanged and invalidates the stream. Later appends do no work.
 template <typename storage_type>
 class Textual {
  public:

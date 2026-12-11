@@ -101,9 +101,8 @@ VALIDATION_TEST(AlgoSearch, vectorized_match) {
     place_text(source, near_match, location);
   }
 
-  // False candidates share the first and last bytes used by the AVX2 filter.
-  // The valid match crosses a 32 byte boundary, forcing its verification load
-  // to span two vector regions.
+  // False candidates share the first and last bytes used by the AVX2 filter. The valid match
+  // crosses a 32 byte boundary, forcing its verification load to span two vector regions.
   EXPECT_EQ(Algorithm::Search::match(source, test_word), match_location);
 
   place_text(source, near_match, match_location);

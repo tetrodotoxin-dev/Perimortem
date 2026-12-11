@@ -33,9 +33,9 @@ static Harness ThreadBytes = {
   .name = "Thread::Bytes",
 };
 
-// Indexing, copying, retained capacity, aliasing, reframing, and resizing
-// belong to the Bytes capability. The factories supply each policy's
-// construction requirements so every wrapper runs the same capability contract.
+// Indexing, copying, retained capacity, aliasing, reframing, and resizing belong to the Bytes
+// capability. The factories supply each policy's construction requirements so every wrapper runs
+// the same capability contract.
 template <typename reserve_type, typename view_type>
 static auto
     check_bytes_contract(reserve_type reserve, view_type from_view, Test::TestResult& result)
@@ -186,10 +186,9 @@ static auto
   EXPECT_EQ(growing_concat.get_access().get_data()[concat_size + 1], U8('b'));
   EXPECT(growing_concat.get_access().get_data() != concat_allocation);
 
-  // Each destination index maps to the source index at `index + start`.
-  // Exhausting the nearby start and size combinations verifies clipping,
-  // overlap, zero padding and allocation reuse without copying implementation
-  // branches into the test.
+  // Each destination index maps to the source index at `index + start`. Exhausting the nearby start
+  // and size combinations verifies clipping, overlap, zero padding and allocation reuse without
+  // copying implementation branches into the test.
   constexpr auto reframe_source = "abcdef"_view;
   for (S64 start = -8; start <= 8; start++) {
     for (Count requested_size = 0; requested_size <= 12; requested_size++) {
@@ -399,8 +398,8 @@ VALIDATION_TEST(GlobalBytes, cross_thread_transfer) {
   transferred_bytes.append(U8('!'));
   EXPECT_EQ(transferred_bytes.get_view(), "thread owned!"_view);
 
-  // Main thread release proves that the process heap block can be released by a
-  // thread other than the one that allocated and populated the values.
+  // Main thread release proves that the process heap block can be released by a thread other than
+  // the one that allocated and populated the values.
   transferred_bytes.reset();
   EXPECT(!transferred_bytes.get_access().get_data());
 }

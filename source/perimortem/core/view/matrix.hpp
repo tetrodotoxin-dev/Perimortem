@@ -9,18 +9,17 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::View {
-// Matrix provides allocation free read access to one value for every coordinate
-// in its multidimensional Size. Axis zero is contiguous and each following axis
-// advances by the product of the preceding extents. Construction preserves the
-// supplied Size only when its value count is representable and exactly matches
-// the supplied View::Vector. Every other input produces the zero initialized
-// representation. A valid Size with an empty axis retains its other extents
-// while referencing no values.
+// Matrix provides allocation free read access to one value for every coordinate in its
+// multidimensional Size. Axis zero is contiguous and each following axis advances by the product of
+// the preceding extents. Construction preserves the supplied Size only when its value count is
+// representable and exactly matches the supplied View::Vector. Every other input produces the zero
+// initialized representation. A valid Size with an empty axis retains its other extents while
+// referencing no values.
 //
-// Indexing never reads outside the supplied range with negative coordinates or
-// coordinates outside any axis returning a zero initialized value. Matrix does
-// not extend the source storage lifetime. Relocating or releasing the source
-// values invalidates Matrix, so callers reacquire it after such an operation.
+// Indexing never reads outside the supplied range with negative coordinates or coordinates outside
+// any axis returning a zero initialized value. Matrix does not extend the source storage lifetime.
+// Relocating or releasing the source values invalidates Matrix, so callers reacquire it after such
+// an operation.
 template <typename type, Count dimensions>
 class Matrix {
   static_assert(dimensions > 0);

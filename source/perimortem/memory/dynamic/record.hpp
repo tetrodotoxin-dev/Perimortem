@@ -9,32 +9,30 @@
 #include "perimortem/memory/allocator/bibliotheca.hpp"
 
 namespace Perimortem::Memory::Dynamic {
-// Copies share one value and a reservation on its Bibliotheca allocation. The
-// last Record destroys that value before returning the allocation. Records
-// stay on the allocating thread because Bibliotheca is thread local.
+// Copies share one value and a reservation on its Bibliotheca allocation. The last Record destroys
+// that value before returning the allocation. Records stay on the allocating thread because
+// Bibliotheca is thread local.
 //
-// Move construction retains the source value. Move assignment exchanges the
-// two values, so both Records remain valid.
+// Move construction retains the source value. Move assignment exchanges the two values, so both
+// Records remain valid.
 template <typename value_type>
 class Record {
  public:
-  // Constructs a new Record allocation by copying `source`. Explicit
-  // construction keeps the allocation and independent value visible at the
-  // call site.
+  // Constructs a new Record allocation by copying `source`. Explicit construction keeps the
+  // allocation and independent value visible at the call site.
   explicit Record(const value_type& source)
     requires(__is_constructible(value_type, const value_type&))
       : Record([&source] { return value_type(source); }) {}
 
-  // Constructs a new Record allocation by moving from `source`. Explicit
-  // construction keeps the allocation and source state change visible at the
-  // call site.
+  // Constructs a new Record allocation by moving from `source`. Explicit construction keeps the
+  // allocation and source state change visible at the call site.
   explicit Record(value_type&& source)
     requires(__is_constructible(value_type, value_type &&))
       : Record([&source] { return value_type(Core::Data::take(source)); }) {}
 
-  // The factory constructs the value directly in Bibliotheca storage so its
-  // lifetime begins under the shared reservation. Explicit construction
-  // prevents an unrelated callable from implicitly creating a Record.
+  // The factory constructs the value directly in Bibliotheca storage so its lifetime begins under
+  // the shared reservation. Explicit construction prevents an unrelated callable from implicitly
+  // creating a Record.
   template <typename factory_type>
   explicit Record(factory_type factory)
     requires requires(factory_type create) { requires __is_same(value_type, decltype(create())); }

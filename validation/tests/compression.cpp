@@ -107,15 +107,15 @@ static constexpr Storage::Bytes<9> single_compressed = {{
   0x43,
 }};
 
-// Corrupt only the Adler32 trailer so inflation reaches checksum validation
-// after decoding an otherwise valid payload.
+// Corrupt only the Adler32 trailer so inflation reaches checksum validation after decoding an
+// otherwise valid payload.
 static constexpr Storage::Bytes<26> bad_adler_compressed = {{
   0x78, 0xDA, 0xF3, 0x48, 0xCD, 0xC9, 0xC9, 0xD7, 0x51, 0x08, 0x48, 0x2D, 0xCA,
   0xCC, 0xCD, 0x2F, 0x2A, 0x49, 0xCD, 0x55, 0x04, 0x00, 0x3D, 0x2E, 0x06, 0x79,
 }};
 
-// Repeat requires an earlier code length. This dynamic header emits it first so
-// inflation must reject the sequence before reading its repeat count.
+// Repeat requires an earlier code length. This dynamic header emits it first so inflation must
+// reject the sequence before reading its repeat count.
 static constexpr Storage::Bytes<10> repeat_without_previous = {{
   0x78,
   0x9C,
@@ -129,8 +129,8 @@ static constexpr Storage::Bytes<10> repeat_without_previous = {{
   0x01,
 }};
 
-// One zero length is accepted before an undefined code invalidates the bit
-// reader. The rejected symbol must not become an unbounded fill count.
+// One zero length is accepted before an undefined code invalidates the bit reader. The rejected
+// symbol must not become an unbounded fill count.
 static constexpr Storage::Bytes<10> invalid_dynamic_symbol = {{
   0x78,
   0x9C,
@@ -144,8 +144,8 @@ static constexpr Storage::Bytes<10> invalid_dynamic_symbol = {{
   0x01,
 }};
 
-// Three one bit codes cannot share a two value prefix space. Reject the meta
-// alphabet before constructing its internal Huffman tables.
+// Three one bit codes cannot share a two value prefix space. Reject the meta alphabet before
+// constructing its internal Huffman tables.
 static constexpr Storage::Bytes<10> overcommitted_meta_codes = {{
   0x78,
   0x9C,
@@ -322,8 +322,8 @@ VALIDATION_TEST(CompressionTests, roundtrip_short) {
 }
 
 VALIDATION_TEST(CompressionTests, roundtrip_binary) {
-  // Every possible byte value prevents a text only round trip from masking
-  // signed conversion or lookup table errors.
+  // Every possible byte value prevents a text only round trip from masking signed conversion or
+  // lookup table errors.
   Storage::Bytes<256> all_bytes;
   for (Count i = 0; i < 256; i++) {
     all_bytes[i] = U8(i);

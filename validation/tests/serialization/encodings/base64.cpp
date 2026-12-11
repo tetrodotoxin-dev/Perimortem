@@ -129,9 +129,9 @@ VALIDATION_TEST(SerializationBase64, alphabet) {
 }
 
 VALIDATION_TEST(SerializationBase64, padded_vector_tail) {
-  // A final padded quartet can end exactly at a vector batch boundary. It
-  // still belongs to the scalar tail, otherwise subtracting that batch from
-  // the unpadded input count underflows and the decoder walks past the source.
+  // A final padded quartet can end exactly at a vector batch boundary. It still belongs to the
+  // scalar tail, otherwise subtracting that batch from the unpadded input count underflows and the
+  // decoder walks past the source.
   U8 encoded[192];
   for (Count size = 96; size <= 192; size += 96) {
     for (Count padding = 1; padding <= 2; ++padding) {
@@ -181,9 +181,8 @@ VALIDATION_TEST(SerializationBase64, decode_image) {
 
       const View::Bytes encoded = base64_bytes.get_view().slice(0, base64_bytes.get_size() - 1);
 
-      // This binary fixture is independent of the evolving TTX source
-      // grammar. Regenerate the golden encoding only when intentionally
-      // replacing the PNG.
+      // This binary fixture is independent of the evolving TTX source grammar. Regenerate the
+      // golden encoding only when intentionally replacing the PNG.
       const auto decoded_bytes = decode(encoded, result);
       EXPECT(decoded_bytes.get_view() == source_bytes.get_view());
     };
@@ -240,9 +239,8 @@ VALIDATION_TEST(SerializationBase64, encode_image) {
 
       const View::Bytes encoded = base64_bytes.get_view().slice(0, base64_bytes.get_size() - 1);
 
-      // This binary fixture is independent of the evolving TTX source
-      // grammar. Regenerate the golden encoding only when intentionally
-      // replacing the PNG.
+      // This binary fixture is independent of the evolving TTX source grammar. Regenerate the
+      // golden encoding only when intentionally replacing the PNG.
       const auto encoded_bytes = Encodings::Base64::encode(source_bytes.get_view());
       EXPECT_TEXT(encoded_bytes.get_view(), encoded);
     };

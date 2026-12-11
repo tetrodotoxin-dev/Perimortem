@@ -9,9 +9,9 @@ using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Perimortem::Serialization;
 
-// Existing Nodes can retain Views into another source buffer or Arena. Copying
-// each range while recreating its shape makes Blueprint construction detach the
-// resulting tree from every source lifetime.
+// Existing Nodes can retain Views into another source buffer or Arena. Copying each range while
+// recreating its shape makes Blueprint construction detach the resulting tree from every source
+// lifetime.
 static auto materialize_node(Allocator::Arena& arena, const Formats::Json::Node& source)
     -> Formats::Json::Node {
   if (source.is_boolean()) {

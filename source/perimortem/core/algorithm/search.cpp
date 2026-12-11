@@ -18,8 +18,8 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
     return 0;
   }
 
-  // A one byte query uses the dedicated byte scan without substring tail
-  // filtering or candidate verification.
+  // A one byte query uses the dedicated byte scan without substring tail filtering or candidate
+  // verification.
   if (value.get_size() == 1) {
     return match(src, value[0]);
   }
@@ -37,9 +37,9 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
 
 #ifdef __AVX2__
 
-  // Pad the query and its active byte mask to one AVX2 register. Requiring two
-  // source registers keeps every candidate verification load inside the view,
-  // including candidates near the end of the vector loop.
+  // Pad the query and its active byte mask to one AVX2 register. Requiring two source registers
+  // keeps every candidate verification load inside the view, including candidates near the end of
+  // the vector loop.
   constexpr auto vectorize_limit = sizeof(__m256i);
   const Count source_size = src.get_size();
   const Count value_size = value.get_size();
@@ -55,8 +55,8 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
     const auto test_filter =
         _mm256_loadu_si256(Data::cast<const __m256i_u>(value_filter.get_access().get_data()));
 
-    // Compare the first and last query bytes at 32 candidate offsets. Only
-    // offsets matching both endpoints load and compare the complete query.
+    // Compare the first and last query bytes at 32 candidate offsets. Only offsets matching both
+    // endpoints load and compare the complete query.
     for (; i < src.get_size() - vectorize_limit * 2; i += vectorize_limit) {
       const auto head_block = _mm256_loadu_si256(Data::cast<const __m256i_u>(src.get_data() + i));
       const auto tail_block =
@@ -70,9 +70,8 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
         auto index = __builtin_ctzg(range_mask);
         range_mask ^= 1 << index;
 
-        // Zero bytes beyond the target length before comparing the complete
-        // register. One vector comparison can then validate the candidate
-        // without constructing a separate short range.
+        // Zero bytes beyond the target length before comparing the complete register. One vector
+        // comparison can then validate the candidate without constructing a separate short range.
         const auto test_block =
             _mm256_loadu_si256(Data::cast<const __m256i_u>(src.get_data() + i + index));
         const auto possible_match = _mm256_and_si256(test_block, test_filter);
@@ -89,8 +88,8 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Count {
 
   // The same scan handles the vector tail and targets without AVX2.
   for (; i < src.get_size() - tail_offset; i++) {
-    // Skip unless both head and tail bytes match. Any mismatch rules out this
-    // position without touching the middle bytes.
+    // Skip unless both head and tail bytes match. Any mismatch rules out this position without
+    // touching the middle bytes.
     if (src[i] != value[0] || src[i + tail_offset] != value[tail_offset]) {
       continue;
     }
@@ -116,8 +115,7 @@ auto Algorithm::Search::match(View::Bytes src, U8 value) -> Count {
     return Count(-1);
   }
 
-  // Byte queries need one equality mask per block and no separate candidate
-  // verification.
+  // Byte queries need one equality mask per block and no separate candidate verification.
   Count i = 0;
   auto source_data = src.get_data();
 
@@ -127,8 +125,8 @@ auto Algorithm::Search::match(View::Bytes src, U8 value) -> Count {
   if (src.get_size() >= vectorize_limit) [[likely]] {
     const auto test_mask = _mm256_set1_epi8(value);
 
-    // Each comparison covers 32 consecutive bytes. The least set mask bit gives
-    // the first matching offset and preserves first occurrence behavior.
+    // Each comparison covers 32 consecutive bytes. The least set mask bit gives the first matching
+    // offset and preserves first occurrence behavior.
     for (; i < src.get_size() - vectorize_limit; i += vectorize_limit) {
       const auto source_block = _mm256_loadu_si256(Data::cast<const __m256i_u>(source_data + i));
 
@@ -143,8 +141,8 @@ auto Algorithm::Search::match(View::Bytes src, U8 value) -> Count {
 
 #endif
 
-  // Scan bytes not covered by the vector loop. This is also the complete path
-  // on targets without AVX2.
+  // Scan bytes not covered by the vector loop. This is also the complete path on targets without
+  // AVX2.
   for (; i < src.get_size(); i++) {
     if (value == source_data[i]) {
       return i;

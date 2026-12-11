@@ -33,10 +33,9 @@ static Harness HashBench = {
   .setup = []() { fill_hash(hash_buffer); },
 };
 
-// Create a data dependency which disables Clang SIMD optimization so we can get
-// a feel for scalar performance since in real use hashes tend to be performed
-// as part of a hot path and it's not typical to vectorize over a range of a
-// thousand keys in one go.
+// Create a data dependency which disables Clang SIMD optimization so we can get a feel for scalar
+// performance since in real use hashes tend to be performed as part of a hot path and it's not
+// typical to vectorize over a range of a thousand keys in one go.
 VALIDATION_BENCHMARK(HashBench, u32_x8192) {
   U32 input = Data::cast<U32>(hash_buffer.get_view().get_data())[0];
   U64 accumulator = 0;
@@ -63,8 +62,8 @@ VALIDATION_BENCHMARK(HashBench, u64_x8192) {
 
 template <Count hash_length>
 static auto compute_hash() -> void {
-  // Slide the window by one byte per iteration so the optimizer cannot prove
-  // all calls return the same value and fold the XOR chain to zero.
+  // Slide the window by one byte per iteration so the optimizer cannot prove all calls return the
+  // same value and fold the XOR chain to zero.
   constexpr Count max_offset = 8;
   U64 accumulator = 0;
   for (Count i = 0; i < hash_batch; i++) {

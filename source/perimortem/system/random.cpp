@@ -64,9 +64,9 @@ enum class HardwareSeedResult : U8 {
   Failed,
 };
 
-// UUID version 7 encodes Unix milliseconds as part of its wire format. Keeping
-// this wall clock read private prevents its stamp from being compared with the
-// public monotonic clock used for interval measurement.
+// UUID version 7 encodes Unix milliseconds as part of its wire format. Keeping this wall clock read
+// private prevents its stamp from being compared with the public monotonic clock used for interval
+// measurement.
 static auto unix_milliseconds() -> U64 {
 
 #ifdef TOOLCHAIN_WINDOWS
@@ -91,9 +91,9 @@ struct PhiloxState {
 
 #ifdef __AVX2__
 
-  // Philox4x32 uses two multiplication constants and advances its key with two
-  // Weyl constants after each round. Duplicating those pairs across the AVX2
-  // lanes evaluates two independent Philox generators per vector.
+  // Philox4x32 uses two multiplication constants and advances its key with two Weyl constants after
+  // each round. Duplicating those pairs across the AVX2 lanes evaluates two independent Philox
+  // generators per vector.
   static constexpr __m256i philox4x32_constants = _mm256_set_epi64x(
       S64(0x00000000'D2511F53),
       S64(0x00000000'CD9E8D57),
@@ -110,8 +110,8 @@ struct PhiloxState {
       S64(0x9E2779B9'00000000),
       S64(0xBB67AE85'00000000));
 
-  // Reorders the multiplied counter halves for the next round. The high half
-  // crosses each 64 bit pair while the low half moves into the high position.
+  // Reorders the multiplied counter halves for the next round. The high half crosses each 64 bit
+  // pair while the low half moves into the high position.
   static constexpr U8 counter_shuffle = 0b10'01'00'11;
 
 #endif
@@ -133,9 +133,9 @@ struct PhiloxState {
   Count index;
 };
 
-// Native x86 hosts use the hardware generator as the shortest seed path. The
-// feature check avoids executing RDRAND on older processors, while bounded
-// retries handle the instruction's documented transient failure.
+// Native x86 hosts use the hardware generator as the shortest seed path. The feature check avoids
+// executing RDRAND on older processors, while bounded retries handle the instruction's documented
+// transient failure.
 static auto read_hardware_seed(PhiloxSeed& seed) -> HardwareSeedResult {
 
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
@@ -184,9 +184,9 @@ static auto read_hardware_seed(PhiloxSeed& seed) -> HardwareSeedResult {
 #endif
 }
 
-// Platforms with a direct entropy syscall can still seed Philox when hardware
-// generation is unavailable. Keeping this operation private avoids presenting
-// Random as a general cryptographic entropy API.
+// Platforms with a direct entropy syscall can still seed Philox when hardware generation is
+// unavailable. Keeping this operation private avoids presenting Random as a general cryptographic
+// entropy API.
 static auto read_host_seed(PhiloxSeed& seed) -> Bool {
 
 #ifdef TOOLCHAIN_LINUX
@@ -221,8 +221,8 @@ static auto read_host_seed(PhiloxSeed& seed) -> Bool {
 #endif
 }
 
-// The SplitMix64 avalanche diffuses every changing input bit across one seed
-// word without adding state to the Philox generator.
+// The SplitMix64 avalanche diffuses every changing input bit across one seed word without adding
+// state to the Philox generator.
 static constexpr auto mix_seed(U64 value) -> U64 {
   value ^= value >> 30;
   value *= 0xBF58476D1CE4E5B9ULL;
@@ -231,9 +231,9 @@ static constexpr auto mix_seed(U64 value) -> U64 {
   return value ^ (value >> 31);
 }
 
-// Hardware and host entropy are always mixed with runtime noise. The process
-// sequence separates initialization attempts when clock samples repeat, while
-// monotonic and Unix time add variation across threads and process starts.
+// Hardware and host entropy are always mixed with runtime noise. The process sequence separates
+// initialization attempts when clock samples repeat, while monotonic and Unix time add variation
+// across threads and process starts.
 static auto mix_runtime_noise(PhiloxSeed& seed) -> void {
   U64 state = Diagnostics::Time::now().get_nanoseconds();
   state ^= unix_milliseconds() * 0x9E3779B97F4A7C15ULL;
@@ -245,10 +245,9 @@ static auto mix_runtime_noise(PhiloxSeed& seed) -> void {
   }
 }
 
-// A fallback changes which external source contributes seed bytes but does not
-// make the noncryptographic generator unusable. Report host entropy and runtime
-// noise once per process so diagnostics preserve that change without one
-// warning per thread.
+// A fallback changes which external source contributes seed bytes but does not make the
+// noncryptographic generator unusable. Report host entropy and runtime noise once per process so
+// diagnostics preserve that change without one warning per thread.
 static auto report_seed_fallback(U8& reported, View::Bytes message) -> void {
   if (__atomic_exchange_n(&reported, U8(1), __ATOMIC_RELAXED) == 0) {
     Diagnostics::Log::warning(message);
@@ -291,9 +290,9 @@ static auto create_seed() -> PhiloxSeed {
 
 // Advances four counter depths for each of the two vectorized Philox channels.
 //
-// One refill produces sixteen 64 bit values. All four depths must pass through
-// every Philox round. Leaving depth zero as the raw counter would preserve
-// uniqueness while destroying the statistical meaning of the generator.
+// One refill produces sixteen 64 bit values. All four depths must pass through every Philox round.
+// Leaving depth zero as the raw counter would preserve uniqueness while destroying the statistical
+// meaning of the generator.
 static constexpr auto bump_counter(PhiloxState& state) -> void {
 
 #ifdef __AVX2__
@@ -329,9 +328,8 @@ static constexpr auto bump_counter(PhiloxState& state) -> void {
 
 #else
 
-  // Each AVX2 lane contains one four word Philox counter. Evaluate those same
-  // lanes and depths in order so the scalar path preserves the generated
-  // stream.
+  // Each AVX2 lane contains one four word Philox counter. Evaluate those same lanes and depths in
+  // order so the scalar path preserves the generated stream.
   for (Count depth = 0; depth < channel_depth; ++depth) {
     for (Count lane = 0; lane < 2; ++lane) {
       const U64 lower = state.counters[lane * 2] + depth;
@@ -367,9 +365,8 @@ static constexpr auto bump_counter(PhiloxState& state) -> void {
   state.index = 0;
 }
 
-// Seeds independent keys and counters for one thread local generator. Keeping
-// the state thread local avoids synchronization and false sharing in the hot
-// generate() path.
+// Seeds independent keys and counters for one thread local generator. Keeping the state thread
+// local avoids synchronization and false sharing in the hot generate() path.
 static auto create_prng() -> PhiloxState {
   PhiloxState state;
   const PhiloxSeed seed = create_seed();

@@ -31,17 +31,16 @@ constexpr auto encoding_size(U64 magnitude) -> Count {
 }
 
 constexpr auto write_value(Access::Bytes target, Count& cursor, S64 value, U8 flags) -> Bool {
-  // Serial stores negative values as a magnitude plus a sign flag so their
-  // payload width matches positive values.
+  // Serial stores negative values as a magnitude plus a sign flag so their payload width matches
+  // positive values.
   if (value < 0) {
     flags |= negate_flag;
   }
 
   U64 magnitude = Math::Scalar::magnitude<U64>(value);
 
-  // The low type nibble records payload width. Select the narrowest width that
-  // preserves the magnitude so small values and blob lengths do not carry
-  // unused leading bytes.
+  // The low type nibble records payload width. Select the narrowest width that preserves the
+  // magnitude so small values and blob lengths do not carry unused leading bytes.
   const Count payload_size = encoding_size(magnitude);
 
   constexpr Count type_size = 1;

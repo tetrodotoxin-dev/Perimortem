@@ -18,8 +18,8 @@ namespace Perimortem::Tests {
 auto remove_directory(System::Filesystem::View::Path path) -> Bool;
 auto remove_tree(System::Filesystem::View::Path path) -> Bool;
 
-// Creates a unique temporary tree and removes it after the callback returns.
-// Assertions that return from the callback still allow its cleanup to run.
+// Creates a unique temporary tree and removes it after the callback returns. Assertions that return
+// from the callback still allow its cleanup to run.
 template <typename callback_type>
 auto with_directory(callback_type callback, Toolchain::Validation::Test::TestResult& result)
     -> void {

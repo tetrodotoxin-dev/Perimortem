@@ -11,19 +11,17 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Serialization::Formats {
-// Version represents an ordered sequence of exactly `component_extent` U16
-// components. The component count is part of the type and defaults to two.
-// Construction and parsing zero fill unspecified trailing components, while
-// comparison reads every component from left to right. Every sequence,
-// including all zeroes, is a valid version. Absence is represented by Option
-// instead of reserving one sequence.
+// Version represents an ordered sequence of exactly `component_extent` U16 components. The
+// component count is part of the type and defaults to two. Construction and parsing zero fill
+// unspecified trailing components, while comparison reads every component from left to right. Every
+// sequence, including all zeroes, is a valid version. Absence is represented by Option instead of
+// reserving one sequence.
 //
-// Text contains decimal components separated by periods. Leading zeroes and
-// values larger than U16 are rejected so every accepted component has one
-// representation. Parsing stops before a suffix that cannot begin another
-// decimal component. A period followed by a decimal digit always begins a new
-// component and returns None when accepting that component would narrow the
-// source into the selected component count.
+// Text contains decimal components separated by periods. Leading zeroes and values larger than U16
+// are rejected so every accepted component has one representation. Parsing stops before a suffix
+// that cannot begin another decimal component. A period followed by a decimal digit always begins a
+// new component and returns None when accepting that component would narrow the source into the
+// selected component count.
 template <Count component_extent = 2>
   requires(component_extent > 0)
 class Version {
@@ -35,9 +33,8 @@ class Version {
  public:
   constexpr Version() = default;
 
-  // Aggregate construction accepts up to `component_extent` components and
-  // zero fills the remainder. Call sites use an extra pair of braces, as in
-  // `Version<4> version = {{1, 2}}`.
+  // Aggregate construction accepts up to `component_extent` components and zero fills the
+  // remainder. Call sites use an extra pair of braces, as in `Version<4> version = {{1, 2}}`.
   constexpr Version(const Components& components) : components(components) {}
 
   static constexpr auto parse(Core::View::Bytes text) -> Core::Storage::Option<Version> {
@@ -107,10 +104,9 @@ class Version {
 
   constexpr auto operator>(const Version& rhs) const -> Bool { return rhs < *this; }
 
-  // Serializes every component into caller supplied storage and returns a View
-  // over exactly the written range. Trailing zeroes remain in the text, so the
-  // selected component count determines the exact output shape. Insufficient
-  // storage returns None without changing the supplied bytes.
+  // Serializes every component into caller supplied storage and returns a View over exactly the
+  // written range. Trailing zeroes remain in the text, so the selected component count determines
+  // the exact output shape. Insufficient storage returns None without changing the supplied bytes.
   constexpr auto serialize(Core::Access::Bytes output) const
       -> Core::Storage::Option<Core::View::Bytes> {
     Count required_size = component_extent - 1;
@@ -146,8 +142,8 @@ class Version {
 
   static constexpr auto get_max_serialized_size() -> Count { return component_extent * 6 - 1; }
 
-  // Returns every component in comparison order. The View remains valid while
-  // this Version remains alive at the same address.
+  // Returns every component in comparison order. The View remains valid while this Version remains
+  // alive at the same address.
   constexpr auto get_components() const -> Core::View::Vector<U16> {
     return Core::View::Vector<U16>(components.source_block[0], component_extent);
   }

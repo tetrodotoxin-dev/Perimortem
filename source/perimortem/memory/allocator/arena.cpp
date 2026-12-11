@@ -26,9 +26,9 @@ Allocator::Arena::~Arena() {
 }
 
 auto Allocator::Arena::reset() -> void {
-  // Retain the oldest page so the next transaction can allocate without another
-  // Bibliotheca checkout. Newer pages are remitted and allocation resumes after
-  // the embedded link in the retained page.
+  // Retain the oldest page so the next transaction can allocate without another Bibliotheca
+  // checkout. Newer pages are remitted and allocation resumes after the embedded link in the
+  // retained page.
   U8* previous = *Data::cast<U8*>(rented_block);
   while (previous != nullptr) {
     auto rented = rented_block;
@@ -42,8 +42,8 @@ auto Allocator::Arena::reset() -> void {
 }
 
 auto Allocator::Arena::fetch_page(Count bytes_requested) -> void {
-  // The page link and final bump alignment both need room. Bibliotheca sees
-  // only the resulting byte count, so reject arithmetic overflow here first.
+  // The page link and final bump alignment both need room. Bibliotheca sees only the resulting byte
+  // count, so reject arithmetic overflow here first.
   constexpr Count overhead = arena_alignment + arena_alignment - 1;
   if (bytes_requested > Count(-1) - overhead) {
     Diagnostics::Log::fatal("Arena allocation size overflow."_view);
@@ -52,8 +52,8 @@ auto Allocator::Arena::fetch_page(Count bytes_requested) -> void {
   const Count alloc_size = Math::Scalar::max(page_size, bytes_requested + arena_alignment);
   auto alloc = Allocator::Bibliotheca::check_out(alloc_size);
 
-  // The aligned prefix stores a link to the former page. Reset and destruction
-  // can then remit every page without a separate allocation for bookkeeping.
+  // The aligned prefix stores a link to the former page. Reset and destruction can then remit every
+  // page without a separate allocation for bookkeeping.
   U8** previous = Data::cast<U8*>(alloc.get_data());
   *previous = rented_block;
   rented_block = alloc.get_data();

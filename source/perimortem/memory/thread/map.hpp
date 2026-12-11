@@ -8,19 +8,18 @@
 #include "perimortem/memory/container/map.hpp"
 
 namespace Perimortem::Memory::Thread {
-// Thread Map stores its control hashes, keys and values in the current thread's
-// Bibliotheca archive. Every key and value lifetime ends before the allocation
-// is remitted. The Map remains in its allocating thread through access, growth
-// and destruction. Crossing a thread boundary requires copying its key value
-// pairs into Global storage.
+// Thread Map stores its control hashes, keys and values in the current thread's Bibliotheca
+// archive. Every key and value lifetime ends before the allocation is remitted. The Map remains in
+// its allocating thread through access, growth and destruction. Crossing a thread boundary requires
+// copying its key value pairs into Global storage.
 template <typename key_type, typename value_type>
 class Map final : public Container::Map<key_type, value_type, Allocator::Thread> {
 
  public:
   constexpr Map() = default;
 
-  // Capacity construction allocates without creating key value pairs. Explicit
-  // construction prevents an integer from silently reserving storage.
+  // Capacity construction allocates without creating key value pairs. Explicit construction
+  // prevents an integer from silently reserving storage.
   explicit Map(Count reserved_capacity) {
     Container::Map<key_type, value_type, Allocator::Thread>::ensure_capacity(reserved_capacity);
   }

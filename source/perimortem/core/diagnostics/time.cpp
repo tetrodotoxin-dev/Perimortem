@@ -18,20 +18,18 @@ using namespace Perimortem::Core;
 
 constexpr Count nanoseconds_per_second = Count(1'000'000'000);
 
-// One sample shared by the module gives every diagnostic thread the same
-// elapsed origin instead of starting a new timeline when each thread first
-// logs.
+// One sample shared by the module gives every diagnostic thread the same elapsed origin instead of
+// starting a new timeline when each thread first logs.
 const Diagnostics::Time boot_time = Diagnostics::Time::now();
 
 auto Diagnostics::Time::now() -> Diagnostics::Time {
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  // Windows documents that performance frequency "is fixed at system boot and
-  // is consistent across all processors."
+  // Windows documents that performance frequency "is fixed at system boot and is consistent across
+  // all processors."
   //
-  // Run a single static check to get the value once and then cache it across
-  // threads.
+  // Run a single static check to get the value once and then cache it across threads.
   auto callback = []() {
     LARGE_INTEGER frequency;
     QueryPerformanceFrequency(&frequency);
@@ -40,9 +38,9 @@ auto Diagnostics::Time::now() -> Diagnostics::Time {
 
   static U64 tick_rate = callback();
 
-  // Scale the whole seconds and remaining ticks separately. Multiplying the
-  // complete performance counter by one billion would overflow after a long
-  // host uptime even when the final nanosecond position remains representable.
+  // Scale the whole seconds and remaining ticks separately. Multiplying the complete performance
+  // counter by one billion would overflow after a long host uptime even when the final nanosecond
+  // position remains representable.
   LARGE_INTEGER counter;
   QueryPerformanceCounter(&counter);
 

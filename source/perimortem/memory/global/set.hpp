@@ -8,10 +8,9 @@
 #include "perimortem/memory/container/set.hpp"
 
 namespace Perimortem::Memory::Global {
-// Global Set stores its control hashes and keys in process heap storage that
-// can be released from any thread. This supports explicit transfer across
-// thread boundaries at the cost of process allocator synchronization.
-// Concurrent access still requires synchronization. Every key must
+// Global Set stores its control hashes and keys in process heap storage that can be released from
+// any thread. This supports explicit transfer across thread boundaries at the cost of process
+// allocator synchronization. Concurrent access still requires synchronization. Every key must
 // independently permit access and destruction in the receiving thread.
 template <typename key_type>
 class Set final : public Container::Set<key_type, Allocator::Heap> {
@@ -19,8 +18,8 @@ class Set final : public Container::Set<key_type, Allocator::Heap> {
  public:
   constexpr Set() = default;
 
-  // Capacity construction allocates without creating keys. Explicit
-  // construction prevents an integer from silently reserving storage.
+  // Capacity construction allocates without creating keys. Explicit construction prevents an
+  // integer from silently reserving storage.
   explicit Set(Count reserved_capacity) {
     Container::Set<key_type, Allocator::Heap>::ensure_capacity(reserved_capacity);
   }

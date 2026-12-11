@@ -205,9 +205,9 @@ static constexpr Count keyword_count = Data::array_size(keyword_source);
 
 static Storage::Vector<const View::Bytes*, max_key_count> lookup_scramble;
 static auto create_scramble(Count mask) -> void {
-  // Build the lookup sequence before timing so random generation is excluded
-  // from each sample. Random order prevents declaration order from biasing
-  // cache and branch behavior, while `mask` selects the hit rate.
+  // Build the lookup sequence before timing so random generation is excluded from each sample.
+  // Random order prevents declaration order from biasing cache and branch behavior, while `mask`
+  // selects the hit rate.
   for (Count i = 0; i < max_key_count; i++) {
     auto index = Random::generate();
     if (index & mask) {
@@ -283,11 +283,9 @@ static Harness MapKeywords = {
   MAP_KEYWORD_TEST(count, mask);            \
   MAP_TABLE_TEST(count, mask);
 
-// Run both lookup implementations with every source key present and with
-// roughly one hit per 1024 source keys. The sparse case measures miss costs
-// hidden by the complete hit case.
-// `hit_1000` selects 100.0% of source keys.
-// `hit_0001` selects about 0.1% of source keys.
+// Run both lookup implementations with every source key present and with roughly one hit per 1024
+// source keys. The sparse case measures miss costs hidden by the complete hit case. `hit_1000`
+// selects 100.0% of source keys. `hit_0001` selects about 0.1% of source keys.
 constexpr auto hit_1000 = Count(0b00000000'00000000);
 constexpr auto hit_0001 = Count(0b00000011'11111111);
 

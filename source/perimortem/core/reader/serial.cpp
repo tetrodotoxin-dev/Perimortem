@@ -27,8 +27,8 @@ enum class ReadFailure : U8 {
   TruncatedBlob,
 };
 
-// Invalidate the cursor before a log sink can observe the failed read. The
-// decoder's normal stack frame does not reserve the diagnostic buffer.
+// Invalidate the cursor before a log sink can observe the failed read. The decoder's normal stack
+// frame does not reserve the diagnostic buffer.
 [[gnu::cold, clang::noinline]] static auto fail_read(
     Reader::Serial& reader,
     ReadFailure failure,
@@ -117,8 +117,8 @@ auto Reader::Serial::read() -> Value {
     return fail_read(*this, ReadFailure::MagnitudeOverflow, field_start);
   }
 
-  // Reconstruct the original two's complement bits with unsigned subtraction.
-  // This restores the minimum S64 without signed overflow.
+  // Reconstruct the original two's complement bits with unsigned subtraction. This restores the
+  // minimum S64 without signed overflow.
   U64 signed_bits = magnitude;
   if (negative) {
     signed_bits = U64(0) - magnitude;
@@ -141,8 +141,8 @@ auto Reader::Serial::read() -> Value {
     return fail_read(*this, ReadFailure::TruncatedBlob, cursor, U64(value));
   }
 
-  // The returned View references bytes in the Serial source. Advance past that
-  // range so the next read begins at the following field.
+  // The returned View references bytes in the Serial source. Advance past that range so the next
+  // read begins at the following field.
   auto blob_start = data + cursor;
   cursor += blob_size;
   if (blob_size == 0) {

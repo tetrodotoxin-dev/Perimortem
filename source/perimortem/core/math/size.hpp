@@ -6,10 +6,10 @@
 #include "perimortem/core/storage/vector.hpp"
 
 namespace Perimortem::Core::Math {
-// Size stores one nonnegative finite extent for each axis. Construction
-// preserves finite values greater than zero and zero. Negative values, NaN and
-// infinities become zero. A Size is empty when any axis is zero. Storage stays
-// private because write access to an extent would break these guarantees.
+// Size stores one nonnegative finite extent for each axis. Construction preserves finite values
+// greater than zero and zero. Negative values, NaN and infinities become zero. A Size is empty when
+// any axis is zero. Storage stays private because write access to an extent would break these
+// guarantees.
 template <typename type, Count dimensions>
 class Size {
   static_assert(dimensions > 0);
@@ -37,9 +37,9 @@ class Size {
     return False;
   }
 
-  // Volume is expressed in the same scalar type as each extent, preserving the
-  // Size unit instead of assigning a storage interpretation. An empty Size or
-  // a product that cannot be represented by `type` returns zero.
+  // Volume is expressed in the same scalar type as each extent, preserving the Size unit instead of
+  // assigning a storage interpretation. An empty Size or a product that cannot be represented by
+  // `type` returns zero.
   constexpr auto get_volume() const -> type {
     type volume = type(1);
     for (Count axis = 0; axis < dimensions; axis++) {

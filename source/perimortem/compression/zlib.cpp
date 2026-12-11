@@ -9,9 +9,9 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::Compression;
 
-// Returns True only for a complete zlib header using Deflate with a valid
-// FCHECK value and no preset dictionary. These stream boundaries apply in
-// release builds before the bit reader consumes payload data.
+// Returns True only for a complete zlib header using Deflate with a valid FCHECK value and no
+// preset dictionary. These stream boundaries apply in release builds before the bit reader consumes
+// payload data.
 auto Zlib::validate_header(View::Bytes source) -> Bool {
   constexpr Count deflate_min_input_size = 7;
   constexpr U8 deflate_compression_method = 8;
@@ -41,8 +41,8 @@ auto Zlib::validate_header(View::Bytes source) -> Bool {
   return True;
 }
 
-// Compute the zlib trailer's Adler32 over uncompressed bytes. The standard 5552
-// byte batches amortize modulus operations while bounding both running sums.
+// Compute the zlib trailer's Adler32 over uncompressed bytes. The standard 5552 byte batches
+// amortize modulus operations while bounding both running sums.
 auto Zlib::calculate_checksum(View::Bytes data) -> U32 {
   constexpr U64 adler_modulus = 65521;
   constexpr Count batch_size = 5552;

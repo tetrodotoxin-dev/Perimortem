@@ -40,9 +40,9 @@ static auto expect_selected(
   selected.visit(visitor, none_visitor);
 }
 
-// Map policies share insertion, lookup, replacement, removal, traversal, copy,
-// capacity, and reset behavior. The factory supplies each policy's construction
-// requirements so every wrapper runs the same capability contract.
+// Map policies share insertion, lookup, replacement, removal, traversal, copy, capacity, and reset
+// behavior. The factory supplies each policy's construction requirements so every wrapper runs the
+// same capability contract.
 template <typename factory_type, typename move_factory_type>
 static auto check_map_contract(
     factory_type create,
@@ -217,9 +217,9 @@ static auto check_map_contract(
 
       result);
 
-  // Repeated cycles combine sentinel creation, replacement, reuse, clear and
-  // reset. Fixed arrays provide an independent model for every stored value
-  // while the table repeatedly crosses its growth boundaries.
+  // Repeated cycles combine sentinel creation, replacement, reuse, clear and reset. Fixed arrays
+  // provide an independent model for every stored value while the table repeatedly crosses its
+  // growth boundaries.
   constexpr Count model_size = 127;
   S32 expected[model_size] = {};
 
@@ -338,9 +338,9 @@ class AliasedReplacementValue {
   U8 values[4] = {};
 };
 
-// Structural mutation can rebuild probe storage during the callback. The
-// contract guarantees safe mutation and a valid resulting Map without
-// promising which remaining key value pairs the current traversal will visit.
+// Structural mutation can rebuild probe storage during the callback. The contract guarantees safe
+// mutation and a valid resulting Map without promising which remaining key value pairs the current
+// traversal will visit.
 VALIDATION_TEST(ThreadMap, visit_structural_mutation) {
   Thread::Map<S32, S32> values(1);
   const Count capacity = values.get_capacity();
@@ -802,9 +802,9 @@ VALIDATION_TEST(GlobalMap, capability_contract) {
       result);
 }
 
-// The source thread repeatedly grows the Map and moves its values within
-// process heap storage. Reading and resetting it on this thread verifies that
-// the keys, values and allocation can cross the native thread boundary.
+// The source thread repeatedly grows the Map and moves its values within process heap storage.
+// Reading and resetting it on this thread verifies that the keys, values and allocation can cross
+// the native thread boundary.
 VALIDATION_TEST(GlobalMap, cross_thread_reallocation) {
   global_map_counts = {};
 

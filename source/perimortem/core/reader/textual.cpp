@@ -88,8 +88,8 @@ auto Reader::Textual::read_flag() -> Bool {
     return false;
   }
 
-  // Accept either case for the leading byte. The remaining bytes retain the
-  // canonical lowercase spelling.
+  // Accept either case for the leading byte. The remaining bytes retain the canonical lowercase
+  // spelling.
   switch (source.get_data()[cursor]) {
   case 'T':
   case 't':
@@ -209,8 +209,8 @@ auto Reader::Textual::read_r64() -> R64 {
     return negative ? -result : result;
   }
 
-  // A decimal point ends the integer portion. Any later byte belongs to the
-  // next greedy read unless it is another decimal digit.
+  // A decimal point ends the integer portion. Any later byte belongs to the next greedy read unless
+  // it is another decimal digit.
   auto data = source.get_data();
   if (data[cursor] != '.') {
     return negative ? -result : result;

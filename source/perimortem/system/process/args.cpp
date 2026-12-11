@@ -48,10 +48,9 @@ static auto process_name(Access::Bytes path) -> View::Bytes {
 
 #endif
 
-// Splits one command line argument into the option name and authored value.
-// Positional arguments use an empty name. Leading dashes introduce an option.
-// Text after the first equals sign becomes its value, while an option without
-// an equals sign receives `true`.
+// Splits one command line argument into the option name and authored value. Positional arguments
+// use an empty name. Leading dashes introduce an option. Text after the first equals sign becomes
+// its value, while an option without an equals sign receives `true`.
 static auto parse_argument(View::Bytes argument) -> Storage::Pair<View::Bytes, View::Bytes> {
   if (argument.is_empty()) {
     return {View::Bytes(), argument};

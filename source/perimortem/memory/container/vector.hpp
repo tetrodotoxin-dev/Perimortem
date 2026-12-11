@@ -12,54 +12,51 @@
 #include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Container {
-// Vector stores contiguous mutable values with independent size and capacity.
-// The allocator supplies storage and value lifetimes while the container
-// shares the sequence operations across allocation systems.
+// Vector stores contiguous mutable values with independent size and capacity. The allocator
+// supplies storage and value lifetimes while the container shares the sequence operations across
+// allocation systems.
 //
-// Default construction reserves no storage. Views and writable Access describe
-// the current values without allocating or changing size. An unreserved Vector
-// supplies empty Access with a null pointer. Retained capacity can supply an
-// empty Access with its existing storage address.
+// Default construction reserves no storage. Views and writable Access describe the current values
+// without allocating or changing size. An unreserved Vector supplies empty Access with a null
+// pointer. Retained capacity can supply an empty Access with its existing storage address.
 //
-// `clear()` removes current values while retaining capacity. `reset()` detaches
-// the allocation. The selected lifetime rule determines when removed values
-// are destroyed and detached storage is reclaimed.
+// `clear()` removes current values while retaining capacity. `reset()` detaches the allocation. The
+// selected lifetime rule determines when removed values are destroyed and detached storage is
+// reclaimed.
 //
-// Copies receive independent current storage. Moves transfer the allocation
-// and leave the source empty and reusable under its original allocator. A
-// returned reference remains current until an operation replaces its value,
-// relocates it or replaces the allocation. Direct value mutation is supported.
+// Copies receive independent current storage. Moves transfer the allocation and leave the source
+// empty and reusable under its original allocator. A returned reference remains current until an
+// operation replaces its value, relocates it or replaces the allocation. Direct value mutation is
+// supported.
 //
-// Allocators supply typed Allocation, allocate, construct, relocate, destroy,
-// replace, deallocate and next_capacity operations. The container uses only
-// those public operations, allowing independent allocators to reuse it.
+// Allocators supply typed Allocation, allocate, construct, relocate, destroy, replace, deallocate
+// and next_capacity operations. The container uses only those public operations, allowing
+// independent allocators to reuse it.
 template <typename type, typename allocator_type>
 class Vector : private allocator_type {
 
  public:
   constexpr operator Core::View::Vector<type>() const { return get_view(); }
 
-  // Appends a copy of `value` and returns its stored value. `value` may refer
-  // to a current value because growth constructs the copy before relocating
-  // storage.
+  // Appends a copy of `value` and returns its stored value. `value` may refer to a current value
+  // because growth constructs the copy before relocating storage.
   constexpr auto insert(const type& value) -> type& {
     const auto copy_value = [&value] { return type(value); };
 
     return insert_value(copy_value);
   }
 
-  // Appends by moving `value` and returns its stored value. `value` may refer
-  // to a current value because growth transfers it before relocating storage.
-  // That current value remains alive in its moved from state until relocation.
+  // Appends by moving `value` and returns its stored value. `value` may refer to a current value
+  // because growth transfers it before relocating storage. That current value remains alive in its
+  // moved from state until relocation.
   constexpr auto insert(type&& value) -> type& {
     const auto move_value = [&value] { return type(Core::Data::take(value)); };
 
     return insert_value(move_value);
   }
 
-  // Appends copies of `view`. The source may refer to the current Vector
-  // because growth constructs the appended values before relocating the
-  // current allocation.
+  // Appends copies of `view`. The source may refer to the current Vector because growth constructs
+  // the appended values before relocating the current allocation.
   constexpr auto concat(Core::View::Vector<type> view) -> void
     requires(__is_constructible(type, const type&))
   {
@@ -91,12 +88,10 @@ class Vector : private allocator_type {
     size = required_size;
   }
 
-  // Removes the selected value in O(1) value operations by sacrificing relative
-  // order. The last value replaces it before the size decreases by one.
-  // Every other current value keeps its address and identity. References to the
-  // selected value or former last value no longer identify the same current
-  // value. An index outside the current size leaves the Vector unchanged and
-  // returns False.
+  // Removes the selected value in O(1) value operations by sacrificing relative order. The last
+  // value replaces it before the size decreases by one. Every other current value keeps its address
+  // and identity. References to the selected value or former last value no longer identify the same
+  // current value. An index outside the current size leaves the Vector unchanged and returns False.
   constexpr auto remove(Count index) -> Bool {
     if (index >= size) {
       return False;
@@ -123,12 +118,11 @@ class Vector : private allocator_type {
     return True;
   }
 
-  // Removes the selected value in O(n) value operations to preserve relative
-  // order. Each later value moves one position toward the front before the size
-  // decreases by one. Values before the selected index keep their
-  // address and identity. References at or after that index no longer identify
-  // the same current value. An index outside the current size leaves the Vector
-  // unchanged and returns False.
+  // Removes the selected value in O(n) value operations to preserve relative order. Each later
+  // value moves one position toward the front before the size decreases by one. Values before the
+  // selected index keep their address and identity. References at or after that index no longer
+  // identify the same current value. An index outside the current size leaves the Vector unchanged
+  // and returns False.
   constexpr auto remove_stable(Count index) -> Bool {
     if (index >= size) {
       return False;
@@ -158,13 +152,13 @@ class Vector : private allocator_type {
     return True;
   }
 
-  // Changes size while preserving values that remain within the new range.
-  // Growth within the current capacity does not replace the allocation. Every
-  // added value is value initialized. Shrinking, including to zero, retains the
-  // allocation while the allocator retires each removed value.
+  // Changes size while preserving values that remain within the new range. Growth within the
+  // current capacity does not replace the allocation. Every added value is value initialized.
+  // Shrinking, including to zero, retains the allocation while the allocator retires each removed
+  // value.
   //
-  // The value type must support default construction because this operation can
-  // grow. `retain()` supports shrinking types without a default constructor.
+  // The value type must support default construction because this operation can grow. `retain()`
+  // supports shrinking types without a default constructor.
   constexpr auto resize(Count new_size) -> void
     requires(__is_constructible(type))
   {
@@ -187,17 +181,15 @@ class Vector : private allocator_type {
     size = new_size;
   }
 
-  // Changes size without preserving current values. The allocation is reused
-  // only when `new_size` is greater than half capacity and does not exceed
-  // capacity. Every other nonzero size resets the Vector before asking its
-  // allocator for replacement capacity, avoiding a copy and allowing the
+  // Changes size without preserving current values. The allocation is reused only when `new_size`
+  // is greater than half capacity and does not exceed capacity. Every other nonzero size resets the
+  // Vector before asking its allocator for replacement capacity, avoiding a copy and allowing the
   // allocator to select storage for the new size.
   //
-  // A requested size of zero sets the Vector to its empty representation. The
-  // operation is limited to trivial value lifetimes so allocators can discard
-  // or expose storage without an observable lifetime transition. Added values
-  // have unspecified state and must be completely overwritten before they are
-  // read.
+  // A requested size of zero sets the Vector to its empty representation. The operation is limited
+  // to trivial value lifetimes so allocators can discard or expose storage without an observable
+  // lifetime transition. Added values have unspecified state and must be completely overwritten
+  // before they are read.
   constexpr auto forgetful_resize(Count new_size) -> void
     requires(__is_trivially_constructible(type) && __is_trivially_destructible(type))
   {
@@ -212,13 +204,12 @@ class Vector : private allocator_type {
     size = new_size;
   }
 
-  // Destructively slices the stored values without supporting extension.
-  // `start` removes values from the front and `count` is clipped to the
-  // remaining range. A start outside the current size or a count of zero clears
-  // the Vector while retaining its allocation.
+  // Destructively slices the stored values without supporting extension. `start` removes values
+  // from the front and `count` is clipped to the remaining range. A start outside the current size
+  // or a count of zero clears the Vector while retaining its allocation.
   //
-  // A nonzero start moves retained values at O(n) cost. No allocation occurs
-  // and capacity remains unchanged. The allocator retires every omitted value.
+  // A nonzero start moves retained values at O(n) cost. No allocation occurs and capacity remains
+  // unchanged. The allocator retires every omitted value.
   constexpr auto retain(Count start, Count count) -> void {
     if (start >= size || count == 0) {
       clear();
@@ -254,9 +245,8 @@ class Vector : private allocator_type {
     size = 0;
   }
 
-  // Returns the Vector to its allocation free empty representation. The
-  // allocator handles every current value lifetime and decides when detached
-  // storage can be reclaimed.
+  // Returns the Vector to its allocation free empty representation. The allocator handles every
+  // current value lifetime and decides when detached storage can be reclaimed.
   constexpr auto reset() -> void {
     if (block.get_data()) {
       get_allocator().deallocate(block, size);
@@ -267,9 +257,9 @@ class Vector : private allocator_type {
     size = 0;
   }
 
-  // Reserves capacity for at least `required_size` values without changing size
-  // or values. Existing references remain current when the request fits the
-  // present allocation. Growth relocates every current value.
+  // Reserves capacity for at least `required_size` values without changing size or values. Existing
+  // references remain current when the request fits the present allocation. Growth relocates every
+  // current value.
   constexpr auto ensure_capacity(Count required_size) -> void {
     if (required_size <= block.get_capacity()) {
       return;
@@ -281,9 +271,9 @@ class Vector : private allocator_type {
     replace_allocation(Core::Data::take(allocation));
   }
 
-  // Returns the value at `index`, or None when the index is outside the current
-  // size. The returned reference remains current until an operation replaces
-  // the allocation or relocates or replaces the value at that address.
+  // Returns the value at `index`, or None when the index is outside the current size. The returned
+  // reference remains current until an operation replaces the allocation or relocates or replaces
+  // the value at that address.
   constexpr auto operator[](Count index) const -> Core::Storage::Option<const type&> {
     if (index >= size) {
       return {};
@@ -312,9 +302,8 @@ class Vector : private allocator_type {
     return Core::View::Vector<type>(block.get_data()[0], size);
   }
 
-  // Observes writable values without allocating or changing capacity. Zero
-  // capacity supplies empty Access. Retained storage also supplies empty Access
-  // after clear() without constructing a value.
+  // Observes writable values without allocating or changing capacity. Zero capacity supplies empty
+  // Access. Retained storage also supplies empty Access after clear() without constructing a value.
   constexpr auto get_access() -> Core::Access::Vector<type> {
     return Core::Access::Vector<type>(block.get_data(), size);
   }
@@ -324,8 +313,8 @@ class Vector : private allocator_type {
  protected:
   constexpr Vector() = default;
 
-  // Explicit construction keeps an allocator argument from silently creating
-  // an independent container with its own storage.
+  // Explicit construction keeps an allocator argument from silently creating an independent
+  // container with its own storage.
   constexpr explicit Vector(allocator_type allocator)
       : allocator_type(Core::Data::take(allocator)) {}
 
@@ -390,8 +379,8 @@ class Vector : private allocator_type {
           get_allocator().next_capacity(block.get_capacity(), required_size);
       auto allocation = get_allocator().template allocate<type>(requested_capacity);
 
-      // The source used by `factory` may be a current value. Construct the
-      // insertion before relocation can move from or retire that source.
+      // The source used by `factory` may be a current value. Construct the insertion before
+      // relocation can move from or retire that source.
       get_allocator().construct(allocation.get_data() + index, Core::Data::take(factory));
       replace_allocation(Core::Data::take(allocation));
     }
@@ -405,8 +394,8 @@ class Vector : private allocator_type {
       return;
     }
 
-    // Byte copying preserves trivial values across both raw and constructed
-    // storage. Nontrivial values delegate lifetime creation to their allocator.
+    // Byte copying preserves trivial values across both raw and constructed storage. Nontrivial
+    // values delegate lifetime creation to their allocator.
     if constexpr (__is_trivially_copyable(type)) {
       if consteval {
         for (Count index = 0; index < count; index++) {
@@ -424,9 +413,8 @@ class Vector : private allocator_type {
 
   template <typename allocation_type>
   constexpr auto replace_allocation(allocation_type&& allocation) -> void {
-    // Relocation completes before the allocator can reclaim the former
-    // allocation. Publish the replacement only after every current value has
-    // reached it.
+    // Relocation completes before the allocator can reclaim the former allocation. Publish the
+    // replacement only after every current value has reached it.
     relocate_values(allocation.get_data(), block.get_data(), size);
     if (block.get_data()) {
       get_allocator().deallocate(block, size);

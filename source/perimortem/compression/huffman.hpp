@@ -10,23 +10,20 @@
 #include "perimortem/core/storage/vector.hpp"
 
 namespace Perimortem::Compression {
-// Huffman derives the encode and decode tables for one DEFLATE symbol alphabet.
-// Canonical assignment orders codes by length and then by symbol index for
-// equal lengths. Deriving both directions from that single rule prevents the
-// writer and reader from interpreting the same lengths differently. All lookup
-// storage lives directly in the value.
+// Huffman derives the encode and decode tables for one DEFLATE symbol alphabet. Canonical
+// assignment orders codes by length and then by symbol index for equal lengths. Deriving both
+// directions from that single rule prevents the writer and reader from interpreting the same
+// lengths differently. All lookup storage lives directly in the value.
 //
-// Fixed lookup storage supports at most 320 symbols. A code length from one
-// through fifteen selects that symbol, while zero omits it. Inflation validates
-// decoded lengths before construction. Deflate produces the same bounded form.
-// Construction indexes the fixed tables without repeating those checks
-// for each symbol. Calling it outside that internal contract is undefined.
+// Fixed lookup storage supports at most 320 symbols. A code length from one through fifteen selects
+// that symbol, while zero omits it. Inflation validates decoded lengths before construction.
+// Deflate produces the same bounded form. Construction indexes the fixed tables without repeating
+// those checks for each symbol. Calling it outside that internal contract is undefined.
 class Huffman {
  public:
-  // Code reverses canonical bits before storage. Writer consumes the stored
-  // value from its least significant bit, so the stream receives the canonical
-  // code from its most significant bit. A zero length is the invalid
-  // representation and appends nothing.
+  // Code reverses canonical bits before storage. Writer consumes the stored value from its least
+  // significant bit, so the stream receives the canonical code from its most significant bit. A
+  // zero length is the invalid representation and appends nothing.
   class Code {
    public:
     constexpr Code() {}
@@ -81,8 +78,8 @@ class Huffman {
         Count position = fill_offset[length]++;
         symbol_map[position] = U16(i);
 
-        // Store codes in bit reversed form so the writer can place them
-        // directly into the accumulator without a per symbol reversal.
+        // Store codes in bit reversed form so the writer can place them directly into the
+        // accumulator without a per symbol reversal.
 
         U32 canonical = base_code[length] + U32(position - base_index[length]);
         U32 reversed = 0;
@@ -96,8 +93,8 @@ class Huffman {
       }
     }
 
-    // Populate the 9 bit fast decode table. The encode table already holds the
-    // reversed bits, so each entry can use the stored stream value directly.
+    // Populate the 9 bit fast decode table. The encode table already holds the reversed bits, so
+    // each entry can use the stored stream value directly.
     for (Count symbol = 0; symbol < code_lengths.get_size(); symbol++) {
       Count length = lengths[symbol];
       if (length == 0 || length > fast_bits) {
@@ -112,9 +109,8 @@ class Huffman {
     }
   }
 
-  // DEFLATE assigns codes to all 288 fixed literal and length symbols. The two
-  // reserved symbols still participate in the canonical code assignment even
-  // though a valid stream never emits them.
+  // DEFLATE assigns codes to all 288 fixed literal and length symbols. The two reserved symbols
+  // still participate in the canonical code assignment even though a valid stream never emits them.
   static constexpr auto make_fixed_literal() -> Huffman {
     auto generator = [](Count i) -> U8 {
       switch (i) {
@@ -132,11 +128,10 @@ class Huffman {
     return Huffman(code_lengths.get_view());
   }
 
-  // Builds one bounded code length for every supplied frequency. Deflate
-  // supplies equal fixed extents below the symbol limit. Keeping that geometry
-  // in its local types avoids repeated runtime checks here. Zero frequencies
-  // receive a zero length. The limit must be between 1 and max_code_bits and
-  // leave room for every symbol with a nonzero frequency.
+  // Builds one bounded code length for every supplied frequency. Deflate supplies equal fixed
+  // extents below the symbol limit. Keeping that geometry in its local types avoids repeated
+  // runtime checks here. Zero frequencies receive a zero length. The limit must be between 1 and
+  // max_code_bits and leave room for every symbol with a nonzero frequency.
   static auto compute_lengths(
       Core::View::Vector<U32> frequencies,
       Core::Access::Vector<U8> lengths,

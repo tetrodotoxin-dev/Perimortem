@@ -9,18 +9,16 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Writer {
-// Serial writes signed integers and byte blobs into a caller supplied mutable
-// range using Perimortem's schemaless Serial format. Integers use one type byte
-// followed by the narrowest one, two, four or eight byte magnitude. Negative
-// values set the sign flag without widening that magnitude. Multi-byte
-// magnitudes use little endian order. Blobs set the blob flag on an encoded
+// Serial writes signed integers and byte blobs into a caller supplied mutable range using
+// Perimortem's schemaless Serial format. Integers use one type byte followed by the narrowest one,
+// two, four or eight byte magnitude. Negative values set the sign flag without widening that
+// magnitude. Multi-byte magnitudes use little endian order. Blobs set the blob flag on an encoded
 // byte count and append their bytes directly afterward.
 //
-// A write that cannot fit leaves the cursor and destination unchanged, then
-// marks the writer invalid. Later writes remain memory safe, but their cursor
-// and output effects are undefined. A copy receives the same cursor and
-// validity state, then advances independently over the shared destination so
-// writes from either Writer can overlap.
+// A write that cannot fit leaves the cursor and destination unchanged, then marks the writer
+// invalid. Later writes remain memory safe, but their cursor and output effects are undefined. A
+// copy receives the same cursor and validity state, then advances independently over the shared
+// destination so writes from either Writer can overlap.
 class Serial {
  public:
   constexpr Serial(Access::Bytes source) : source(source) {};
@@ -28,8 +26,8 @@ class Serial {
   constexpr Serial(const Serial& rhs)
       : source(rhs.source), cursor(rhs.cursor), valid_state(rhs.valid_state) {};
 
-  // Sets the cursor to the requested location or the end of the buffer when the
-  // requested location lies beyond its writable storage.
+  // Sets the cursor to the requested location or the end of the buffer when the requested location
+  // lies beyond its writable storage.
   EXPORTED(PERIMORTEM) auto set_pointer(Count location) -> void;
 
   EXPORTED(PERIMORTEM) auto operator<<(const S64 value) -> Serial&;

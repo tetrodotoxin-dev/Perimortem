@@ -238,8 +238,8 @@ VALIDATION_TEST(CoreSerialWriter, negative_values) {
   Storage::Bytes<21> buffer;
   Writer::Serial writer(buffer);
 
-  // Exercise every payload width with negative magnitudes. The expected type
-  // bytes also prove that each value carries the sign flag.
+  // Exercise every payload width with negative magnitudes. The expected type bytes also prove that
+  // each value carries the sign flag.
   writer << -0xAB << -0x1234 << -'PERI' << -0x0123456789ABCDEF;
 
   writer << S64(-100);

@@ -92,9 +92,9 @@ VALIDATION_TEST(SerializationPng, unaligned_input) {
   auto source = read_fixture("validation/data/pngs/red_1x1.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  // A PNG can arrive as a slice of another byte buffer. Move this fixture by
-  // one byte so its header and chunk integers cannot rely on native alignment.
-  // Sanitized builds must accept that input and still decode the same pixel.
+  // A PNG can arrive as a slice of another byte buffer. Move this fixture by one byte so its header
+  // and chunk integers cannot rely on native alignment. Sanitized builds must accept that input and
+  // still decode the same pixel.
   Thread::Vector<U8> storage;
   storage.resize(source.get_size() + 1);
   Data::copy(
@@ -225,8 +225,8 @@ VALIDATION_TEST(SerializationPng, ihdr_length) {
   expect_rejected(long_header);
 }
 
-// The altered IHDR has a matching CRC so decoding reaches the extent check.
-// It must reject the claimed storage before inflating the tiny source payload.
+// The altered IHDR has a matching CRC so decoding reaches the extent check. It must reject the
+// claimed storage before inflating the tiny source payload.
 
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
@@ -259,8 +259,8 @@ VALIDATION_TEST(SerializationPng, decoded_extent_limit) {
       "\x00\x00\x00\x0dIDAT\x78\x9c\x63\x60\x60\x60\x60\x00\x00\x00\x05\x00\x01"
       "\xa5\xf6\x45\x40\x00\x00\x00\x00IEND\xae\x42\x60\x82"_view;
 
-  // The RGBA image fits exactly before the row filter bytes are counted.
-  // The greyscale stream fits before converting the pixels to RGBA.
+  // The RGBA image fits exactly before the row filter bytes are counted. The greyscale stream fits
+  // before converting the pixels to RGBA.
   constexpr auto scanlines = sizeof(CppSize) == 4
                                  ? "\x10\0\0\0\0\0\0\x02\x08\x06\0\0\0\xc2\x44\x7b\xc3"_view
                                  : "\x40\0\0\0\0\0\0\x08\x08\x06\0\0\0\x6a\x55\x6f\xd4"_view;
@@ -319,8 +319,8 @@ VALIDATION_TEST(SerializationPng, scanline_size) {
       "\x08\x06\0\0\0\x1f\x15\xc4\x89"_view;
   constexpr auto end = "\0\0\0\0IEND\xae\x42\x60\x82"_view;
 
-  // A 1 by 1 RGBA row needs five bytes. Each payload emits six, using
-  // a stored block, a fixed Huffman match, or fixed Huffman literals.
+  // A 1 by 1 RGBA row needs five bytes. Each payload emits six, using a stored block, a fixed
+  // Huffman match, or fixed Huffman literals.
   constexpr auto stored =
       "\0\0\0\x11IDAT\x78\x01\x01\x06\x00\xf9\xff\0\0\0\0\0\0\0\x06\0\x01"
       "\xac\xd4\x55\xfa"_view;
@@ -456,8 +456,8 @@ VALIDATION_TEST(SerializationPng, empty_image) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationPng, chunk_header_trunc) {
-  // A complete IHDR followed by a partial chunk header must fail before the
-  // decoder reads the missing length and type bytes.
+  // A complete IHDR followed by a partial chunk header must fail before the decoder reads the
+  // missing length and type bytes.
   auto source = read_fixture("validation/data/pngs/error_truncated_header.png"_view);
   ASSERT_NOT(source.is_empty());
 
@@ -534,8 +534,8 @@ VALIDATION_TEST(SerializationPng, roundtrip_icon) {
 #ifndef NDEBUG
 
 VALIDATION_TEST(SerializationPng, crc_mismatch) {
-  // PNG with corrupted chunk CRC should log the chunk type and offset so the
-  // caller can identify which chunk was damaged.
+  // PNG with corrupted chunk CRC should log the chunk type and offset so the caller can identify
+  // which chunk was damaged.
   auto source = read_fixture("validation/data/pngs/error_crc_mismatch.png"_view);
   ASSERT_NOT(source.is_empty());
 

@@ -10,13 +10,12 @@ namespace Perimortem::Core::Diagnostics {
 // counts nanoseconds from an origin chosen by the host. Wall clock adjustments leave that timeline
 // alone, and consecutive samples can tie.
 //
-// Use samples within the current run. Store elapsed durations when timing data needs to survive
-// a restart, since a duration doesn't depend on the clock's origin.
+// Use samples within the current run. Store elapsed durations when timing data needs to survive a
+// restart, since a duration doesn't depend on the clock's origin.
 class Time {
  public:
-  // Duration stores the absolute nanosecond distance between two monotonic
-  // positions. Conversions preserve fractional units instead of truncating
-  // subsecond precision.
+  // Duration stores the absolute nanosecond distance between two monotonic positions. Conversions
+  // preserve fractional units instead of truncating subsecond precision.
   class Duration {
    public:
     constexpr Duration(U64 nanoseconds) : nanosecond_delta(nanoseconds) {}
@@ -44,8 +43,8 @@ class Time {
   // Restores a position measured in nanoseconds from the same clock origin as `now()`.
   static constexpr auto from_nanoseconds(U64 nanoseconds) -> Time { return Time(nanoseconds); }
 
-  // Samples the host clock in nanoseconds. The host controls the clock's resolution and whether
-  // it advances while the system is suspended.
+  // Samples the host clock in nanoseconds. The host controls the clock's resolution and whether it
+  // advances while the system is suspended.
   static EXPORTED(PERIMORTEM) auto now() -> Time;
 
   // Returns the sample taken when Perimortem initializes. The diagnostic log uses it as the shared

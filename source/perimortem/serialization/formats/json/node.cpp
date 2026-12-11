@@ -32,9 +32,9 @@ static auto decode_hexadecimal(U8 digit, U8& value) -> Bool {
   return False;
 }
 
-// Strings preserve bytes rather than assigning Unicode semantics. The short
-// JSON escapes map directly to one byte. Only `\u00XX` is accepted because
-// formatting uses it to preserve arbitrary control bytes.
+// Strings preserve bytes rather than assigning Unicode semantics. The short JSON escapes map
+// directly to one byte. Only `\u00XX` is accepted because formatting uses it to preserve arbitrary
+// control bytes.
 static auto decode_escape(const U8* source, Count size, U8& value, Count& consumed) -> Bool {
   if (size == 0) {
     return False;
@@ -87,9 +87,8 @@ static auto decode_escape(const U8* source, Count size, U8& value, Count& consum
   }
 }
 
-// Between values the profile groups every byte through ASCII space into one
-// separator class. Strings are scanned separately, so those same C0 bytes
-// remain content inside quotes.
+// Between values the profile groups every byte through ASCII space into one separator class.
+// Strings are scanned separately, so those same C0 bytes remain content inside quotes.
 static auto is_json_whitespace(U8 value) -> Bool {
   return value <= ' ';
 }
@@ -270,8 +269,8 @@ static constexpr auto is_json_digit(U8 value) -> Bool {
 static auto
     skip_json_whitespace(View::Bytes source, const U8* data, Count& position, Bool commas = False)
         -> void {
-  // Containers enable comma skipping before each value. Consuming zero or more
-  // commas makes them optional, repeatable and valid before a closing token.
+  // Containers enable comma skipping before each value. Consuming zero or more commas makes them
+  // optional, repeatable and valid before a closing token.
   while (position < source.get_size() &&
          (is_json_whitespace(data[position]) || (commas && data[position] == ','))) {
     position++;
@@ -296,9 +295,8 @@ static auto parse_json_string(
       const U64 word = Data::read<Data::ByteOrder::Little, U64>(data + position);
       const U64 special = zero_byte_mask(word ^ quotes) | zero_byte_mask(word ^ slashes);
       if (special != 0) {
-        // Each matching byte contributes its high bit to the mask. Its
-        // trailing zero count therefore locates the first quote or escape
-        // without rescanning the preceding bytes.
+        // Each matching byte contributes its high bit to the mask. Its trailing zero count
+        // therefore locates the first quote or escape without rescanning the preceding bytes.
         position += Count(__builtin_ctzll(special)) / 8;
         break;
       }
@@ -324,9 +322,9 @@ static auto parse_json_string(
 
       const Count encoded_size = end - start;
 
-      // View parsing allocates decoded bytes. Managed parsing supplies writable
-      // source storage, so decoding compacts the string inside its original
-      // window without moving any later JSON bytes.
+      // View parsing allocates decoded bytes. Managed parsing supplies writable source storage, so
+      // decoding compacts the string inside its original window without moving any later JSON
+      // bytes.
       U8* decoded = mutable_source == nullptr ? arena.allocate(encoded_size).get_data()
                                               : mutable_source + start;
       Count read_position = start;
@@ -400,10 +398,9 @@ static auto parse_json_number(View::Bytes source, Count& position, Formats::Json
   U64 integer = 0;
   Count digits = 0;
 
-  // The profile bounds numeric tokens to 19 magnitude digits even when leading
-  // zeroes would make a longer spelling representable. Rejecting the twentieth
-  // digit before multiplication keeps accumulation defined, then one final
-  // comparison applies the signed range selected above.
+  // The profile bounds numeric tokens to 19 magnitude digits even when leading zeroes would make a
+  // longer spelling representable. Rejecting the twentieth digit before multiplication keeps
+  // accumulation defined, then one final comparison applies the signed range selected above.
   while (position < source_size && is_json_digit(data[position])) {
     if (digits == 19) {
       return False;
@@ -421,9 +418,9 @@ static auto parse_json_number(View::Bytes source, Count& position, Formats::Json
   if (position < source_size && data[position] == '.') {
     position++;
 
-    // Converting the largest positive integer part can round to 2^63. Parsing
-    // remains safe, while formatting returns an empty View because that rounded
-    // value is outside the profile's publishable range.
+    // Converting the largest positive integer part can round to 2^63. Parsing remains safe, while
+    // formatting returns an empty View because that rounded value is outside the profile's
+    // publishable range.
     R64 selected = R64(integer);
     R64 place = 0.1;
     while (position < source_size && is_json_digit(data[position])) {
@@ -432,8 +429,8 @@ static auto parse_json_number(View::Bytes source, Count& position, Formats::Json
       position++;
     }
 
-    // Exponents remain outside the profile. Rejecting them here keeps numeric
-    // policy independent of the root or container consuming this value.
+    // Exponents remain outside the profile. Rejecting them here keeps numeric policy independent of
+    // the root or container consuming this value.
     if (position < source_size && (data[position] == 'e' || data[position] == 'E')) {
       return False;
     }
@@ -605,8 +602,8 @@ static auto parse_json(Allocator::Arena& arena, View::Bytes source, U8* mutable_
     return {};
   }
 
-  // A parse publishes exactly one root. Relaxed container separators do not
-  // permit a second value or arbitrary suffix after that root.
+  // A parse publishes exactly one root. Relaxed container separators do not permit a second value
+  // or arbitrary suffix after that root.
   skip_json_whitespace(source, data, position);
   if (position != source.get_size()) {
     return {};
@@ -627,9 +624,9 @@ auto Formats::Json::Node::parse(Managed::Bytes&& source) -> Storage::Option<Node
   return parsed;
 }
 
-// Common control bytes use their short JSON escapes. Remaining C0 bytes use
-// `\u00XX`, while every other byte except quote and backslash is copied without
-// interpretation. This preserves arbitrary byte strings through formatting.
+// Common control bytes use their short JSON escapes. Remaining C0 bytes use `\u00XX`, while every
+// other byte except quote and backslash is copied without interpretation. This preserves arbitrary
+// byte strings through formatting.
 static auto write_json_string(Stream::Textual<Managed::Bytes>& stream, View::Bytes string) -> void {
   stream << "\""_view;
 

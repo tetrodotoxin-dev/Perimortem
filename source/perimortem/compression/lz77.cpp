@@ -16,34 +16,34 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::Compression;
 
-// `hash_table` maps a three byte hash to the most recent input position that
-// produced it. `chain_table` maps each window position to the previous input
-// position with the same hash, forming a linked list of match candidates.
-// Together they implement a classic LZ77 sliding window hash chain.
+// `hash_table` maps a three byte hash to the most recent input position that produced it.
+// `chain_table` maps each window position to the previous input position with the same hash,
+// forming a linked list of match candidates. Together they implement a classic LZ77 sliding window
+// hash chain.
 constexpr Count hash_size = 32768;
 constexpr Count window_size = 32768;
 constexpr Count window_mask = window_size - 1;
 constexpr U32 null_entry = 0xFFFFFFFF;
 
 constexpr auto compute_hash(Storage::Bytes<3> data) -> Count {
-  // Multiplication by the Knuth constant mixes all 24 source bits into the
-  // upper 15 bits used to select one of the 32768 hash slots.
+  // Multiplication by the Knuth constant mixes all 24 source bits into the upper 15 bits used to
+  // select one of the 32768 hash slots.
   constexpr U32 knuth_multiplier = 2654435761;
   U32 v = (U32(data[0]) << 16) | (U32(data[1]) << 8) | U32(data[2]);
   return Count((v * knuth_multiplier) >> 17);
 }
 
-// Returns the common prefix length at `position` and the earlier `candidate`,
-// capped by `scan_limit`. The ranges may overlap because matching reads the
-// immutable source rather than copying previously produced output.
+// Returns the common prefix length at `position` and the earlier `candidate`, capped by
+// `scan_limit`. The ranges may overlap because matching reads the immutable source rather than
+// copying previously produced output.
 constexpr auto extend_match(const U8* data, Count position, Count candidate, Count scan_limit)
     -> Count {
   Count match_length = 0;
 
 #ifdef __AVX2__
 
-  // Two AVX2 comparisons fill one 64 bit mismatch mask. Further unrolling hurt
-  // short matches in local benchmarks, so each iteration scans 64 bytes.
+  // Two AVX2 comparisons fill one 64 bit mismatch mask. Further unrolling hurt short matches in
+  // local benchmarks, so each iteration scans 64 bytes.
   constexpr auto fused_channels = 2;
   constexpr auto avx2_channel_width = sizeof(__m256i);
   constexpr auto full_channel_width = avx2_channel_width * fused_channels;
@@ -58,8 +58,8 @@ constexpr auto extend_match(const U8* data, Count position, Count candidate, Cou
     const auto upper_candidate_chunk = _mm256_loadu_si256(
         Data::cast<const __m256i_u>(data + candidate + match_length + avx2_channel_width));
 
-    // Invert and join the equality masks in byte order. The least set bit lets
-    // `__builtin_ctzll` locate the first mismatch across both AVX2 registers.
+    // Invert and join the equality masks in byte order. The least set bit lets `__builtin_ctzll`
+    // locate the first mismatch across both AVX2 registers.
     const U64 mismatch_mask =
         ~U64(_mm256_movemask_epi8(_mm256_cmpeq_epi8(lower_source_chunk, lower_candidate_chunk))) |
         (~U64(_mm256_movemask_epi8(_mm256_cmpeq_epi8(upper_source_chunk, upper_candidate_chunk)))
@@ -75,8 +75,8 @@ constexpr auto extend_match(const U8* data, Count position, Count candidate, Cou
 
 #endif
 
-  // Word comparisons also provide the main scan on targets without AVX2.
-  // Copies allow arbitrary byte positions without requiring aligned pointers.
+  // Word comparisons also provide the main scan on targets without AVX2. Copies allow arbitrary
+  // byte positions without requiring aligned pointers.
   constexpr Count word_size = Count(sizeof(U64));
   while (match_length + word_size <= scan_limit) {
     U64 source_chunk;
@@ -131,8 +131,8 @@ auto Lz77::find_match_and_insert(View::Bytes source, Count position, Count depth
     return Match();
   }
 
-  // Insert position before searching so future calls can find it but start the
-  // search at the old chain head so we never match position against itself.
+  // Insert position before searching so future calls can find it but start the search at the old
+  // chain head so we never match position against itself.
   const Count hash = compute_hash(Storage::Bytes<3>(data + position));
   U32 candidate = hash_table.get_access().get_data()[hash];
   chain_table.get_access().get_data()[position & window_mask] = candidate;
@@ -156,8 +156,8 @@ auto Lz77::find_match_and_insert(View::Bytes source, Count position, Count depth
       }
     }
 
-    // Follow the hash chain to the preceding input position with the same hash.
-    // Candidates are tested from newest to oldest until `depth` is exhausted.
+    // Follow the hash chain to the preceding input position with the same hash. Candidates are
+    // tested from newest to oldest until `depth` is exhausted.
     candidate = chain_table.get_access().get_data()[candidate & window_mask];
   }
 
@@ -193,8 +193,8 @@ auto Lz77::find_match(View::Bytes source, Count position, Count depth) const -> 
       best_length = match_length;
       best_distance = distance;
 
-      // No later candidate can exceed `max_match`, so stop walking the chain
-      // once that length is reached.
+      // No later candidate can exceed `max_match`, so stop walking the chain once that length is
+      // reached.
       if (best_length == max_match) {
         break;
       }

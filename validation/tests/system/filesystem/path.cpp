@@ -262,8 +262,8 @@ VALIDATION_TEST(SystemPath, encode) {
     Filesystem::Path<>::decode(prefix).visit(inspect, missing);
   }
 
-  // A sibling whose name starts with an anchor's final component must not be
-  // encoded beneath that anchor merely because its bytes share a prefix.
+  // A sibling whose name starts with an anchor's final component must not be encoded beneath that
+  // anchor merely because its bytes share a prefix.
   const auto boundary = [&](const Filesystem::Path<>& temporary) {
     if (temporary.get_view().get_name().is_empty()) {
       return;

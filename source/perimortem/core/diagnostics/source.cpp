@@ -7,8 +7,8 @@
 
 using namespace Perimortem::Core;
 
-// Compiler attribution supplies C strings without lengths. Limit each name
-// to 4096 bytes before passing it to diagnostic consumers.
+// Compiler attribution supplies C strings without lengths. Limit each name to 4096 bytes before
+// passing it to diagnostic consumers.
 constexpr Count max_source_name_size = 4096;
 
 auto Diagnostics::Source::is_set() const -> Bool {

@@ -8,15 +8,13 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Serialization::Stream {
-// Binary appends packed scalar and vector values to Thread or Managed Bytes.
-// Scalars and multi byte vector elements use the declared byte order. Byte
-// Views and one byte elements retain their existing representation. No
-// alignment padding is added.
+// Binary appends packed scalar and vector values to Thread or Managed Bytes. Scalars and multi byte
+// vector elements use the declared byte order. Byte Views and one byte elements retain their
+// existing representation. No alignment padding is added.
 //
-// Every append begins at the current size and can replace the destination
-// allocation, invalidating earlier Views and Accesses into it. Binary never
-// revisits existing values. Use Core::Writer::Binary when output needs a fixed
-// capacity or later patching.
+// Every append begins at the current size and can replace the destination allocation, invalidating
+// earlier Views and Accesses into it. Binary never revisits existing values. Use
+// Core::Writer::Binary when output needs a fixed capacity or later patching.
 template <Perimortem::Core::Data::ByteOrder stream_endian, typename storage_type>
 class Binary {
  public:

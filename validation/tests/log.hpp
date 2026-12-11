@@ -8,8 +8,8 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Tests::Log {
-// Tests install this sink only while they inspect Perimortem diagnostics.
-// The common runner neither redirects application logging nor depends on it.
+// Tests install this sink only while they inspect Perimortem diagnostics. The common runner neither
+// redirects application logging nor depends on it.
 auto begin() -> void;
 auto end() -> void;
 auto captured_message() -> Core::View::Bytes;

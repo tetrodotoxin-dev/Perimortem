@@ -40,9 +40,9 @@ static auto expect_selected(
   selected.visit(visitor, none_visitor);
 }
 
-// Set policies share insertion, lookup, removal, traversal, copy, capacity, and
-// reset behavior. The factory supplies each policy's construction requirements
-// so every wrapper runs the same capability contract.
+// Set policies share insertion, lookup, removal, traversal, copy, capacity, and reset behavior. The
+// factory supplies each policy's construction requirements so every wrapper runs the same
+// capability contract.
 template <typename factory_type, typename move_factory_type>
 static auto check_set_contract(
     factory_type create,
@@ -154,9 +154,8 @@ static auto check_set_contract(
   EXPECT(move_values.remove(MoveOnlyValue<S32>(4)));
   EXPECT(move_values.is_empty());
 
-  // Repeated cycles combine sentinel creation, reuse, clear and reset. Exact
-  // membership checks after every phase verify each rebuilt probe table without
-  // depending on its bucket layout.
+  // Repeated cycles combine sentinel creation, reuse, clear and reset. Exact membership checks
+  // after every phase verify each rebuilt probe table without depending on its bucket layout.
   constexpr Count model_size = 127;
   auto sequenced = create(0);
   for (Count cycle = 0; cycle < 8; cycle++) {
@@ -212,9 +211,9 @@ static_assert(!supports_copy_assignment<Thread::Set<MoveOnlyValue<S32>>>);
 static_assert(
     __is_constructible(Thread::Set<MoveOnlyValue<S32>>, Thread::Set<MoveOnlyValue<S32>>&&));
 
-// Structural mutation can rebuild probe storage during the callback. The
-// contract guarantees safe mutation and a valid resulting Set without
-// promising which remaining keys the current traversal will visit.
+// Structural mutation can rebuild probe storage during the callback. The contract guarantees safe
+// mutation and a valid resulting Set without promising which remaining keys the current traversal
+// will visit.
 VALIDATION_TEST(ThreadSet, visit_structural_mutation) {
   Thread::Set<S32> values(1);
   const Count capacity = values.get_capacity();
@@ -515,8 +514,8 @@ VALIDATION_TEST(GlobalSet, cross_thread_reallocation) {
 
   EXPECT_EQ(visited, Count(1024));
 
-  // Another thread created and populated the process heap allocation. Resetting
-  // here verifies that Global storage can cross that thread boundary.
+  // Another thread created and populated the process heap allocation. Resetting here verifies that
+  // Global storage can cross that thread boundary.
   transferred_set.reset();
   EXPECT(transferred_set.is_empty());
   EXPECT_EQ(transferred_set.get_capacity(), Count(0));

@@ -23,8 +23,8 @@ VALIDATION_TEST(MemoryMatrix, empty_value) {
   EXPECT(matrix.get_view().get_values().is_empty());
 }
 
-// Projection transfers an exact length allocation without copying its values.
-// Moving the result carries both storage and the Math::Domain that indexes it.
+// Projection transfers an exact length allocation without copying its values. Moving the result
+// carries both storage and the Math::Domain that indexes it.
 VALIDATION_TEST(MemoryMatrix, projects_owned_values) {
   Thread::Vector<Formats::Rgba8> values;
   values.insert(Formats::Rgba8::from_rgba(17, 34, 51, 68));

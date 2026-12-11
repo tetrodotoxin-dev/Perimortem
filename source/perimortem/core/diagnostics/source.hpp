@@ -8,20 +8,19 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Diagnostics {
-// Source converts compiler locations into bounded byte views before publishing
-// them to Perimortem diagnostics. Explicit byte views let another runtime
-// provide the same information without adopting the compiler ABI.
+// Source converts compiler locations into bounded byte views before publishing them to Perimortem
+// diagnostics. Explicit byte views let another runtime provide the same information without
+// adopting the compiler ABI.
 //
-// The compiler location points to read only program storage. Explicit views
-// retain their caller supplied storage and must remain available through every
-// use of Source.
+// The compiler location points to read only program storage. Explicit views retain their caller
+// supplied storage and must remain available through every use of Source.
 //
-// Compiler strings are bounded and converted only when an accessor is called.
-// Logging therefore pays that scan only on its diagnostics path.
+// Compiler strings are bounded and converted only when an accessor is called. Logging therefore
+// pays that scan only on its diagnostics path.
 class Source {
  public:
-  // Captures the call site through Toolchain's compiler location utility while
-  // retaining Perimortem's safe byte view boundary.
+  // Captures the call site through Toolchain's compiler location utility while retaining
+  // Perimortem's safe byte view boundary.
   static consteval auto current(
       Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
       -> Source {

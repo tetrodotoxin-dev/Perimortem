@@ -6,9 +6,9 @@
 #include "perimortem/core/storage/vector.hpp"
 
 namespace Perimortem::Core::Math {
-// Point gives coordinates a spatial role without choosing a unit or a fixed
-// number of axes. It aggregates Storage::Vector because coordinates have no
-// validity restriction and need no second storage policy or constructor.
+// Point gives coordinates a spatial role without choosing a unit or a fixed number of axes. It
+// aggregates Storage::Vector because coordinates have no validity restriction and need no second
+// storage policy or constructor.
 template <typename type, Count dimensions>
 class Point {
   static_assert(dimensions > 0);

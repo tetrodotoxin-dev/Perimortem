@@ -6,9 +6,9 @@
 #include "perimortem/core/algorithm/hash.hpp"
 
 namespace Perimortem::Validation {
-// TrackedValue counts each current object from construction through
-// destruction. Map and Set tests use the same fixture so their lifetime checks
-// measure policy behavior rather than differences between handwritten probes.
+// TrackedValue counts each current object from construction through destruction. Map and Set tests
+// use the same fixture so their lifetime checks measure policy behavior rather than differences
+// between handwritten probes.
 class TrackedValue {
  public:
   struct Counts {

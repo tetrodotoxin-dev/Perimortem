@@ -10,10 +10,9 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Memory::Compile {
-// Range provides fixed contiguous working storage to a constant expression.
-// Construction begins every value lifetime. Copies receive independent
-// storage, while moves preserve the addresses observed before the transfer.
-// Its allocation cannot escape into a runtime value.
+// Range provides fixed contiguous working storage to a constant expression. Construction begins
+// every value lifetime. Copies receive independent storage, while moves preserve the addresses
+// observed before the transfer. Its allocation cannot escape into a runtime value.
 template <typename type>
 class Range {
  public:

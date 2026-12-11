@@ -135,8 +135,8 @@ VALIDATION_TEST(CoreBinaryReader, overflow_read) {
 
   Reader::Binary<Data::ByteOrder::Little> reader("\xAB\xCD"_view);
 
-  // A wider read cannot consume part of its scalar. The caller can retry at
-  // the same position with a type that fits the remaining bytes.
+  // A wider read cannot consume part of its scalar. The caller can retry at the same position with
+  // a type that fits the remaining bytes.
   EXPECT_NOT(reader.read_u32());
   EXPECT_EQ(reader.get_location(), Count(0));
   expect_read(reader.read_u8(), U8(0xAB), result);
@@ -185,10 +185,9 @@ VALIDATION_TEST(CoreBinaryReader, multiple_readers) {
   EXPECT_EQ(readers[1].get_location(), Count(2));
 }
 
-// Zero and an empty view are valid read results, including an empty view at the
-// end of input. Option is empty only when the requested bytes are unavailable.
-// Exercise this distinction during constant evaluation and through the runtime
-// API.
+// Zero and an empty view are valid read results, including an empty view at the end of input.
+// Option is empty only when the requested bytes are unavailable. Exercise this distinction during
+// constant evaluation and through the runtime API.
 static constexpr auto optional_reads() -> Bool {
   const U8 bytes[] = {0, 0, 0, 0};
 
@@ -292,8 +291,7 @@ VALIDATION_TEST(CoreBinaryWriter, little_endian_signed) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, little_endian_reals) {
-  // R32 value 3 uses bits 0x40400000 and R64 value 1.5 uses bits
-  // 0x3FF8000000000000.
+  // R32 value 3 uses bits 0x40400000 and R64 value 1.5 uses bits 0x3FF8000000000000.
 
   Storage::Bytes<12> buffer;
   ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Little> writer(buffer);
@@ -341,8 +339,7 @@ VALIDATION_TEST(CoreBinaryWriter, big_endian_signed) {
 }
 
 VALIDATION_TEST(CoreBinaryWriter, big_endian_reals) {
-  // R32 value 3 uses bits 0x40400000 and R64 value 1.5 uses bits
-  // 0x3FF8000000000000.
+  // R32 value 3 uses bits 0x40400000 and R64 value 1.5 uses bits 0x3FF8000000000000.
 
   Storage::Bytes<12> buffer;
   ::Perimortem::Core::Writer::Binary<Perimortem::Core::Data::ByteOrder::Big> writer(buffer);
@@ -529,9 +526,9 @@ constexpr auto callback = [] {
 
 static_assert(callback());
 
-// Literal bytes pin both byte orders independently of the writer and reader.
-// Runtime and constant evaluation must produce the same stream, including
-// the transition from a U64 to a U32 without padding.
+// Literal bytes pin both byte orders independently of the writer and reader. Runtime and constant
+// evaluation must produce the same stream, including the transition from a U64 to a U32 without
+// padding.
 VALIDATION_TEST(CoreBinaryReader, constant_word_io) {
   static constexpr auto little = word_bytes<Data::ByteOrder::Little>();
   static constexpr auto big = word_bytes<Data::ByteOrder::Big>();

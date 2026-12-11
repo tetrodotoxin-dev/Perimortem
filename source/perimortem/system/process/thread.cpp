@@ -12,8 +12,8 @@
 #include <windef.h>
 
 // GetActiveProcessorCount observes all processor groups without allocating.
-// GetLogicalProcessorInformationEx instead requires a variable sized buffer
-// and topology traversal for this query. The direct count is in winbase.h.
+// GetLogicalProcessorInformationEx instead requires a variable sized buffer and topology traversal
+// for this query. The direct count is in winbase.h.
 #include <winbase.h>
 
 #else
@@ -66,9 +66,8 @@ static auto yield_thread() -> void {
 
 #endif
 
-// Startup names originate in the spawning thread. Copying them into the new
-// thread's Bibliotheca keeps diagnostic storage valid until native teardown
-// releases that complete thread local archive.
+// Startup names originate in the spawning thread. Copying them into the new thread's Bibliotheca
+// keeps diagnostic storage valid until native teardown releases that complete thread local archive.
 static auto copy_thread_name(View::Bytes source) -> View::Bytes {
   if (source.is_empty()) {
     return View::Bytes();
@@ -163,9 +162,9 @@ class ThreadInitializer {
       return;
     }
 
-    // The acquire load pairs with `mark_initialized` after dispatch copies
-    // every value held in this spawning frame. Construction cannot return
-    // while the new thread still refers to the initializer.
+    // The acquire load pairs with `mark_initialized` after dispatch copies every value held in this
+    // spawning frame. Construction cannot return while the new thread still refers to the
+    // initializer.
     while (Bool(__atomic_load_n(&initialized.value, __ATOMIC_ACQUIRE)) != True) {
       yield_thread();
     }
@@ -190,8 +189,8 @@ class ThreadInitializer {
     Diagnostics::Log::set_thread_name(name);
     set_system_thread_name(name);
 
-    // Diagnostic routing begins with the spawning thread's policy. The
-    // callback can replace any setting without mutating that source thread.
+    // Diagnostic routing begins with the spawning thread's policy. The callback can replace any
+    // setting without mutating that source thread.
     Diagnostics::Log::set_sink(initializer.sink);
     Diagnostics::Log::set_level(initializer.level);
 
@@ -202,8 +201,8 @@ class ThreadInitializer {
     initializer.mark_initialized();
     function(context);
 
-    // Completion uses the callback's current diagnostic policy because a
-    // thread can deliberately replace the inherited sink while it runs.
+    // Completion uses the callback's current diagnostic policy because a thread can deliberately
+    // replace the inherited sink while it runs.
     Diagnostics::Log::debug("Process::Thread completed."_view);
 
     return nullptr;
@@ -271,8 +270,8 @@ auto Process::Thread::start(View::Bytes name, Function& function, void* context)
 
 #endif
 
-// A failed wait can leave the callback running. Terminate before the caller
-// can reclaim its context. Keep the diagnostic buffer off the join stack.
+// A failed wait can leave the callback running. Terminate before the caller can reclaim its
+// context. Keep the diagnostic buffer off the join stack.
 [[noreturn, gnu::cold, clang::noinline]] static auto fail_join(
     S64 error,
     Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
@@ -295,9 +294,9 @@ auto Process::Thread::join() -> void {
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  // `_beginthreadex` returns a thread HANDLE through `uintptr_t`. Thread
-  // retains that exact representation until join supplies it to
-  // WaitForSingleObject and CloseHandle. No other operation interprets it.
+  // `_beginthreadex` returns a thread HANDLE through `uintptr_t`. Thread retains that exact
+  // representation until join supplies it to WaitForSingleObject and CloseHandle. No other
+  // operation interprets it.
   HANDLE native_thread = Data::bit_cast<HANDLE>(handle);
   const auto waited = WaitForSingleObject(native_thread, INFINITE);
   if (waited != WAIT_OBJECT_0) [[unlikely]] {

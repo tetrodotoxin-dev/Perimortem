@@ -9,15 +9,14 @@
 #include "perimortem/core/data.hpp"
 
 namespace Perimortem::Core::Storage {
-// Option stores either one value directly or None without allocating separate
-// storage. The value does not need to support default construction. Copy and
-// move operations exist only when the value supports the corresponding
-// construction. Moving keeps the source selected. Its value has the state
-// produced by `value_type`'s move constructor.
+// Option stores either one value directly or None without allocating separate storage. The value
+// does not need to support default construction. Copy and move operations exist only when the value
+// supports the corresponding construction. Moving keeps the source selected. Its value has the
+// state produced by `value_type`'s move constructor.
 //
-// Presence checks observe the state without exposing the value. `visit` is the
-// only extraction boundary and requires callbacks for both the selected value
-// and None. Both callbacks return one common type.
+// Presence checks observe the state without exposing the value. `visit` is the only extraction
+// boundary and requires callbacks for both the selected value and None. Both callbacks return one
+// common type.
 template <typename value_type>
 class Option {
  private:
@@ -177,19 +176,19 @@ class Option {
   }
 };
 
-// A reference Option stores the address of its selected object and remains
-// pointer sized. A const Option does not change the referent's type because
-// constness belongs to the reference declared at the API boundary. The caller
-// keeps the selected object alive while accessing it through the Option.
+// A reference Option stores the address of its selected object and remains pointer sized. A const
+// Option does not change the referent's type because constness belongs to the reference declared at
+// the API boundary. The caller keeps the selected object alive while accessing it through the
+// Option.
 template <typename value_type>
 class Option<value_type&> {
  public:
   constexpr Option() = default;
   constexpr Option(value_type& value) : value(&value) {}
 
-  // Rejecting temporaries prevents an address that is guaranteed to expire at
-  // the end of the construction expression. The caller still keeps an accepted
-  // lvalue alive through every use of the Option.
+  // Rejecting temporaries prevents an address that is guaranteed to expire at the end of the
+  // construction expression. The caller still keeps an accepted lvalue alive through every use of
+  // the Option.
   Option(value_type&&) = delete;
 
   constexpr explicit operator bool() const { return value != nullptr; }

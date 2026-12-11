@@ -10,14 +10,13 @@
 namespace Perimortem::Core::Reader {
 // Reads typed values from a dense byte buffer.
 //
-// Each read consumes exactly the bytes for the requested type from the current
-// cursor. The reader never inserts alignment padding, so it can decode packed
-// protocol data and subviews that start at arbitrary byte offsets.
+// Each read consumes exactly the bytes for the requested type from the current cursor. The reader
+// never inserts alignment padding, so it can decode packed protocol data and subviews that start at
+// arbitrary byte offsets.
 //
-// A zero value or an empty byte view can be valid input, so each read returns
-// Option to distinguish those values from missing input. A failed read leaves
-// the cursor unchanged, allowing the caller to try a smaller read without
-// losing any of the remaining bytes.
+// A zero value or an empty byte view can be valid input, so each read returns Option to distinguish
+// those values from missing input. A failed read leaves the cursor unchanged, allowing the caller
+// to try a smaller read without losing any of the remaining bytes.
 template <Data::ByteOrder stream_endian>
 class Binary {
  public:

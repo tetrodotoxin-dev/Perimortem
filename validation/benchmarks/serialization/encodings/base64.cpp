@@ -13,8 +13,8 @@ using namespace Perimortem::Memory;
 using namespace Perimortem::Serialization;
 using namespace Toolchain::Validation;
 
-// Mixed ASCII, UTF8, punctuation, and numeric text prevent the benchmark from
-// measuring only one Base64 character distribution.
+// Mixed ASCII, UTF8, punctuation, and numeric text prevent the benchmark from measuring only one
+// Base64 character distribution.
 static constexpr auto base64_1kb =
     "T3ZlciBhIHRob3VzYW5kIGNoYXJhY3RlcnMgb2YgdGV4dCBjcmVhdGVkIGZvciBiYXNlNjQgZW"
     "5jb2RpbmcgLyBkZWNvZGluZyBiZW5jaG1hcmtpbmcuIENyZWF0ZSBhIHZhcmlldHkgb2YgZGF0"

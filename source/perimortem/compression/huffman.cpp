@@ -14,9 +14,9 @@ auto Huffman::compute_lengths(
     Count limit) -> void {
   const Count symbol_count = frequencies.get_size();
   struct Node {
-    // Merging as many as 320 U32 symbol counters can exceed U32 before any
-    // individual counter wraps. U64 prevents that combined sum from wrapping
-    // and changing node order for inputs spanning many gigabytes.
+    // Merging as many as 320 U32 symbol counters can exceed U32 before any individual counter
+    // wraps. U64 prevents that combined sum from wrapping and changing node order for inputs
+    // spanning many gigabytes.
     U64 frequency;
     U16 parent;
     U16 symbol;
@@ -107,15 +107,13 @@ auto Huffman::compute_lengths(
     length_data[nodes[i].symbol] = U8(depth);
   }
 
-  // Clamping can overcommit the prefix code. Restore Kraft equality before the
-  // completed lengths become a table.
-  // Clamping a symbol to `limit` can make the Kraft sum exceed 2 ^ limit,
-  // which would produce an ambiguous prefix code.
+  // Clamping can overcommit the prefix code. Restore Kraft equality before the completed lengths
+  // become a table. Clamping a symbol to `limit` can make the Kraft sum exceed 2 ^ limit, which
+  // would produce an ambiguous prefix code.
   //
-  // We compute the actual integer Kraft excess directly and reduce it by
-  // exactly that many iterations. Each iteration removes one code from the
-  // deepest available level below the maximum, replaces it with two codes at
-  // the next level, and removes one code at the limit.
+  // We compute the actual integer Kraft excess directly and reduce it by exactly that many
+  // iterations. Each iteration removes one code from the deepest available level below the maximum,
+  // replaces it with two codes at the next level, and removes one code at the limit.
   Count kraft_sum = 0;
   for (Count j = 1; j <= limit; j++) {
     kraft_sum += codes_per_length[j] * (Count(1) << (limit - j));
@@ -136,9 +134,8 @@ auto Huffman::compute_lengths(
       overflow--;
     }
 
-    // Reassign lengths from the adjusted codes_per_length. Nodes are sorted in
-    // frequency ascending order, so walking backwards assigns the shortest
-    // codes to the most frequent symbols.
+    // Reassign lengths from the adjusted codes_per_length. Nodes are sorted in frequency ascending
+    // order, so walking backwards assigns the shortest codes to the most frequent symbols.
     Count assign_index = leaf_count;
     for (Count bits = 1; bits <= limit; bits++) {
       for (Count i = 0; i < codes_per_length[bits]; i++) {

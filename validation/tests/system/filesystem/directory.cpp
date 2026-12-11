@@ -54,8 +54,8 @@ VALIDATION_TEST(SystemDirectory, tree) {
     EXPECT(Filesystem::Directory::list(directory, retained));
     EXPECT(retained.is_empty());
 
-    // Branches precede enough files to refill Windows' 4 KB query buffer.
-    // Recursing while parent records remain also exercises its shared scratch.
+    // Branches precede enough files to refill Windows' 4 KB query buffer. Recursing while parent
+    // records remain also exercises its shared scratch.
     for (Count index = 0; index < 3; ++index) {
       auto branch = directory;
       char name[32];

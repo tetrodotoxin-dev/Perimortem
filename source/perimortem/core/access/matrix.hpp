@@ -10,19 +10,17 @@
 #include "perimortem/core/view/matrix.hpp"
 
 namespace Perimortem::Core::Access {
-// Matrix provides allocation free write access to one value for every
-// coordinate in its multidimensional Size. Axis zero is contiguous and each
-// following axis advances by the product of the preceding extents. Its value
-// count is always representable and exactly matches the supplied
-// Access::Vector. A valid Size with an empty axis retains its other extents
-// while referencing no values. Overflowing geometry or a range with the wrong
-// value count produces the zero initialized empty representation.
+// Matrix provides allocation free write access to one value for every coordinate in its
+// multidimensional Size. Axis zero is contiguous and each following axis advances by the product of
+// the preceding extents. Its value count is always representable and exactly matches the supplied
+// Access::Vector. A valid Size with an empty axis retains its other extents while referencing no
+// values. Overflowing geometry or a range with the wrong value count produces the zero initialized
+// empty representation.
 //
-// Indexing never accesses values outside the supplied range with negative
-// coordinates or coordinates outside any axis returning None. Read only
-// projection keeps the same geometry. Matrix does not extend the source storage
-// lifetime. Relocating or releasing the referenced storage invalidates every
-// Access and View into it. Callers synchronize concurrent writes.
+// Indexing never accesses values outside the supplied range with negative coordinates or
+// coordinates outside any axis returning None. Read only projection keeps the same geometry. Matrix
+// does not extend the source storage lifetime. Relocating or releasing the referenced storage
+// invalidates every Access and View into it. Callers synchronize concurrent writes.
 template <typename type, Count dimensions>
 class Matrix {
   static_assert(dimensions > 0);

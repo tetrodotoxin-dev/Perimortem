@@ -9,16 +9,15 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Writer {
-// Binary writes typed values into a caller supplied mutable byte range without
-// allocating. Each successful write appends exactly one scalar or vector at the
-// current cursor using the declared byte order. No alignment padding is added,
-// so subranges and packed protocols have the same representation.
+// Binary writes typed values into a caller supplied mutable byte range without allocating. Each
+// successful write appends exactly one scalar or vector at the current cursor using the declared
+// byte order. No alignment padding is added, so subranges and packed protocols have the same
+// representation.
 //
-// A write that cannot fit leaves the cursor and destination unchanged, then
-// marks the writer invalid. Later writes remain memory safe, but their cursor
-// and output effects are undefined. A copy receives the same cursor and
-// validity state, then advances independently over the shared destination so
-// writes from either Writer can overlap.
+// A write that cannot fit leaves the cursor and destination unchanged, then marks the writer
+// invalid. Later writes remain memory safe, but their cursor and output effects are undefined. A
+// copy receives the same cursor and validity state, then advances independently over the shared
+// destination so writes from either Writer can overlap.
 template <Data::ByteOrder stream_endian>
 class Binary {
  public:
@@ -27,8 +26,8 @@ class Binary {
   constexpr Binary(const Binary& rhs)
       : source(rhs.source), cursor(rhs.cursor), valid_state(rhs.valid_state) {};
 
-  // Moves the write cursor to `location`, clamped to the destination size.
-  // Existing bytes and the current validity state remain unchanged.
+  // Moves the write cursor to `location`, clamped to the destination size. Existing bytes and the
+  // current validity state remain unchanged.
   constexpr auto set_pointer(Count location) -> void {
     cursor = location < source.get_size() ? location : source.get_size();
   }
@@ -90,8 +89,8 @@ class Binary {
   }
 
  private:
-  // Constant evaluation cannot copy an integer through a byte pointer. Build
-  // its bytes explicitly there, while runtime writes retain the native copy.
+  // Constant evaluation cannot copy an integer through a byte pointer. Build its bytes explicitly
+  // there, while runtime writes retain the native copy.
   template <typename T>
   constexpr auto write_unsigned(T value) -> Binary& {
     if (!valid_state) {
@@ -130,9 +129,8 @@ class Binary {
       return *this;
     }
 
-    // Keep one bulk copy when the values already have the stream's byte order.
-    // Constant evaluation shares the scalar writes because it cannot inspect a
-    // typed array through a byte pointer.
+    // Keep one bulk copy when the values already have the stream's byte order. Constant evaluation
+    // shares the scalar writes because it cannot inspect a typed array through a byte pointer.
     if !consteval {
       if constexpr (
           sizeof(typename T::data_type) == 1 || stream_endian == Data::ByteOrder::Native) {

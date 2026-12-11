@@ -11,28 +11,26 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Storage {
-// Table compiles a fixed set of byte keys into one immutable lookup layout. Key
-// length selects a bucket directly, and each bucket packs its key bytes inline
-// beside mapping indexes without per entry pointers or hashes.
+// Table compiles a fixed set of byte keys into one immutable lookup layout. Key length selects a
+// bucket directly, and each bucket packs its key bytes inline beside mapping indexes without per
+// entry pointers or hashes.
 //
-// `source` has static storage because the referenced object participates in the
-// Table type. Different source arrays therefore produce distinct tables. This
-// makes Table suitable for small vocabularies known at compile time rather than
-// mutable data.
+// `source` has static storage because the referenced object participates in the Table type.
+// Different source arrays therefore produce distinct tables. This makes Table suitable for small
+// vocabularies known at compile time rather than mutable data.
 //
-// Keyword benchmarks exercise the same vocabulary against `Thread::Map`. The
-// packed table avoids allocation and hashing and retains lower lookup time for
-// both hit heavy and miss heavy workloads, justifying a dedicated static layout
-// when the vocabulary does not need mutation.
+// Keyword benchmarks exercise the same vocabulary against `Thread::Map`. The packed table avoids
+// allocation and hashing and retains lower lookup time for both hit heavy and miss heavy workloads,
+// justifying a dedicated static layout when the vocabulary does not need mutation.
 //
-// The compact coordinates support from 1 through 255 entries and at most 65535
-// bytes of packed storage. Every key contains at least one byte. Sources
-// outside those limits fail during compilation.
+// The compact coordinates support from 1 through 255 entries and at most 65535 bytes of packed
+// storage. Every key contains at least one byte. Sources outside those limits fail during
+// compilation.
 template <typename value_type, const auto& source>
 class Table {
  private:
-  // Normalize both supported source forms during constant evaluation so the
-  // generated table carries no runtime range object.
+  // Normalize both supported source forms during constant evaluation so the generated table carries
+  // no runtime range object.
   static consteval auto get_source_count() -> Count {
     if constexpr (requires { source.get_size(); }) {
       return source.get_size();
@@ -66,9 +64,8 @@ class Table {
     return total;
   }
 
-  // Key length indexes its bucket directly. Reserve an empty sentinel one byte
-  // beyond the longest key so that immediately oversized lookups return no
-  // items without accessing key storage.
+  // Key length indexes its bucket directly. Reserve an empty sentinel one byte beyond the longest
+  // key so that immediately oversized lookups return no items without accessing key storage.
   static consteval auto max_length() -> Count {
     Count max = 0;
     for (Count i = 0; i < get_source_count(); i++) {
@@ -87,8 +84,8 @@ class Table {
 
   struct Storage {
     consteval Storage() {
-      // Length buckets must be counted before coordinates are assigned because
-      // each bucket begins after the complete bytes of every shorter key.
+      // Length buckets must be counted before coordinates are assigned because each bucket begins
+      // after the complete bytes of every shorter key.
       Count buckets[max_length()] = {0};
 
       for (Count i = 0; i < get_source_count(); i++) {

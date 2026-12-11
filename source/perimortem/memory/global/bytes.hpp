@@ -9,28 +9,27 @@
 #include "perimortem/memory/container/bytes.hpp"
 
 namespace Perimortem::Memory::Global {
-// Global Bytes uses the process heap so allocation and release can occur on
-// different threads. This supports explicit transfer across thread boundaries
-// at the cost of the process allocator's synchronization. The policy does not
-// make concurrent access to one Bytes object safe, so sharing data across
-// threads still requires proper locking.
+// Global Bytes uses the process heap so allocation and release can occur on different threads. This
+// supports explicit transfer across thread boundaries at the cost of the process allocator's
+// synchronization. The policy does not make concurrent access to one Bytes object safe, so sharing
+// data across threads still requires proper locking.
 //
-// Default construction reserves no storage. `get_access()` does not allocate.
-// Insertion or an explicit capacity request establishes storage when needed.
+// Default construction reserves no storage. `get_access()` does not allocate. Insertion or an
+// explicit capacity request establishes storage when needed.
 
 class Bytes final : public Container::Bytes<Allocator::Heap> {
 
  public:
   constexpr Bytes() = default;
 
-  // Capacity construction can allocate without changing size.
-  // Explicit construction prevents an integer from silently reserving storage.
+  // Capacity construction can allocate without changing size. Explicit construction prevents an
+  // integer from silently reserving storage.
   explicit Bytes(Count reserved_capacity) {
     Container::Bytes<Allocator::Heap>::ensure_capacity(reserved_capacity);
   }
 
-  // Copies the source values into a new process heap block. Explicit
-  // construction exposes the possible allocation at the call site.
+  // Copies the source values into a new process heap block. Explicit construction exposes the
+  // possible allocation at the call site.
   explicit Bytes(Core::View::Bytes view) { Container::Bytes<Allocator::Heap>::copy(view); }
 
   Bytes(const Bytes& rhs) { Container::Bytes<Allocator::Heap>::copy(rhs.get_view()); }

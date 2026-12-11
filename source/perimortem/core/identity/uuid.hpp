@@ -8,16 +8,15 @@
 #include "perimortem/core/identity/uuid.h"
 
 namespace Perimortem::Core::Identity {
-// Uuid represents a 128 bit identifier independently of its generation and
-// text format. Generation and assignment policies determine what the
-// identifier names and any uniqueness guarantees.
+// Uuid represents a 128 bit identifier independently of its generation and text format. Generation
+// and assignment policies determine what the identifier names and any uniqueness guarantees.
 //
-// All bit patterns are representable, including zero. Equality compares every
-// bit. Ordering compares the unsigned high word before the low word. Default
-// construction produces zero, and `is_set` tests for a nonzero value.
+// All bit patterns are representable, including zero. Equality compares every bit. Ordering
+// compares the unsigned high word before the low word. Default construction produces zero, and
+// `is_set` tests for a nonzero value.
 //
-// The complete C record lives inline. Construction, copying and comparison
-// support constant evaluation without allocating.
+// The complete C record lives inline. Construction, copying and comparison support constant
+// evaluation without allocating.
 class Uuid {
  public:
   constexpr Uuid() = default;
@@ -49,9 +48,9 @@ class Uuid {
   perimortem_uuid value = perimortem_uuid();
 };
 
-// C and C++ exchange the same two word record by value. Uuid adds methods
-// without adding state. Equal size and alignment preserve the object boundary,
-// while standard layout and trivial copying avoid C++ lifetime work.
+// C and C++ exchange the same two word record by value. Uuid adds methods without adding state.
+// Equal size and alignment preserve the object boundary, while standard layout and trivial copying
+// avoid C++ lifetime work.
 static_assert(sizeof(Uuid) == sizeof(perimortem_uuid));
 static_assert(alignof(Uuid) == alignof(perimortem_uuid));
 static_assert(__is_standard_layout(Uuid));

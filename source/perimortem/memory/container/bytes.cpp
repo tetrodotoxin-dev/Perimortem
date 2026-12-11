@@ -47,8 +47,8 @@ auto Container::Bytes<allocator_type>::concat(View::Bytes view) -> void {
 
   const Count required_size = size + view.get_size();
   if (required_size <= capacity) {
-    // A View over the current values ends no later than the append
-    // destination begins. Those source and destination ranges cannot overlap.
+    // A View over the current values ends no later than the append destination begins. Those source
+    // and destination ranges cannot overlap.
     Data::copy(source_block + size, view.get_data(), view.get_size());
     size = required_size;
     return;
@@ -60,8 +60,8 @@ auto Container::Bytes<allocator_type>::concat(View::Bytes view) -> void {
     Data::copy(allocation.get_data(), source_block, size);
   }
 
-  // `ensure_capacity` could release storage addressed by `view`. Build the new
-  // block directly and release the old source only after the append completes.
+  // `ensure_capacity` could release storage addressed by `view`. Build the new block directly and
+  // release the old source only after the append completes.
   Data::copy(allocation.get_data() + size, view.get_data(), view.get_size());
   get_allocator().deallocate(Allocation<U8>(source_block, capacity));
   source_block = allocation.get_data();
@@ -76,8 +76,8 @@ auto Container::Bytes<allocator_type>::copy(View::Bytes view) -> void {
     return;
   }
 
-  // `view` may address this allocation. Retained storage uses Data::move for
-  // overlap, while growth fills the new block before releasing the old source.
+  // `view` may address this allocation. Retained storage uses Data::move for overlap, while growth
+  // fills the new block before releasing the old source.
   if (view.get_size() <= capacity) {
     Data::move(source_block, view.get_data(), view.get_size());
   } else {
@@ -158,8 +158,8 @@ auto Container::Bytes<allocator_type>::reframe(S64 start, Count new_size) -> voi
 
   ensure_capacity(new_size);
   if (copied_size) {
-    // Move retained values before clearing padding because a negative start can
-    // shift source values into the range that becomes leading zeros.
+    // Move retained values before clearing padding because a negative start can shift source values
+    // into the range that becomes leading zeros.
     Data::move(source_block + destination_start, source_block + source_start, copied_size);
   }
 
@@ -210,8 +210,8 @@ auto Container::Bytes<allocator_type>::ensure_capacity(Count required_size) -> v
   const Count requested_capacity = get_allocator().next_capacity(capacity, required_size, 32);
   auto allocation = get_allocator().template allocate<U8>(requested_capacity);
   if (source_block) {
-    // Only values below the current size belong to the Bytes object. Remaining
-    // allocation contents are not copied into replacement storage.
+    // Only values below the current size belong to the Bytes object. Remaining allocation contents
+    // are not copied into replacement storage.
     Data::copy(allocation.get_data(), source_block, size);
     get_allocator().deallocate(Allocation<U8>(source_block, capacity));
   }
@@ -220,21 +220,21 @@ auto Container::Bytes<allocator_type>::ensure_capacity(Count required_size) -> v
   capacity = allocation.get_capacity();
 }
 
-// Explicit instantiation closes the capability over Perimortem's supported
-// allocators while the template implementation remains private to the library.
+// Explicit instantiation closes the capability over Perimortem's supported allocators while the
+// template implementation remains private to the library.
 
 #ifdef TOOLCHAIN_WINDOWS
 
-// Windows applies dllexport to each declared operation and rejects a second
-// annotation on the enclosing specialization.
+// Windows applies dllexport to each declared operation and rejects a second annotation on the
+// enclosing specialization.
 template class Container::Bytes<Allocator::Thread>;
 template class Container::Bytes<Allocator::Heap>;
 template class Container::Bytes<Allocator::Managed>;
 
 #else
 
-// ELF needs default visibility on the complete specialization to publish the
-// instantiated operations from a library built with hidden visibility.
+// ELF needs default visibility on the complete specialization to publish the instantiated
+// operations from a library built with hidden visibility.
 template class EXPORTED(PERIMORTEM) Container::Bytes<Allocator::Thread>;
 template class EXPORTED(PERIMORTEM) Container::Bytes<Allocator::Heap>;
 template class EXPORTED(PERIMORTEM) Container::Bytes<Allocator::Managed>;

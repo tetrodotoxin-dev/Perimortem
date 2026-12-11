@@ -7,22 +7,21 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Algorithm {
-// Search evaluates positional queries over contiguous storage. Source values
-// remain in place while the result identifies the location that satisfies the
-// query.
+// Search evaluates positional queries over contiguous storage. Source values remain in place while
+// the result identifies the location that satisfies the query.
 class Search {
  public:
-  // Returns zero for an empty value and the all bits set Count sentinel when no
-  // complete match exists. AVX2 filters candidate offsets when available before
-  // verifying complete substring equality.
+  // Returns zero for an empty value and the all bits set Count sentinel when no complete match
+  // exists. AVX2 filters candidate offsets when available before verifying complete substring
+  // equality.
   static EXPORTED(PERIMORTEM) auto match(View::Bytes source, View::Bytes value) -> Count;
 
-  // Returns the first matching byte offset or the all bits set Count sentinel.
-  // AVX2 compares one register of candidates at a time when available.
+  // Returns the first matching byte offset or the all bits set Count sentinel. AVX2 compares one
+  // register of candidates at a time when available.
   static EXPORTED(PERIMORTEM) auto match(View::Bytes source, U8 value) -> Count;
 
-  // Returns the first index containing `value` or the terminal Count value when
-  // the source contains no equal value.
+  // Returns the first index containing `value` or the terminal Count value when the source contains
+  // no equal value.
   template <typename value_type>
   static constexpr auto match(View::Vector<value_type> source, const value_type& value) -> Count {
     const auto* data = source.get_data();
@@ -35,9 +34,8 @@ class Search {
     return Count(-1);
   }
 
-  // Evaluates values in index order and returns the first index accepted by
-  // `predicate`. Evaluation stops at that value. Rejecting every value returns
-  // the terminal Count value.
+  // Evaluates values in index order and returns the first index accepted by `predicate`. Evaluation
+  // stops at that value. Rejecting every value returns the terminal Count value.
   template <typename value_type, typename predicate_type>
     requires requires(predicate_type candidate, const value_type& value) { Bool(candidate(value)); }
   static constexpr auto match(View::Vector<value_type> source, predicate_type predicate) -> Count {
@@ -51,8 +49,8 @@ class Search {
     return Count(-1);
   }
 
-  // Returns the first index containing the minimum value. Strict comparison
-  // preserves the earliest index when values tie. An empty source returns zero.
+  // Returns the first index containing the minimum value. Strict comparison preserves the earliest
+  // index when values tie. An empty source returns zero.
   template <typename element_type>
   static constexpr auto min(View::Vector<element_type> source) -> Count {
     const auto* data = source.get_data();
@@ -66,8 +64,8 @@ class Search {
     return target_index;
   }
 
-  // Returns the first index containing the maximum value. Strict comparison
-  // preserves the earliest index when values tie. An empty source returns zero.
+  // Returns the first index containing the maximum value. Strict comparison preserves the earliest
+  // index when values tie. An empty source returns zero.
   template <typename element_type>
   static constexpr auto max(View::Vector<element_type> source) -> Count {
     const auto* data = source.get_data();

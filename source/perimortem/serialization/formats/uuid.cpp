@@ -14,9 +14,8 @@ using namespace Perimortem::Serialization;
 
 static constexpr S8 null = 0x80;
 
-// Separates each packed byte into its high and low hexadecimal nibbles. The
-// shuffle orders the two 128 bit lanes so serialization observes the high UUID
-// word before the low word.
+// Separates each packed byte into its high and low hexadecimal nibbles. The shuffle orders the two
+// 128 bit lanes so serialization observes the high UUID word before the low word.
 static constexpr auto nibbler(__m128i packed_uuid) -> __m256i {
   const auto nibble_mask = _mm256_set1_epi8(0x0F);
   const auto nibble_high = _mm_srli_epi64(packed_uuid, 4);
@@ -36,9 +35,8 @@ static constexpr auto nibbler(__m128i packed_uuid) -> __m256i {
   return _mm256_shuffle_epi8(two_byte_pack, mirror);
 }
 
-// Maps nibbles zero through fifteen to lowercase hexadecimal ASCII. Decimal
-// lanes receive the `0` base while the remaining lanes receive the additional
-// offset to `a`.
+// Maps nibbles zero through fifteen to lowercase hexadecimal ASCII. Decimal lanes receive the `0`
+// base while the remaining lanes receive the additional offset to `a`.
 static constexpr auto convert_to_ascii(__m256i nibbles) -> __m256i {
   const auto numeric_cutoff = _mm256_set1_epi8(0x09);
   const auto ascii_shift = _mm256_set1_epi8('0');
@@ -52,9 +50,9 @@ static constexpr auto convert_to_ascii(__m256i nibbles) -> __m256i {
   return final_values;
 }
 
-// Hexadecimal digits store their value in the low nibble. Alphabetic ASCII
-// stores one through six there, so adding nine to bytes above `9` maps both
-// letter cases to ten through fifteen with one vector operation.
+// Hexadecimal digits store their value in the low nibble. Alphabetic ASCII stores one through six
+// there, so adding nine to bytes above `9` maps both letter cases to ten through fifteen with one
+// vector operation.
 static constexpr auto convert_to_nibble(__m256i ascii) -> __m256i {
   const auto nibble_mask = _mm256_set1_epi8(0x0F);
   const auto nibbles = _mm256_and_si256(ascii, nibble_mask);
@@ -65,8 +63,7 @@ static constexpr auto convert_to_nibble(__m256i ascii) -> __m256i {
   return _mm256_add_epi8(nibbles, slot_offsets);
 }
 
-// Selects the 32 hexadecimal bytes from groups of eight, four, four, four and
-// twelve digits.
+// Selects the 32 hexadecimal bytes from groups of eight, four, four, four and twelve digits.
 static auto load_dashed_ascii(const U8* source) -> __m256i {
   const auto buffer = _mm256_loadu_si256(Data::cast<const __m256i_u>(source));
   const auto offset_buffer = _mm256_loadu_si256(Data::cast<const __m256i_u>(source + 4));
@@ -87,8 +84,8 @@ static auto load_dashed_ascii(const U8* source) -> __m256i {
   return _mm256_or_si256(packed_bytes, dash_fill);
 }
 
-// Combines the decimal, uppercase and lowercase ranges so movemask returns all
-// ones exactly when every vector lane contains one hexadecimal ASCII byte.
+// Combines the decimal, uppercase and lowercase ranges so movemask returns all ones exactly when
+// every vector lane contains one hexadecimal ASCII byte.
 static auto valid_hexadecimal(__m256i ascii) -> Bool {
   const auto digits = _mm256_and_si256(
       _mm256_cmpgt_epi8(ascii, _mm256_set1_epi8('0' - 1)),
@@ -268,8 +265,8 @@ auto Formats::Uuid::serialize(Identity::Uuid source) -> Storage::Bytes<36> {
   const auto nibbles = nibbler(packed);
   const auto ascii = convert_to_ascii(nibbles);
 
-  // The lane local shuffle inserts four dash slots and leaves six characters
-  // for scalar stores: two at the lane boundary and the final four characters.
+  // The lane local shuffle inserts four dash slots and leaves six characters for scalar stores: two
+  // at the lane boundary and the final four characters.
   const auto dash_spacing = _mm256_set_epi8(
 
       // Lane 1

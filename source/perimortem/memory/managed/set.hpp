@@ -9,31 +9,27 @@
 #include "perimortem/memory/container/set.hpp"
 
 namespace Perimortem::Memory::Managed {
-// Managed Set stores control hashes and keys under one Arena lifetime.
-// Rehashing constructs a current table while former keys remain at their
-// previous addresses until the Arena resets. A pointer to a former key
-// continues to designate the key left by that copy or move and does not follow
-// later Set changes.
+// Managed Set stores control hashes and keys under one Arena lifetime. Rehashing constructs a
+// current table while former keys remain at their previous addresses until the Arena resets. A
+// pointer to a former key continues to designate the key left by that copy or move and does not
+// follow later Set changes.
 //
-// Arena reset reclaims the table allocations together. Clearing, removal and
-// destruction therefore invoke no key destructors. Key types cannot depend on
-// individual destructors to release separate allocations, handles or
-// Bibliotheca blocks. Every address retained by a key remains valid only under
-// the same Arena.
+// Arena reset reclaims the table allocations together. Clearing, removal and destruction therefore
+// invoke no key destructors. Key types cannot depend on individual destructors to release separate
+// allocations, handles or Bibliotheca blocks. Every address retained by a key remains valid only
+// under the same Arena.
 //
-// The current table is allocated from the recorded Arena. Copy construction
-// creates an independent table in the source Arena. Assignment retains the
-// destination Arena and copies the current keys into its storage. Move
-// construction adopts the source Arena and table, leaving the source empty.
+// The current table is allocated from the recorded Arena. Copy construction creates an independent
+// table in the source Arena. Assignment retains the destination Arena and copies the current keys
+// into its storage. Move construction adopts the source Arena and table, leaving the source empty.
 template <typename key_type>
 class Set final : public Container::Set<key_type, Allocator::Managed> {
 
  public:
   Set() = delete;
 
-  // An Arena selects the allocation and key lifetime policy rather than
-  // supplying keys. Explicit construction prevents an Arena argument from
-  // implicitly creating an empty Set.
+  // An Arena selects the allocation and key lifetime policy rather than supplying keys. Explicit
+  // construction prevents an Arena argument from implicitly creating an empty Set.
   constexpr explicit Set(Allocator::Arena& selected_arena)
       : Container::Set<key_type, Allocator::Managed>(Allocator::Managed(selected_arena)) {}
 

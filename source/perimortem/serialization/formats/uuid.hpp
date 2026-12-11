@@ -9,16 +9,15 @@
 #include "perimortem/core/storage/bytes.hpp"
 
 namespace Perimortem::Serialization::Formats {
-// Uuid converts Core::Identity::Uuid values to and from hexadecimal text.
-// The high word supplies the first sixteen digits and the low word supplies
-// the final sixteen. Conversion uses fixed storage without allocating.
+// Uuid converts Core::Identity::Uuid values to and from hexadecimal text. The high word supplies
+// the first sixteen digits and the low word supplies the final sixteen. Conversion uses fixed
+// storage without allocating.
 //
-// Serialization always emits 36 lowercase bytes in the dashed 8-4-4-4-12
-// form. Deserialization accepts exactly 32 packed or 36 dashed hexadecimal
-// bytes with either letter case. Malformed text produces the zero UUID. Since
-// the zero UUID is also valid text, callers that must distinguish malformed
-// input use `is_valid` before deserialization. Validation is lexical and does
-// not require particular UUID version or variant bits.
+// Serialization always emits 36 lowercase bytes in the dashed 8-4-4-4-12 form. Deserialization
+// accepts exactly 32 packed or 36 dashed hexadecimal bytes with either letter case. Malformed text
+// produces the zero UUID. Since the zero UUID is also valid text, callers that must distinguish
+// malformed input use `is_valid` before deserialization. Validation is lexical and does not require
+// particular UUID version or variant bits.
 class Uuid {
   static constexpr auto ascii_to_nibble(U8 byte) -> U64 {
     switch (byte) {
@@ -34,8 +33,8 @@ class Uuid {
   }
 
  public:
-  // Validates and reads packed hexadecimal with the first sixteen digits in
-  // the high word. Invalid input produces the zero UUID.
+  // Validates and reads packed hexadecimal with the first sixteen digits in the high word. Invalid
+  // input produces the zero UUID.
   static constexpr auto deserialize(const Core::Storage::Bytes<32>& source)
       -> Core::Identity::Uuid {
     if !consteval {
@@ -59,8 +58,8 @@ class Uuid {
     return Core::Identity::Uuid(result);
   }
 
-  // Validates and reads dashed hexadecimal with the first sixteen digits in
-  // the high word. Invalid input produces the zero UUID.
+  // Validates and reads dashed hexadecimal with the first sixteen digits in the high word. Invalid
+  // input produces the zero UUID.
   static constexpr auto deserialize(const Core::Storage::Bytes<36>& source)
       -> Core::Identity::Uuid {
     if !consteval {
@@ -96,9 +95,8 @@ class Uuid {
     return Core::Identity::Uuid(result);
   }
 
-  // Reports whether a View contains one complete packed or dashed UUID. Both
-  // hexadecimal letter cases are accepted. Dashed input separates groups of
-  // eight, four, four, four and twelve digits.
+  // Reports whether a View contains one complete packed or dashed UUID. Both hexadecimal letter
+  // cases are accepted. Dashed input separates groups of eight, four, four, four and twelve digits.
   static constexpr auto is_valid(Core::View::Bytes source) -> Bool {
     if consteval {
       const auto is_hex = [](U8 byte) -> Bool {
@@ -133,14 +131,14 @@ class Uuid {
     }
   }
 
-  // Returns exactly 36 lowercase characters with all four separators. The
-  // returned storage contains the complete text without a null terminator.
+  // Returns exactly 36 lowercase characters with all four separators. The returned storage contains
+  // the complete text without a null terminator.
   static EXPORTED(PERIMORTEM) auto serialize(Core::Identity::Uuid source)
       -> Core::Storage::Bytes<36>;
 
  private:
-  // Runtime operations select the target implementation while their public
-  // constexpr entry points retain constant evaluation in this header.
+  // Runtime operations select the target implementation while their public constexpr entry points
+  // retain constant evaluation in this header.
   static EXPORTED(PERIMORTEM) auto validate(Core::View::Bytes source) -> Bool;
   static EXPORTED(PERIMORTEM) auto parse(const Core::Storage::Bytes<32>& source)
       -> Core::Identity::Uuid;

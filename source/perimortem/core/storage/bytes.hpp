@@ -10,13 +10,13 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Storage {
-// Bytes stores exactly `literal_size` inline bytes. Its extent never changes,
-// so views and writable access remain at the same address for the value's
-// lifetime. Copying duplicates the complete array without using an allocator.
+// Bytes stores exactly `literal_size` inline bytes. Its extent never changes, so views and writable
+// access remain at the same address for the value's lifetime. Copying duplicates the complete array
+// without using an allocator.
 //
-// Constructors can populate the storage during constant evaluation. A shorter
-// View copies its available bytes and zero fills the remainder, while a longer
-// View is truncated to the fixed extent.
+// Constructors can populate the storage during constant evaluation. A shorter View copies its
+// available bytes and zero fills the remainder, while a longer View is truncated to the fixed
+// extent.
 template <Count literal_size>
 class Bytes {
  private:
@@ -29,13 +29,11 @@ class Bytes {
  public:
   constexpr Bytes() {}
 
-  // Aggregate construction initializes the complete storage from one source.
-  // Call sites use an extra pair of braces, as in
-  // `Storage::Bytes<3> bytes = {{1, 2, 3}}`.
+  // Aggregate construction initializes the complete storage from one source. Call sites use an
+  // extra pair of braces, as in `Storage::Bytes<3> bytes = {{1, 2, 3}}`.
   constexpr Bytes(const Values& source) : values(source) {}
 
-  // Copies as many source bytes as fit in the fixed extent and zero fills the
-  // remaining bytes.
+  // Copies as many source bytes as fit in the fixed extent and zero fills the remaining bytes.
   constexpr Bytes(const View::Bytes& source) {
     const Count size = Core::Math::Scalar::min(literal_size, source.get_size());
     if consteval {
@@ -53,16 +51,16 @@ class Bytes {
     }
   }
 
-  // Builds byte tables from an index function. `generator` supplies one byte
-  // for each index in ascending order and can run during constant evaluation.
+  // Builds byte tables from an index function. `generator` supplies one byte for each index in
+  // ascending order and can run during constant evaluation.
   constexpr Bytes(U8 (*generator)(Count)) {
     for (Count i = 0; i < literal_size; i++) {
       values.source_block[i] = generator(i);
     }
   }
 
-  // Copies exactly `literal_size` bytes. The caller supplies a readable range
-  // of at least that size.
+  // Copies exactly `literal_size` bytes. The caller supplies a readable range of at least that
+  // size.
   constexpr Bytes(const U8* source) {
     if consteval {
       for (Count i = 0; i < literal_size; i++) {

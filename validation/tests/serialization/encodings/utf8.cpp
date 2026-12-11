@@ -35,8 +35,8 @@ VALIDATION_TEST(SerializationUtf8, literal) {
   EXPECT_EQ(text.get_view().get_size(), Count(11));
 }
 
-// Independent encoded fixtures cover all scalar widths, embedded zero, a BOM
-// and the maximum scalar without deriving expected output from the codec.
+// Independent encoded fixtures cover all scalar widths, embedded zero, a BOM and the maximum scalar
+// without deriving expected output from the codec.
 static constexpr U8 utf8_bytes[] = {'A',  0,    0xC2, 0xA2, 0xE2, 0x82, 0xAC, 0xF0, 0x9F,
                                     0x90, 0xA1, 0xEF, 0xBB, 0xBF, 0xF4, 0x8F, 0xBF, 0xBF};
 

@@ -6,11 +6,10 @@
 #include "toolchain/toolchain.h"
 
 namespace Perimortem::Memory {
-// Allocation couples a storage address with the usable value count published
-// by its allocator. Pooling allocators can return more capacity than requested,
-// so callers cannot reconstruct that extent from the original request. This
-// value describes storage but does not release it. The supplying allocator
-// retains that authority.
+// Allocation couples a storage address with the usable value count published by its allocator.
+// Pooling allocators can return more capacity than requested, so callers cannot reconstruct that
+// extent from the original request. This value describes storage but does not release it. The
+// supplying allocator retains that authority.
 template <typename type>
 class Allocation {
  public:

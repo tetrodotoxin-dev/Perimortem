@@ -8,8 +8,8 @@
 #include "perimortem/memory/allocator/values.hpp"
 
 namespace Perimortem::Memory::Allocator {
-// Array supplies temporary typed storage during constant evaluation. Every
-// capacity slot is alive, so value operations assign into existing objects.
+// Array supplies temporary typed storage during constant evaluation. Every capacity slot is alive,
+// so value operations assign into existing objects.
 class Array : public Values {
  public:
   template <typename type>
@@ -31,8 +31,8 @@ class Array : public Values {
     *destination = Core::Data::take(source);
   }
 
-  // Resets removed values while keeping every array slot alive for later
-  // assignment. The allocation eventually destroys the complete array.
+  // Resets removed values while keeping every array slot alive for later assignment. The allocation
+  // eventually destroys the complete array.
   template <typename type>
   static constexpr auto destroy(type* data, Count count) -> void {
     for (Count index = 0; index < count; index++) {
@@ -45,8 +45,8 @@ class Array : public Values {
     *destination = Core::Data::take(source);
   }
 
-  // The allocation owns the complete array and destroys it on replacement or
-  // scope exit. Individual slots must stay alive until then.
+  // The allocation owns the complete array and destroys it on replacement or scope exit. Individual
+  // slots must stay alive until then.
   template <typename type>
   static constexpr auto deallocate(const Allocation<type>&, Count = 0) -> void {}
 

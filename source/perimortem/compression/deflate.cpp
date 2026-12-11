@@ -25,10 +25,9 @@ using namespace Perimortem::Memory;
 constexpr Count deflate_literal_len_count = 286;
 constexpr Count deflate_distance_count = 30;
 
-// DEFLATE represents a match length or distance as one alphabet symbol plus a
-// variable width remainder. Keeping that symbol, width and remainder together
-// lets the precomputed length table and distance conversion feed the bit writer
-// without repeating code specific arithmetic.
+// DEFLATE represents a match length or distance as one alphabet symbol plus a variable width
+// remainder. Keeping that symbol, width and remainder together lets the precomputed length table
+// and distance conversion feed the bit writer without repeating code specific arithmetic.
 class BackReferenceEncoding {
  public:
   constexpr BackReferenceEncoding() : symbol(0), extra_bits(0), extra_value(0) {}
@@ -42,9 +41,9 @@ class BackReferenceEncoding {
 
   auto get_extra_bits() const -> Count { return extra_bits; }
 
-  // Builds a table indexed by match length minus `Lz77::min_match`. Runtime
-  // encoding can then resolve every valid length from 3 through 258 with one
-  // lookup instead of scanning the 29 length codes.
+  // Builds a table indexed by match length minus `Lz77::min_match`. Runtime encoding can then
+  // resolve every valid length from 3 through 258 with one lookup instead of scanning the 29 length
+  // codes.
   static constexpr auto build_length_encoding_table()
       -> Storage::Vector<BackReferenceEncoding, 256> {
     constexpr Count length_symbol_offset = 257;
@@ -75,12 +74,12 @@ class BackReferenceEncoding {
 constexpr Storage::Vector<BackReferenceEncoding, 256> length_encoding_table =
     BackReferenceEncoding::build_length_encoding_table();
 
-// A cached Lz77 output token which is either a literal byte or back reference.
-// Caching the token stream lets deflate_dynamic run Lz77 once and build optimal
-// Huffman codes from the cached frequencies before emitting.
+// A cached Lz77 output token which is either a literal byte or back reference. Caching the token
+// stream lets deflate_dynamic run Lz77 once and build optimal Huffman codes from the cached
+// frequencies before emitting.
 //
-// Match tokens store the distance encoding in advance so `emit_lz77_tokens`
-// never calls encode_distance a second time.
+// Match tokens store the distance encoding in advance so `emit_lz77_tokens` never calls
+// encode_distance a second time.
 class Token {
  public:
   Token() = default;
@@ -114,10 +113,9 @@ class Token {
   U8 literal;
 };
 
-// RleEntry stores one symbol from a dynamic header's compressed code length
-// sequence. Symbols zero through fifteen carry a length directly. Symbols
-// sixteen through eighteen combine extra bits and a value to repeat the
-// previous length or a run of zeros.
+// RleEntry stores one symbol from a dynamic header's compressed code length sequence. Symbols zero
+// through fifteen carry a length directly. Symbols sixteen through eighteen combine extra bits and
+// a value to repeat the previous length or a run of zeros.
 class RleEntry {
  public:
   RleEntry() : extra_value(0), symbol(0), extra_bits(0) {}
@@ -243,13 +241,13 @@ constexpr auto write_dynamic_block_header(
 
   Storage::Vector<U8, Codes::code_length_order.get_size()> meta_lengths;
 
-  // Each entry in this alphabet is serialized in three bits, so a length
-  // above seven would lose its high bit and change the code at the decoder.
+  // Each entry in this alphabet is serialized in three bits, so a length above seven would lose its
+  // high bit and change the code at the decoder.
   constexpr Count max_meta_code_bits = 7;
   Huffman::compute_lengths(meta_freq.get_view(), meta_lengths.get_access(), max_meta_code_bits);
 
-  // Trim trailing zero length entries from the meta table.
-  // The minimum allowed is 4, so we stop at index 3.
+  // Trim trailing zero length entries from the meta table. The minimum allowed is 4, so we stop at
+  // index 3.
   const Huffman meta_table(meta_lengths.get_view());
   Count code_length = Codes::code_length_order.get_size() - 1;
   while (code_length > 3 && meta_lengths[Codes::code_length_order[code_length]] == 0) {
@@ -318,18 +316,16 @@ constexpr auto collect_lz77_tokens(
     Thread::Vector<Token>& tokens,
     Storage::Vector<U32, deflate_literal_len_count>& literal_len_frequencies,
     Storage::Vector<U32, deflate_distance_count>& distance_frequencies) -> void {
-  // Matches at least this long emit immediately because another chain search is
-  // unlikely to recover its cost. The threshold follows the zlib level 6 lazy
-  // matching heuristic.
+  // Matches at least this long emit immediately because another chain search is unlikely to recover
+  // its cost. The threshold follows the zlib level 6 lazy matching heuristic.
   constexpr Count lazy_match_threshold = 32;
 
   Count position = 0;
   while (position < source.get_size()) {
     auto match = lz77.find_match_and_insert(source, position, search_depth);
 
-    // Lazy matching: for short matches, check whether position+1 yields a
-    // longer one. If so, emit a literal at position and take the better match
-    // from position+1.
+    // Lazy matching: for short matches, check whether position+1 yields a longer one. If so, emit a
+    // literal at position and take the better match from position+1.
     const Count match_length = match.get_length();
     const Count source_size = source.get_size();
     if (match_length >= Lz77::min_match && match_length < lazy_match_threshold &&
@@ -350,11 +346,9 @@ constexpr auto collect_lz77_tokens(
                                   .get_symbol()]++;
       distance_frequencies[distance_encoding.get_symbol()]++;
 
-      // Insert the last position of the match so the next block has a
-      // previous distance candidate. Without this, long matches skip
-      // intermediate positions and the next block's nearest chain entry is
-      // match_length
-      // bytes back, which costs extra bits on the distance code for every
+      // Insert the last position of the match so the next block has a previous distance candidate.
+      // Without this, long matches skip intermediate positions and the next block's nearest chain
+      // entry is match_length bytes back, which costs extra bits on the distance code for every
       // subsequent match in a run (e.g., gradient rows after Up filtering).
       const Count last_position = position + match.get_length() - 1;
       if (last_position + Lz77::min_match < source.get_size()) {
@@ -400,12 +394,12 @@ static auto deflate_dynamic(View::Bytes source, Access::Bytes output, Count sear
   Storage::Vector<U32, deflate_distance_count> distance_frequencies;
   Storage::Vector<U32, deflate_literal_len_count> literal_len_frequencies;
 
-  // Every block emits symbol 256 as its terminator. Seed that frequency so
-  // length generation cannot omit its code before any source tokens are read.
+  // Every block emits symbol 256 as its terminator. Seed that frequency so length generation cannot
+  // omit its code before any source tokens are read.
   literal_len_frequencies[256] = 1;
 
-  // Matches use one token for several source bytes. Reserve for that case and
-  // let the token vector grow when the input has more literals.
+  // Matches use one token for several source bytes. Reserve for that case and let the token vector
+  // grow when the input has more literals.
   Thread::Vector<Token> tokens(source.get_size() / Lz77::min_match + 64);
   collect_lz77_tokens(
       source, search_depth, lz77, tokens, literal_len_frequencies, distance_frequencies);
@@ -416,9 +410,9 @@ static auto deflate_dynamic(View::Bytes source, Access::Bytes output, Count sear
   Count literal_index = 0;
   Count distance_index = 0;
 
-  // Each output has the same fixed extent as its frequency table and both are
-  // below Huffman's symbol limit. Those local types establish the geometry
-  // required by the unchecked length generator.
+  // Each output has the same fixed extent as its frequency table and both are below Huffman's
+  // symbol limit. Those local types establish the geometry required by the unchecked length
+  // generator.
   Huffman::compute_lengths(literal_len_frequencies.get_view(), literal_len_lengths.get_access());
   Huffman::compute_lengths(distance_frequencies.get_view(), distance_lengths.get_access());
 
@@ -495,8 +489,8 @@ auto Deflate::deflate(View::Bytes source, Access::Bytes destination, Level level
   }
 
   const auto encode = [&](Count stored_size) -> Storage::Option<Count> {
-    // Literal input can require one token per byte. Use stored blocks when that
-    // token array cannot fit or the match search cannot represent the offsets.
+    // Literal input can require one token per byte. Use stored blocks when that token array cannot
+    // fit or the match search cannot represent the offsets.
     constexpr Count token_limit = Allocator::largest_block_size / sizeof(Token);
     constexpr Count search_limit = Math::Scalar::min(Count(U32(-1)), token_limit);
     if (level == Level::None || source.get_size() > search_limit) {

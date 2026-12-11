@@ -35,8 +35,7 @@ static Harness SerializationUuid = {
 };
 
 VALIDATION_BENCHMARK(SerializationUuid, serialize_x1024) {
-  // Measures formatting from an existing UUID so generation remains outside
-  // the measurement.
+  // Measures formatting from an existing UUID so generation remains outside the measurement.
   Count value = 0;
   for (Count i = 0; i < uuid_batch; i++) {
     const auto* source =

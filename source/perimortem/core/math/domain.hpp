@@ -12,18 +12,16 @@
 #include "perimortem/core/storage/vector.hpp"
 
 namespace Perimortem::Core::Math {
-// Domain maps signed coordinates into discrete index limits starting at zero.
-// Size stores each upper limit while Boundary selects the behavior outside it.
+// Domain maps signed coordinates into discrete index limits starting at zero. Size stores each
+// upper limit while Boundary selects the behavior outside it.
 //
 // Domain supports three modes based on its Boundary template arguments:
 //
-// Zero arguments select Clip for every dimension. One argument selects the same
-// policy for every dimension. Every other form supplies one Boundary for each
-// dimension.
+// Zero arguments select Clip for every dimension. One argument selects the same policy for every
+// dimension. Every other form supplies one Boundary for each dimension.
 //
-// The selected rules are part of the type, so resolution needs no runtime
-// policy dispatch. An empty axis has no valid index under any policy. Domain
-// stores no values and chooses no storage order.
+// The selected rules are part of the type, so resolution needs no runtime policy dispatch. An empty
+// axis has no valid index under any policy. Domain stores no values and chooses no storage order.
 template <Count dimensions, Boundary... boundaries>
 class Domain {
   static_assert(
@@ -87,9 +85,9 @@ class Domain {
     return True;
   }
 
-  // Resolve returns a valid index or None. Clip rejects coordinates outside
-  // its axis, while the other policies map them into the finite limits. No
-  // policy can produce an index when any axis is empty.
+  // Resolve returns a valid index or None. Clip rejects coordinates outside its axis, while the
+  // other policies map them into the finite limits. No policy can produce an index when any axis is
+  // empty.
   constexpr auto resolve(Point<S64, dimensions> point) const
       -> Core::Storage::Option<Point<U32, dimensions>> {
     if (is_empty()) {
@@ -120,8 +118,8 @@ class Domain {
     }
   }
 
-  // The policy is fixed for each axis, so resolving a coordinate needs no
-  // stored policy value or runtime boundary dispatch.
+  // The policy is fixed for each axis, so resolving a coordinate needs no stored policy value or
+  // runtime boundary dispatch.
   template <Count axis>
   constexpr auto resolve_axis(
       const Point<S64, dimensions>& point,

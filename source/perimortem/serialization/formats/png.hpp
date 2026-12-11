@@ -9,23 +9,21 @@
 #include "perimortem/serialization/formats/rgba8.hpp"
 
 namespace Perimortem::Serialization::Formats {
-// Png decodes chunks into an owning Matrix of four byte Rgba8 samples and
-// encodes any exact two dimensional View of those samples. The codec expands
-// source channels and reverses filters on decode, then selects filters and
-// compresses on encode. Sample bytes retain their decoded values, and absent
-// alpha becomes opaque. No transfer conversion occurs here.
+// Png decodes chunks into an owning Matrix of four byte Rgba8 samples and encodes any exact two
+// dimensional View of those samples. The codec expands source channels and reverses filters on
+// decode, then selects filters and compresses on encode. Sample bytes retain their decoded values,
+// and absent alpha becomes opaque. No transfer conversion occurs here.
 class Png {
  public:
-  // Decodes a PNG byte stream into a row major matrix of Rgba8 samples. Other
-  // supported source channel layouts are expanded before the Matrix is
-  // returned.
+  // Decodes a PNG byte stream into a row major matrix of Rgba8 samples. Other supported source
+  // channel layouts are expanded before the Matrix is returned.
   //
   // Returns an empty matrix on malformed or unsupported input.
   //
   // CRC 32 validation is skipped in release builds to improve throughput.
   //
-  // Benchmarked on AMD Ryzen 9 9950X3D, Arch Linux 6.19.11, using libpng 1.6.58
-  // as a reference (CRC disabled for parity):
+  // Benchmarked on AMD Ryzen 9 9950X3D, Arch Linux 6.19.11, using libpng 1.6.58 as a reference (CRC
+  // disabled for parity):
   //
   //   Fixture       Perimortem   libpng decode
   //   gradient        134 MB/s         63 MB/s
@@ -37,17 +35,16 @@ class Png {
   //
   static EXPORTED(PERIMORTEM) auto decode(Core::View::Bytes source) -> Memory::Matrix<Rgba8>;
 
-  // Encodes a two dimensional Rgba8 View to a PNG byte stream. The first row
-  // compares None and Sub. Later rows score all five filters and write the
-  // residual with the lowest score.
+  // Encodes a two dimensional Rgba8 View to a PNG byte stream. The first row compares None and Sub.
+  // Later rows score all five filters and write the residual with the lowest score.
   //
   // Returns empty bytes for an invalid or empty View.
   //
-  // For compression Level::Default is used for all PNGs as it produces the most
-  // well rounded results.
+  // For compression Level::Default is used for all PNGs as it produces the most well rounded
+  // results.
   //
-  // Benchmarked on AMD Ryzen 9 9950X3D, Arch Linux 6.19.11, using libpng 1.6.58
-  // as a reference using level 6 compression:
+  // Benchmarked on AMD Ryzen 9 9950X3D, Arch Linux 6.19.11, using libpng 1.6.58 as a reference
+  // using level 6 compression:
   //
   //   Fixture       Perimortem   libpng encode     Compression Ratios
   //   gradient         48 MB/s          7 MB/s       0.99 (smaller)

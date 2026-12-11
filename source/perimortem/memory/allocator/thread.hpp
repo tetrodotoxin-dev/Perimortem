@@ -8,8 +8,8 @@
 #include "perimortem/memory/allocator/values.hpp"
 
 namespace Perimortem::Memory::Allocator {
-// Thread constructs values in Bibliotheca blocks and remits them after use.
-// Every operation on a block stays on the thread that allocated it.
+// Thread constructs values in Bibliotheca blocks and remits them after use. Every operation on a
+// block stays on the thread that allocated it.
 class Thread : public Values {
  public:
   template <typename type, Count alignment = alignof(type)>
@@ -20,10 +20,9 @@ class Thread : public Values {
     return Alignment<alignment, Bibliotheca::allocation_alignment>::template apply<type>(storage);
   }
 
-  // Destroys count current values and remits the complete allocation. The block
-  // must come from this thread's allocator and loses access after return.
-  // A custom alignment must match the allocation request so remittance can
-  // recover the original address stored before the aligned values.
+  // Destroys count current values and remits the complete allocation. The block must come from this
+  // thread's allocator and loses access after return. A custom alignment must match the allocation
+  // request so remittance can recover the original address stored before the aligned values.
   template <Count alignment = 0, typename type>
   static auto deallocate(Allocation<type> block, Count count = 0) -> void {
     if (!block.get_data()) {
@@ -37,8 +36,8 @@ class Thread : public Values {
             Core::Data::cast<U8>(block.get_data())));
   }
 
-  // Bibliotheca already rounds requests into size classes. Requesting only
-  // the missing capacity avoids applying a second geometric growth rule.
+  // Bibliotheca already rounds requests into size classes. Requesting only the missing capacity
+  // avoids applying a second geometric growth rule.
   static constexpr auto next_capacity(Count, Count required, Count = 0) -> Count {
     return required;
   }

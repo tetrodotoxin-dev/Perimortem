@@ -8,11 +8,10 @@
 #include "perimortem/memory/container/vector.hpp"
 
 namespace Perimortem::Memory::Compile {
-// `Compile::Vector` provides temporary values only during constant evaluation.
-// Every capacity slot has a live value, so insertion and relocation assign
-// existing objects rather than beginning individual lifetimes in raw storage.
-// Immediate allocation prevents this allocator from becoming a runtime path to
-// new. Writable access observes existing capacity without allocating. A default
+// `Compile::Vector` provides temporary values only during constant evaluation. Every capacity slot
+// has a live value, so insertion and relocation assign existing objects rather than beginning
+// individual lifetimes in raw storage. Immediate allocation prevents this allocator from becoming a
+// runtime path to new. Writable access observes existing capacity without allocating. A default
 // Vector supplies empty writable Access until values are inserted.
 template <typename type>
 class Vector final : public Container::Vector<type, Allocator::Array> {

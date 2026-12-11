@@ -8,17 +8,16 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Access {
-// Vector provides allocation free write access to one contiguous range of typed
-// values. Indexing and slicing never access values outside the provided range
-// with out of bounds indices returning None. `get_data` is the explicit escape
-// for code that needs to optimize for speed by providing raw pointer access.
-// `get_view` provides read only access to the same range.
+// Vector provides allocation free write access to one contiguous range of typed values. Indexing
+// and slicing never access values outside the provided range with out of bounds indices returning
+// None. `get_data` is the explicit escape for code that needs to optimize for speed by providing
+// raw pointer access. `get_view` provides read only access to the same range.
 //
-// Vector does not extend the source storage lifetime. Relocating or releasing
-// the referenced storage invalidates every Access and View into it.
+// Vector does not extend the source storage lifetime. Relocating or releasing the referenced
+// storage invalidates every Access and View into it.
 //
-// An empty Access has zero extent while `get_data` continues to return its
-// supplied storage address. A null pointer always produces an empty range.
+// An empty Access has zero extent while `get_data` continues to return its supplied storage
+// address. A null pointer always produces an empty range.
 template <typename type>
 class Vector {
  public:
@@ -30,9 +29,8 @@ class Vector {
   constexpr Vector(data_type* source, Count source_size)
       : source_block(source), size(source ? source_size : 0) {}
 
-  // `source` begins one contiguous range containing `source_size` writable
-  // values. The caller keeps that complete range accessible throughout use of
-  // the Access.
+  // `source` begins one contiguous range containing `source_size` writable values. The caller keeps
+  // that complete range accessible throughout use of the Access.
   constexpr Vector(data_type& source, Count source_size)
       : source_block(&source), size(source_size) {}
 

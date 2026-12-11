@@ -7,16 +7,14 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Algorithm {
-// Hash produces 64 bit values for byte sequences, numeric values, pointers, and
-// types that provide a `hash` operation. Byte input uses two accumulation lanes
-// and includes its length before the lanes are combined. These values serve
-// runtime lookup tables and provide neither cryptographic protection nor a
-// persistent identity contract.
+// Hash produces 64 bit values for byte sequences, numeric values, pointers, and types that provide
+// a `hash` operation. Byte input uses two accumulation lanes and includes its length before the
+// lanes are combined. These values serve runtime lookup tables and provide neither cryptographic
+// protection nor a persistent identity contract.
 class Hash {
-  // `memcpy` produces the preferred runtime loads but cannot run during
-  // constant evaluation. Clang does not replace the equivalent byte shifts with
-  // those loads, so `if consteval` keeps the slower sequence out of runtime
-  // code.
+  // `memcpy` produces the preferred runtime loads but cannot run during constant evaluation. Clang
+  // does not replace the equivalent byte shifts with those loads, so `if consteval` keeps the
+  // slower sequence out of runtime code.
   template <Count chunks>
   static constexpr auto memcpy_64(U64 (&result)[chunks], const U8* data) -> void {
     if consteval {
@@ -48,10 +46,9 @@ class Hash {
   constexpr Hash(Core::View::Bytes bytes) {
     const U8* data = bytes.get_data();
 
-    // Keys shorter than eight bytes use one packed value. Keeping the full
-    // eight byte case in the remainder path lets that path handle backward tail
-    // loads without another size check. This shape also produced the smallest
-    // hot path and the best results over the benchmark corpus.
+    // Keys shorter than eight bytes use one packed value. Keeping the full eight byte case in the
+    // remainder path lets that path handle backward tail loads without another size check. This
+    // shape also produced the smallest hot path and the best results over the benchmark corpus.
     U64 small_hash_value = 0;
     switch (bytes.get_size()) {
     case 7:
@@ -72,8 +69,8 @@ class Hash {
       small_hash_value = const_values[0] ^ (small_hash_value + const_values[3]);
       small_hash_value *= const_values[2];
 
-      // Mix both the packed bytes and key length so short keys with common
-      // prefixes do not retain correlated low bits.
+      // Mix both the packed bytes and key length so short keys with common prefixes do not retain
+      // correlated low bits.
       value = small_hash_value ^ (bytes.get_size() * const_values[0]);
       value ^= value >> 27;
       value *= const_values[2];
@@ -83,31 +80,28 @@ class Hash {
       return;
     }
 
-    // Empty input uses one fixed value so callers receive a stable hash without
-    // reading absent storage.
+    // Empty input uses one fixed value so callers receive a stable hash without reading absent
+    // storage.
     case 0:
       value = const_values[4];
       return;
     }
 
-    // Seed each accumulation lane independently before the bulk loop mixes
-    // source words into it.
+    // Seed each accumulation lane independently before the bulk loop mixes source words into it.
     U64 result[block_stride];
     const Count block_count = bytes.get_size() / sizeof(U64);
     for (Count i = 0; i < block_stride; i++) {
       result[i] = const_values[i];
     }
 
-    // Two independent accumulation lanes cover sixteen bytes per iteration. The
-    // loop fits in two decode blocks on Zen3 and newer processors
-    // (https://godbolt.org/z/KzK6dPM4G). Integer multiplication remains the
-    // largest pipeline stall, but improves distribution for longer keys in the
-    // benchmark corpus.
+    // Two independent accumulation lanes cover sixteen bytes per iteration. The loop fits in two
+    // decode blocks on Zen3 and newer processors (https://godbolt.org/z/KzK6dPM4G). Integer
+    // multiplication remains the largest pipeline stall, but improves distribution for longer keys
+    // in the benchmark corpus.
     [[clang::code_align(32)]]
     for (Count processed = 0; processed + block_stride <= block_count; processed += block_stride) {
-      // `memcpy_64` expresses potentially unaligned loads without selecting a
-      // host instruction set. Explicit SSE loads were slightly slower while
-      // processing two blocks in local benchmarks.
+      // `memcpy_64` expresses potentially unaligned loads without selecting a host instruction set.
+      // Explicit SSE loads were slightly slower while processing two blocks in local benchmarks.
       U64 block[block_stride];
       memcpy_64(block, data);
       data += sizeof(U64) * block_stride;
@@ -117,11 +111,10 @@ class Hash {
       }
     }
 
-    // The bulk loop leaves `data` at the next 16 byte boundary. Complete U64
-    // copies handle every remaining size without reading beyond the source.
-    // Tails longer than eight bytes load their final word before falling
-    // through to load the leading word. Shorter tails read backward into the
-    // processed block, then discard those repeated bytes.
+    // The bulk loop leaves `data` at the next 16 byte boundary. Complete U64 copies handle every
+    // remaining size without reading beyond the source. Tails longer than eight bytes load their
+    // final word before falling through to load the leading word. Shorter tails read backward into
+    // the processed block, then discard those repeated bytes.
     Count left_over = bytes.get_size() & (sizeof(U64) * block_stride - 1);
     switch (left_over) {
     case 15:
@@ -172,9 +165,8 @@ class Hash {
       break;
     }
 
-    // Include the source length while avalanching each lane, then fold both
-    // lanes into one result. Length separates equal prefixes with different
-    // extents.
+    // Include the source length while avalanching each lane, then fold both lanes into one result.
+    // Length separates equal prefixes with different extents.
     U64 final_result = result[0];
     for (Count i = 0; i < block_stride; i++) {
       result[i] ^= bytes.get_size() * const_values[0];
@@ -205,14 +197,13 @@ class Hash {
 
   constexpr Hash(U64 numeric) : value(hash_numeric(U64(numeric))) {}
 
-  // Pointer identity is hashed from its complete object representation. No
-  // numeric address escapes this operation or becomes a serializable value.
+  // Pointer identity is hashed from its complete object representation. No numeric address escapes
+  // this operation or becomes a serializable value.
   template <typename pointer_type>
   Hash(pointer_type* pointer)
       : Hash(View::Bytes(Data::cast<const U8>(&pointer)[0], sizeof(pointer))) {}
 
-  // Nonpointer types can supply a type specific hash without exposing a byte
-  // representation.
+  // Nonpointer types can supply a type specific hash without exposing a byte representation.
   template <typename hashable_type>
     requires(!__is_pointer(hashable_type))
   constexpr Hash(const hashable_type& obj) {
@@ -221,8 +212,8 @@ class Hash {
 
   constexpr auto get_value() const -> U64 { return value; }
 
-  // Avalanche another numeric hash before combining it with this value. The
-  // ordered mixing prevents composite fields from collapsing to a plain XOR.
+  // Avalanche another numeric hash before combining it with this value. The ordered mixing prevents
+  // composite fields from collapsing to a plain XOR.
   constexpr auto Rehash(U64 hash) const -> U64 {
     U64 result;
 
@@ -237,14 +228,13 @@ class Hash {
   }
 
  private:
-  // One or two lanes cover the useful benchmarked range. More lanes increased
-  // generated code without improving throughput, so each chunk remains sixteen
-  // bytes.
+  // One or two lanes cover the useful benchmarked range. More lanes increased generated code
+  // without improving throughput, so each chunk remains sixteen bytes.
   static constexpr Count block_stride = 2;
 
-  // Feedback benchmarking selected these constants for collision rate per CPU
-  // cycle. They are runtime lookup parameters rather than a persistent hash
-  // identity and may remain tuned to the benchmark corpus.
+  // Feedback benchmarking selected these constants for collision rate per CPU cycle. They are
+  // runtime lookup parameters rather than a persistent hash identity and may remain tuned to the
+  // benchmark corpus.
   static constexpr U64 const_values[5] = {
     0b00010101'01000101'10011011'00011001'10100101'11101101'01011101'10111011,
     0b10101010'10100011'01100000'11001011'00110001'10100110'00001101'01011101,

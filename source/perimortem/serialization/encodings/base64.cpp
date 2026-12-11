@@ -13,14 +13,13 @@ using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Perimortem::Serialization;
 
-// The AVX lookup tables and shuffles don't use every slot in the array. Zero is
-// useful but causes noise as zero is an actual valid value in some cases.
-// Instead define the commonly used `_` to signal that a slot shouldn't be used.
+// The AVX lookup tables and shuffles don't use every slot in the array. Zero is useful but causes
+// noise as zero is an actual valid value in some cases. Instead define the commonly used `_` to
+// signal that a slot shouldn't be used.
 #define _ 0
 
-// C++ does not support C99 array designators such as `[character] = value`.
-// Every unused byte remains explicit so each source character keeps its
-// intended lookup index.
+// C++ does not support C99 array designators such as `[character] = value`. Every unused byte
+// remains explicit so each source character keeps its intended lookup index.
 constexpr U8 decode_lookup[256] = {
   _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,
   _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,  _,
@@ -89,8 +88,8 @@ constexpr Count decode_extra_bytes = sizeof(__m256i) / 4;
 
 #else
 
-// The scalar tail writes all three candidate bytes before the published size
-// removes bytes hidden by trailing padding, so it needs two scratch bytes.
+// The scalar tail writes all three candidate bytes before the published size removes bytes hidden
+// by trailing padding, so it needs two scratch bytes.
 constexpr Count decode_extra_bytes = 2;
 
 #endif
@@ -99,13 +98,12 @@ auto vectorized_decode(U8* text, View::Bytes source) -> Count {
 
 #ifdef __AVX2__
 
-  // AMD processors without AVX512 can still use their additional AVX2 ports.
-  // Unrolling three independent buffers also lets other modern processors
-  // overlap the operations while retaining the broader AVX2 host support.
+  // AMD processors without AVX512 can still use their additional AVX2 ports. Unrolling three
+  // independent buffers also lets other modern processors overlap the operations while retaining
+  // the broader AVX2 host support.
   //
-  // Local testing found the gather and bitmask phases slower than native
-  // AVX512. Avoiding the AVX512 power penalty still made this path faster on
-  // current Intel processors.
+  // Local testing found the gather and bitmask phases slower than native AVX512. Avoiding the
+  // AVX512 power penalty still made this path faster on current Intel processors.
   constexpr auto fused_channels = 3;
   constexpr auto avx2_channel_width = sizeof(__m256i);
   constexpr auto full_channel_width = avx2_channel_width * fused_channels;
@@ -115,18 +113,17 @@ auto vectorized_decode(U8* text, View::Bytes source) -> Count {
   constexpr Count output_stride = 3;
   constexpr Count source_stride = 4;
 
-  // Each gather writes one quarter of an AVX2 channel as zero scratch space.
-  // The following channel overwrites that space, leaving only eight scratch
-  // bytes after the final store instead of the sixteen required by AVX512.
-  // Measurements on a 9950X3D indicate that shared data dependencies still
-  // prevent full throughput from all three channels.
+  // Each gather writes one quarter of an AVX2 channel as zero scratch space. The following channel
+  // overwrites that space, leaving only eight scratch bytes after the final store instead of the
+  // sixteen required by AVX512. Measurements on a 9950X3D indicate that shared data dependencies
+  // still prevent full throughput from all three channels.
   Count size = (source.get_size() / source_stride) * output_stride;
 
   auto source_data = source.get_data();
   auto source_bytes = source.get_size();
 
-  // Each trailing padding byte removes one byte from the published result and
-  // keeps that final quartet out of a complete vector batch.
+  // Each trailing padding byte removes one byte from the published result and keeps that final
+  // quartet out of a complete vector batch.
   for (Count i = 0; i < 2; i++) {
     if (source[source.get_size() - 1 - i] != '=') {
       break;
@@ -138,25 +135,24 @@ auto vectorized_decode(U8* text, View::Bytes source) -> Count {
 
 #ifdef __AVX2__
 
-  // Keep a padded final quartet in the scalar tail. Including it in a full
-  // vector batch would consume more bytes than remain after removing '='.
+  // Keep a padded final quartet in the scalar tail. Including it in a full vector batch would
+  // consume more bytes than remain after removing '='.
   const auto vectorized_chunks = source_bytes / full_channel_width;
   const auto source_vectorized_bytes = vectorized_chunks * full_channel_width;
   auto output_stream = text;
 
-  // AVX2 offers broad host support with less throttling than AVX512, so this
-  // path accepts its smaller shuffle lanes in exchange for predictable use.
-  // Each lane has sixteen lookup entries for the five Base64 character groups.
-  // Uppercase letters subtract 65, lowercase letters subtract 71, digits add
-  // 4, plus adds 19, and slash adds 16.
+  // AVX2 offers broad host support with less throttling than AVX512, so this path accepts its
+  // smaller shuffle lanes in exchange for predictable use. Each lane has sixteen lookup entries for
+  // the five Base64 character groups. Uppercase letters subtract 65, lowercase letters subtract 71,
+  // digits add 4, plus adds 19, and slash adds 16.
   //
-  // Inverting the high nibble and masking its top bit gives every group a
-  // useful four bit shuffle index. The final nibble clears the shuffle control
-  // bit at the same time, which saves an instruction and leaves enough room for
-  // another unrolled round while the data dependency settles.
+  // Inverting the high nibble and masking its top bit gives every group a useful four bit shuffle
+  // index. The final nibble clears the shuffle control bit at the same time, which saves an
+  // instruction and leaves enough room for another unrolled round while the data dependency
+  // settles.
   //
-  // This vector path expects validated Base64 input. Callers handling untrusted
-  // text validate it before relying on the decoded bytes.
+  // This vector path expects validated Base64 input. Callers handling untrusted text validate it
+  // before relying on the decoded bytes.
   const auto adjustment_values = _mm256_setr_epi8(
 
       // Lane 1
@@ -180,8 +176,8 @@ auto vectorized_decode(U8* text, View::Bytes source) -> Count {
 
       /* + */ +19, _, _,
 
-      // Lane 2 repeats lane 1 because shuffles operate on independent 128 bit
-      // lanes rather than the complete 256 bit AVX2 register.
+      // Lane 2 repeats lane 1 because shuffles operate on independent 128 bit lanes rather than the
+      // complete 256 bit AVX2 register.
       /* 0 */ _,
 
       /* 'o' */ -71, 0,
@@ -208,13 +204,13 @@ auto vectorized_decode(U8* text, View::Bytes source) -> Count {
       0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111,
       0b1111, 0b1111, 0b1111, 0b1111, 0b0111,
 
-      // Lane 2 repeats lane 1 because shuffles operate on independent 128 bit
-      // lanes rather than the complete 256 bit AVX2 register.
+      // Lane 2 repeats lane 1 because shuffles operate on independent 128 bit lanes rather than the
+      // complete 256 bit AVX2 register.
       0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111, 0b1111,
       0b1111, 0b1111, 0b1111, 0b1111, 0b0111);
 
-  // Each lane packs twelve decoded bytes behind one unused dword. The dword
-  // permutation joins both payloads before they are written.
+  // Each lane packs twelve decoded bytes behind one unused dword. The dword permutation joins both
+  // payloads before they are written.
   const auto repack_shuffle = _mm256_setr_epi8(
 
       // Lane 1
@@ -240,26 +236,23 @@ auto vectorized_decode(U8* text, View::Bytes source) -> Count {
 
       // Lane merging:
       //
-      // AAAAAA__ BBBBBB__ CCCCCC__ DDDDDD__
-      // Multiply horizontally at 16 bit boundaries using 64 to shift 6 bits.
-      // AAAAAA__ * 1  = AAAAAA__ ________
-      // bbbbbb__ * 64 = ______bb bbbb____
-      // Add multiplications:
-      // AAAAAAbb bbbb____ CCCCCCdd dddd____
+      // AAAAAA__ BBBBBB__ CCCCCC__ DDDDDD__ Multiply horizontally at 16 bit boundaries using 64 to
+      // shift 6 bits. AAAAAA__ * 1 = AAAAAA__ ________ bbbbbb__ * 64 = ______bb bbbb____ Add
+      // multiplications: AAAAAAbb bbbb____ CCCCCCdd dddd____
       const __m256i multiply_by_64 = _mm256_set_epi64x(
           0x0140014001400140, 0x0140014001400140, 0x0140014001400140, 0x0140014001400140);
       const __m256i multiply_by_4096 = _mm256_set_epi64x(
           0x0001100000011000, 0x0001100000011000, 0x0001100000011000, 0x0001100000011000);
       const auto half_merged = _mm256_maddubs_epi16(bit_value, multiply_by_64);
 
-      // Merge adjacent 12 bit groups into 24 bit payloads. This completes each
-      // three byte decode group before lane repacking.
+      // Merge adjacent 12 bit groups into 24 bit payloads. This completes each three byte decode
+      // group before lane repacking.
       const auto merged_i32 = _mm256_madd_epi16(half_merged, multiply_by_4096);
       const auto lane_repack = _mm256_shuffle_epi8(merged_i32, repack_shuffle);
 
-      // Compact the lane payloads so the eight unused bytes follow the decoded
-      // output. The next store replaces that working space, while allocation
-      // slack contains it after the final store.
+      // Compact the lane payloads so the eight unused bytes follow the decoded output. The next
+      // store replaces that working space, while allocation slack contains it after the final
+      // store.
       const auto stream_repack = _mm256_permutevar8x32_epi32(lane_repack, stream_order);
       _mm256_storeu_si256((__m256i_u*)(output_stream + 24 * ymm), stream_repack);
     }
@@ -275,8 +268,8 @@ auto vectorized_decode(U8* text, View::Bytes source) -> Count {
 
 #endif
 
-  // Decode every quartet not consumed by a vector batch. On scalar targets the
-  // vectorized byte count is zero, so this is the complete path.
+  // Decode every quartet not consumed by a vector batch. On scalar targets the vectorized byte
+  // count is zero, so this is the complete path.
   source_bytes -= source_vectorized_bytes;
   for (Count i = 0, j = 0; j < source_bytes; i += output_stride, j += source_stride) {
     output_stream[i] =
@@ -294,13 +287,12 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
 
 #ifdef __AVX2__
 
-  // AMD processors without AVX512 can still use their additional AVX2 ports.
-  // Unrolling two independent buffers also lets other modern processors overlap
-  // the operations while retaining the broader AVX2 host support.
+  // AMD processors without AVX512 can still use their additional AVX2 ports. Unrolling two
+  // independent buffers also lets other modern processors overlap the operations while retaining
+  // the broader AVX2 host support.
   //
-  // Local testing found the gather and bitmask phases slower than native
-  // AVX512. Avoiding the AVX512 power penalty still made this path faster on
-  // current Intel processors.
+  // Local testing found the gather and bitmask phases slower than native AVX512. Avoiding the
+  // AVX512 power penalty still made this path faster on current Intel processors.
   constexpr auto fused_channels = 2;
   constexpr auto avx2_channel_width = sizeof(__m256i);
   constexpr auto full_channel_width = avx2_channel_width * fused_channels;
@@ -318,13 +310,11 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
 
 #ifdef __AVX2__
 
-  // Two scalar groups establish four readable bytes before the remaining View.
-  // The vector loop can then load from that prefix without reading before the
-  // caller supplied storage.
+  // Two scalar groups establish four readable bytes before the remaining View. The vector loop can
+  // then load from that prefix without reading before the caller supplied storage.
   if (source_bytes > full_channel_width * 2) {
-    // AVX2 cannot shuffle values across its 128 bit lane boundary. Encoding two
-    // scalar groups supplies the offset needed to place six complete groups
-    // across that boundary.
+    // AVX2 cannot shuffle values across its 128 bit lane boundary. Encoding two scalar groups
+    // supplies the offset needed to place six complete groups across that boundary.
     for (Count i = 0; i < 2; i++) {
       output_stream[0] = encode_lookup[(source_data[0] >> 2)];
       output_stream[1] =
@@ -339,11 +329,10 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
     }
   }
 
-  // Encoding applies the inverse offsets to each six bit value. A saturating
-  // subtraction by 51 folds the contiguous letter ranges into one shuffle
-  // entry, while the comparison adds the smaller correction needed by the
-  // lower letter range. Digits and the two punctuation values retain their
-  // direct table entries.
+  // Encoding applies the inverse offsets to each six bit value. A saturating subtraction by 51
+  // folds the contiguous letter ranges into one shuffle entry, while the comparison adds the
+  // smaller correction needed by the lower letter range. Digits and the two punctuation values
+  // retain their direct table entries.
   const auto adjustment_values = _mm256_setr_epi8(
 
       // Lane 1
@@ -373,8 +362,8 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
 
       /* '/' */ -16, _, _, _,
 
-      // AVX2 shuffles operate independently within each 128 bit lane, so the
-      // second lane repeats the first lane's mapping.
+      // AVX2 shuffles operate independently within each 128 bit lane, so the second lane repeats
+      // the first lane's mapping.
       /* Alphas */ 71,
 
       /* '0' */ -4,
@@ -401,16 +390,15 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
 
       /* '/' */ -16, _, _, _);
 
-  // Split each three byte group into four six bit values. The shuffle also
-  // places bytes in little endian order and duplicates the shared middle byte.
+  // Split each three byte group into four six bit values. The shuffle also places bytes in little
+  // endian order and duplicates the shared middle byte.
   constexpr auto a_index = 0;
   constexpr auto b_index = 1;
   constexpr auto c_index = 1;
   constexpr auto d_index = 2;
 
-  // `_mm256_set_epi8` lists groups from the highest output bytes down while
-  // each group itself selects C, D, A, and B for the multiplication layout
-  // below.
+  // `_mm256_set_epi8` lists groups from the highest output bytes down while each group itself
+  // selects C, D, A, and B for the multiplication layout below.
   const auto byte_shuffle = _mm256_set_epi8(
       25 + c_index, 25 + d_index, 25 + a_index, 25 + b_index, 22 + c_index, 22 + d_index,
       22 + a_index, 22 + b_index, 19 + c_index, 19 + d_index, 19 + a_index, 19 + b_index,
@@ -425,9 +413,9 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
   constexpr auto output_bytes_per_channel = sizeof(U32) * 8;
   constexpr auto output_bytes_per_iteration = output_bytes_per_channel * fused_channels;
 
-  // Each channel load begins four bytes before its logical input and reads one
-  // AVX2 register. The scalar prefix provides the leading bytes, while the loop
-  // bound leaves four trailing bytes beyond the final complete iteration.
+  // Each channel load begins four bytes before its logical input and reads one AVX2 register. The
+  // scalar prefix provides the leading bytes, while the loop bound leaves four trailing bytes
+  // beyond the final complete iteration.
   while (source_bytes > input_bytes_per_iteration + 4) {
     for (auto ymm = fused_channels - 1; ymm >= 0; ymm--) {
       // Underreading by four bytes places six groups across the lane boundary.
@@ -439,20 +427,20 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
 
       const auto chunk_data = _mm256_shuffle_epi8(channel_value, byte_shuffle);
 
-      // Isolate the bit fields used to form `c` and `a` from each shuffled four
-      // byte group. The complementary mask below selects `d` and `b`.
+      // Isolate the bit fields used to form `c` and `a` from each shuffled four byte group. The
+      // complementary mask below selects `d` and `b`.
       const auto c_and_a =
           _mm256_and_si256(chunk_data, _mm256_set1_epi32(0b00001111'11000000'11111100'00000000));
       const auto d_and_b =
           _mm256_and_si256(chunk_data, _mm256_set1_epi32(0b00000000'00111111'00000011'11110000));
 
-      // Unsigned high multiplication moves C right by six bits and A right by
-      // ten bits without requiring a variable shift instruction.
+      // Unsigned high multiplication moves C right by six bits and A right by ten bits without
+      // requiring a variable shift instruction.
       const auto low_bytes =
           _mm256_mulhi_epu16(c_and_a, _mm256_set1_epi32(0b0000010000000000'0000000001000000));
 
-      // Low multiplication moves B left by four bits and D left by eight bits
-      // directly into their output positions.
+      // Low multiplication moves B left by four bits and D left by eight bits directly into their
+      // output positions.
       const auto high_bytes =
           _mm256_mullo_epi16(d_and_b, _mm256_set1_epi32(0b0000000100000000'0000000000010000));
 
@@ -477,8 +465,8 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
 
 #endif
 
-  // The inclusive comparison keeps the final complete three byte group from
-  // not skipped when source size is an exact multiple of 3.
+  // The inclusive comparison keeps the final complete three byte group from not skipped when source
+  // size is an exact multiple of 3.
   while (source_bytes >= source_stride) {
     output_stream[0] = encode_lookup[(source_data[0] >> 2)];
     output_stream[1] = encode_lookup[((source_data[0] & 0b00000011) << 4) | (source_data[1] >> 4)];
@@ -490,9 +478,9 @@ auto vectorize_encode(Access::Bytes output, View::Bytes source) -> void {
     source_data += source_stride;
   }
 
-  // Padding records values absent from the final three byte group. One
-  // remaining byte therefore produces two symbols and two padding bytes. Two
-  // remaining bytes produce three symbols and one padding byte.
+  // Padding records values absent from the final three byte group. One remaining byte therefore
+  // produces two symbols and two padding bytes. Two remaining bytes produce three symbols and one
+  // padding byte.
   switch (left_over) {
   case 1:
     output_stream[0] = encode_lookup[(source_data[0] >> 2)];
@@ -522,8 +510,8 @@ auto Encodings::Base64::decode(View::Bytes source) -> Storage::Option<Thread::By
 
   Count size = (source.get_size() / 4) * 3;
 
-  // Reserve the worst case decoded size plus tail scratch. The final resize
-  // removes padding bytes after vector and scalar writes finish.
+  // Reserve the worst case decoded size plus tail scratch. The final resize removes padding bytes
+  // after vector and scalar writes finish.
   Memory::Thread::Bytes bytes;
   bytes.forgetful_resize(size + decode_extra_bytes);
 

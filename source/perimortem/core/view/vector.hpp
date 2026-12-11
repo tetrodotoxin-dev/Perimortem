@@ -6,14 +6,13 @@
 #include "perimortem/core/math/scalar.hpp"
 
 namespace Perimortem::Core::View {
-// Vector provides allocation free read access to one contiguous range of typed
-// values. Indexing and slicing never read outside the provided range with out
-// of bounds indices returning zero initialized values. `get_data` is the
-// explicit escape for code that needs to optimize for speed by providing raw
-// pointer access.
+// Vector provides allocation free read access to one contiguous range of typed values. Indexing and
+// slicing never read outside the provided range with out of bounds indices returning zero
+// initialized values. `get_data` is the explicit escape for code that needs to optimize for speed
+// by providing raw pointer access.
 //
-// Vector does not extend the source storage lifetime. Relocating or releasing
-// the referenced storage invalidates every View into it.
+// Vector does not extend the source storage lifetime. Relocating or releasing the referenced
+// storage invalidates every View into it.
 //
 // An empty View is zero initialized and returns nullptr for `get_data()`.
 template <typename type>
@@ -24,8 +23,8 @@ class Vector {
   constexpr Vector() = default;
   constexpr Vector(const Vector&) = default;
 
-  // `first_value` begins one contiguous range containing `value_count` values.
-  // The caller keeps that complete range accessible throughout use of the View.
+  // `first_value` begins one contiguous range containing `value_count` values. The caller keeps
+  // that complete range accessible throughout use of the View.
   constexpr Vector(const data_type& first_value, const Count value_count)
       : source_block(value_count == 0 ? nullptr : &first_value), size(value_count) {}
 

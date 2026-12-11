@@ -6,8 +6,8 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 
-// These allocations exist during constant evaluation. Keeping the checks there
-// makes a leak, dangling access or repeated destruction a compiler error.
+// These allocations exist during constant evaluation. Keeping the checks there makes a leak,
+// dangling access or repeated destruction a compiler error.
 static consteval auto empty_object() -> bool {
   Compile::Object<S32> empty;
   Compile::Object<S32> copy(empty);
@@ -37,8 +37,8 @@ static_assert(
 
     "Copies are independent and self assignment preserves ownership");
 
-// Compiled records can point into these allocations. Moving Object must
-// transfer the allocation rather than copy its value into a new one.
+// Compiled records can point into these allocations. Moving Object must transfer the allocation
+// rather than copy its value into a new one.
 static consteval auto move_object() -> bool {
   Compile::Object<S32> source(42);
   const S32* retained = source.get_view().get_data();

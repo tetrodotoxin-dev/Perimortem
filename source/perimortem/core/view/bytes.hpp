@@ -9,14 +9,13 @@
 #include "perimortem/core/view/bytes.h"
 
 namespace Perimortem::Core::View {
-// Bytes provides allocation free read access to one contiguous range of
-// arbitrary bytes without assigning them an explicit structure. Indexing and
-// slicing never read outside the provided range with out of bounds indices
-// returning zeros. `get_data` is the explicit escape for code that needs to
-// optimize for speed by providing raw pointer access.
+// Bytes provides allocation free read access to one contiguous range of arbitrary bytes without
+// assigning them an explicit structure. Indexing and slicing never read outside the provided range
+// with out of bounds indices returning zeros. `get_data` is the explicit escape for code that needs
+// to optimize for speed by providing raw pointer access.
 //
-// Bytes does not extend the source storage lifetime. Relocating or releasing
-// the referenced storage invalidates every View into it.
+// Bytes does not extend the source storage lifetime. Relocating or releasing the referenced storage
+// invalidates every View into it.
 //
 // An empty View is zero initialized and returns nullptr for `get_data()`.
 class Bytes {
@@ -27,8 +26,8 @@ class Bytes {
 
   constexpr Bytes(const Bytes&) = default;
 
-  // A C record cannot express the reference constraint. A null address or zero
-  // count therefore produces the canonical empty View.
+  // A C record cannot express the reference constraint. A null address or zero count therefore
+  // produces the canonical empty View.
   constexpr Bytes(perimortem_view_bytes source)
       : value(source.size == 0 ? nullptr : source.data, source.data ? source.size : 0) {}
 
@@ -38,8 +37,8 @@ class Bytes {
   template <Count extent>
   constexpr Bytes(const U8 (&&)[extent]) = delete;
 
-  // `source` begins one contiguous range containing `source_size` bytes. The
-  // caller keeps that complete range accessible throughout use of the View.
+  // `source` begins one contiguous range containing `source_size` bytes. The caller keeps that
+  // complete range accessible throughout use of the View.
   constexpr Bytes(const U8& source, Count source_size)
       : value(source_size == 0 ? nullptr : &source, source_size) {}
 
@@ -96,9 +95,9 @@ class Bytes {
   perimortem_view_bytes value = perimortem_view_bytes();
 };
 
-// C and C++ exchange the same pointer and size record by value. Bytes adds
-// methods without adding state. Equal size and alignment preserve the object
-// boundary, while standard layout and trivial copying avoid C++ lifetime work.
+// C and C++ exchange the same pointer and size record by value. Bytes adds methods without adding
+// state. Equal size and alignment preserve the object boundary, while standard layout and trivial
+// copying avoid C++ lifetime work.
 static_assert(sizeof(Bytes) == sizeof(perimortem_view_bytes));
 static_assert(alignof(Bytes) == alignof(perimortem_view_bytes));
 static_assert(__is_standard_layout(Bytes));

@@ -6,10 +6,9 @@
 
 #include "toolchain/toolchain.h"
 
-// The ABI represents writable bytes with one pointer and byte count. A null
-// pointer denotes an empty range and producers pair it with a zero count.
-// Nonempty ranges require writable storage for the complete byte count.
-// Relocating or releasing that storage invalidates every copied record.
+// The ABI represents writable bytes with one pointer and byte count. A null pointer denotes an
+// empty range and producers pair it with a zero count. Nonempty ranges require writable storage for
+// the complete byte count. Relocating or releasing that storage invalidates every copied record.
 typedef struct perimortem_access_bytes {
   U8* data;
   Count size;

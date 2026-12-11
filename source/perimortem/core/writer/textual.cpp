@@ -52,8 +52,8 @@ static constexpr auto decimal_length(storage_type value) -> Count {
 
   unsigned_type magnitude = Math::Scalar::magnitude<unsigned_type>(value);
 
-  // Local x86-64 release measurements found the comparison ladder about 20%
-  // faster than repeatedly dividing the value to derive its decimal length.
+  // Local x86-64 release measurements found the comparison ladder about 20% faster than repeatedly
+  // dividing the value to derive its decimal length.
   if (magnitude < 10ULL) {
     return sign + 1;
   } else if (magnitude < 100ULL) {
@@ -97,8 +97,8 @@ static constexpr auto decimal_length(storage_type value) -> Count {
   return sign + 20;
 }
 
-// The caller supplies the length so digits can fill backwards from their final
-// offset without a scratch copy.
+// The caller supplies the length so digits can fill backwards from their final offset without a
+// scratch copy.
 template <typename value_type, typename storage_type>
 constexpr auto write_decimal(Access::Bytes& target, Count& cursor, value_type value, Count length)
     -> Bool {
@@ -239,9 +239,9 @@ auto Writer::Textual::operator<<(const R64 r64) -> Writer::Textual& {
   return *this;
 }
 
-// Fixed notation avoids locale state and runtime allocation. The supplied type
-// precision bounds the fractional loop, while `max_length` prevents a long
-// binary fraction from consuming the remaining output buffer.
+// Fixed notation avoids locale state and runtime allocation. The supplied type precision bounds the
+// fractional loop, while `max_length` prevents a long binary fraction from consuming the remaining
+// output buffer.
 auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
   if (!valid_state) {
     return;
@@ -264,16 +264,15 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
     return;
   }
 
-  // Keep the radix point for integral inputs so real output remains distinct
-  // from integer output.
+  // Keep the radix point for integral inputs so real output remains distinct from integer output.
   auto data = source.get_data();
   data[cursor++] = '.';
   length += 1;
 
   auto fract = real - decimal_portion;
 
-  // Convert a negative fractional remainder to its magnitude. An integral value
-  // still receives one zero after the radix point.
+  // Convert a negative fractional remainder to its magnitude. An integral value still receives one
+  // zero after the radix point.
   if (fract <= 0) {
     fract *= -1;
     if (fract < precision) {
@@ -287,8 +286,8 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
     }
   }
 
-  // Emit successive base 10 digits until the remaining fraction falls below the
-  // source precision or the bounded representation reaches `max_length`.
+  // Emit successive base 10 digits until the remaining fraction falls below the source precision or
+  // the bounded representation reaches `max_length`.
   while (length < max_length && fract > precision) {
     if (cursor >= source.get_size()) {
       valid_state &= cursor < source.get_size();
@@ -299,8 +298,8 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
     precision *= 10;
     length += 1;
 
-    // Binary scaling can round a value below ten up to ten. Clamp that
-    // representation rather than emit a nondecimal byte.
+    // Binary scaling can round a value below ten up to ten. Clamp that representation rather than
+    // emit a nondecimal byte.
     U8 value;
     if (fract >= 10) {
       value = 9;
@@ -309,9 +308,8 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
       value = U8(fract);
       fract -= value;
 
-      // A remainder just below one belongs to the current digit when increment
-      // does not require carrying through earlier output. A nine keeps that
-      // remainder for the next digit instead.
+      // A remainder just below one belongs to the current digit when increment does not require
+      // carrying through earlier output. A nine keeps that remainder for the next digit instead.
       if (fract > 0.99999 && value < 9) {
         value++;
         fract = 0;

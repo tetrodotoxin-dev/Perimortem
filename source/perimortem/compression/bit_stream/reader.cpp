@@ -12,16 +12,15 @@ constexpr auto code_mask(Count count) -> U32 {
   return count == 32 ? U32(-1) : (U32(1) << count) - U32(1);
 }
 
-// Loads bytes from the stream into buffer until it buffers at least 57 bits or
-// the stream is exhausted. 57 bits guarantees a 9 bit peek after consuming up
-// to a 48 bit code + extra bits pair without a second fill.
+// Loads bytes from the stream into buffer until it buffers at least 57 bits or the stream is
+// exhausted. 57 bits guarantees a 9 bit peek after consuming up to a 48 bit code + extra bits pair
+// without a second fill.
 auto BitStream::Reader::fill() -> void {
   const Count size = data.get_size();
   const U8* source_pointer = data.get_data();
 
-  // Fast path: enough bytes remain for one packed 64 bit read. DEFLATE stores
-  // the least significant stream byte first, so the declared byte order keeps
-  // the accumulator identical on every host.
+  // Fast path: enough bytes remain for one packed 64 bit read. DEFLATE stores the least significant
+  // stream byte first, so the declared byte order keeps the accumulator identical on every host.
   if (byte_position <= size && sizeof(U64) <= size - byte_position) {
     U64 word = Data::read<Data::ByteOrder::Little, U64>(source_pointer + byte_position);
     Count consumed = (64 - buffered_bits) >> 3;
@@ -31,9 +30,9 @@ auto BitStream::Reader::fill() -> void {
     return;
   }
 
-  // Fewer than eight source bytes remain, so a packed U64 read would cross the
-  // source View boundary. Individual byte loads fill the remaining buffer
-  // without reading outside the supplied storage.
+  // Fewer than eight source bytes remain, so a packed U64 read would cross the source View
+  // boundary. Individual byte loads fill the remaining buffer without reading outside the supplied
+  // storage.
   while (buffered_bits <= 56 && byte_position < size) {
     buffer |= U64(source_pointer[byte_position++]) << buffered_bits;
     buffered_bits += 8;
@@ -74,9 +73,9 @@ auto BitStream::Reader::read_code(Count count) -> U32 {
 }
 
 auto BitStream::Reader::read_raw_bytes(Count count) -> View::Bytes {
-  // Raw blocks begin at the next byte boundary. Fractional buffered bits are
-  // discarded. Complete buffered bytes were prefetched from the source, so
-  // moving `byte_position` backward makes them part of the returned View.
+  // Raw blocks begin at the next byte boundary. Fractional buffered bits are discarded. Complete
+  // buffered bytes were prefetched from the source, so moving `byte_position` backward makes them
+  // part of the returned View.
   const Count fractional_bits = buffered_bits & 7;
   advance_bits(fractional_bits);
 

@@ -8,20 +8,18 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Access {
-// Bytes provides allocation free write access to one contiguous range of
-// arbitrary bytes without assigning them an explicit structure. Indexing and
-// slicing never access bytes outside the provided range with out of bounds
-// indices returning None. `get_data` is the explicit escape for code that needs
-// to optimize for speed by providing raw pointer access. `get_view` provides
-// read only access to the same range.
+// Bytes provides allocation free write access to one contiguous range of arbitrary bytes without
+// assigning them an explicit structure. Indexing and slicing never access bytes outside the
+// provided range with out of bounds indices returning None. `get_data` is the explicit escape for
+// code that needs to optimize for speed by providing raw pointer access. `get_view` provides read
+// only access to the same range.
 //
-// Bytes does not extend the source storage lifetime. Relocating or releasing
-// the referenced storage invalidates every Access and View into it.
+// Bytes does not extend the source storage lifetime. Relocating or releasing the referenced storage
+// invalidates every Access and View into it.
 //
-// An empty Access has zero extent while `get_data` continues to return its
-// supplied storage address. Bytes stores `perimortem_access_bytes` directly so
-// C and C++ exchange the same address and count. A null pointer always produces
-// an empty range.
+// An empty Access has zero extent while `get_data` continues to return its supplied storage
+// address. Bytes stores `perimortem_access_bytes` directly so C and C++ exchange the same address
+// and count. A null pointer always produces an empty range.
 class Bytes {
  public:
   using data_type = U8;
@@ -34,9 +32,8 @@ class Bytes {
 
   constexpr Bytes(perimortem_access_bytes source) : Bytes(source.data, source.size) {}
 
-  // `source` begins one contiguous range containing `source_size` writable
-  // bytes. The caller keeps that complete range accessible throughout use of
-  // the Access.
+  // `source` begins one contiguous range containing `source_size` writable bytes. The caller keeps
+  // that complete range accessible throughout use of the Access.
   constexpr Bytes(U8& source, Count source_size) : value(&source, source_size) {}
 
   constexpr Bytes(U8&&, Count) = delete;
@@ -89,9 +86,9 @@ class Bytes {
   perimortem_access_bytes value = perimortem_access_bytes();
 };
 
-// C and C++ exchange the same pointer and size record by value. Bytes adds
-// methods without adding state. Equal size and alignment preserve the object
-// boundary, while standard layout and trivial copying avoid C++ lifetime work.
+// C and C++ exchange the same pointer and size record by value. Bytes adds methods without adding
+// state. Equal size and alignment preserve the object boundary, while standard layout and trivial
+// copying avoid C++ lifetime work.
 static_assert(sizeof(Bytes) == sizeof(perimortem_access_bytes));
 static_assert(alignof(Bytes) == alignof(perimortem_access_bytes));
 static_assert(__is_standard_layout(Bytes));

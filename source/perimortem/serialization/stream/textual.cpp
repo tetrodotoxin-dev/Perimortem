@@ -11,10 +11,9 @@ using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Perimortem::Serialization;
 
-// Scalar textual writers require less than 64 contiguous bytes for one value.
-// Reserving that fixed window lets a write cross the storage boundary without a
-// partial result. The storage shrinks to the final cursor afterward, while raw
-// byte Views bypass the window through `concat`.
+// Scalar textual writers require less than 64 contiguous bytes for one value. Reserving that fixed
+// window lets a write cross the storage boundary without a partial result. The storage shrinks to
+// the final cursor afterward, while raw byte Views bypass the window through `concat`.
 constexpr Count write_window = 64;
 
 template <typename storage_type, typename value_type>
@@ -22,8 +21,8 @@ static auto write(storage_type& storage, value_type value) -> Bool {
   Count start = storage.get_size();
   storage.resize(start + write_window);
 
-  // Writer receives the complete window as writable capacity. Shrink to its
-  // final cursor so unused reservation does not become stream content.
+  // Writer receives the complete window as writable capacity. Shrink to its final cursor so unused
+  // reservation does not become stream content.
   Writer::Textual writer(storage.get_access().slice(start, write_window));
   writer << value;
   storage.resize(start + writer.get_location());
@@ -105,7 +104,7 @@ auto Stream::Textual<storage_type>::operator<<(View::Bytes raw) -> Textual& {
   return *this;
 }
 
-// The operator definitions live here. Each supported storage variant needs an
-// exported instantiation for consumers that link the shared library.
+// The operator definitions live here. Each supported storage variant needs an exported
+// instantiation for consumers that link the shared library.
 template class EXPORTED(PERIMORTEM) Stream::Textual<Thread::Bytes>;
 template class EXPORTED(PERIMORTEM) Stream::Textual<Managed::Bytes>;

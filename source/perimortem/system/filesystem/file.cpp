@@ -82,12 +82,10 @@ static auto log_transfer_failure(
 }
 
 static auto open_read(Filesystem::View::Path path) -> FILE* {
-  // Get the path in it's native form. By default we only explicitly support
-  // ASCII and UTF-8 paths. On Windows it's up to users to set their codepage to
-  // UTF-8 if they need support beyond ASCII. Perimortem doesn't perform
-  // constant UTF-16 jumps just to support Windows. Linux is fine since file
-  // paths are just some arbitrary byte view already so we can just forward
-  // whatever we have.
+  // Get the path in it's native form. By default we only explicitly support ASCII and UTF-8 paths.
+  // On Windows it's up to users to set their codepage to UTF-8 if they need support beyond ASCII.
+  // Perimortem doesn't perform constant UTF-16 jumps just to support Windows. Linux is fine since
+  // file paths are just some arbitrary byte view already so we can just forward whatever we have.
   const auto native = path.get_native().get_view();
   FILE* file = fopen(Data::cast<const char>(native.get_data()), "rb");
 
@@ -102,8 +100,8 @@ static auto close_file(
     FILE* file,
     Filesystem::View::Path path,
     Perimortem::Core::View::Bytes operation) -> Bool {
-  // Buffered writes can succeed before the host rejects their final flush.
-  // Closure therefore participates in success rather than just cleanup.
+  // Buffered writes can succeed before the host rejects their final flush. Closure therefore
+  // participates in success rather than just cleanup.
   const S32 closed = fclose(file);
   if (closed != 0) [[unlikely]] {
     log_failure(path, operation, "close"_view, errno);
@@ -113,9 +111,9 @@ static auto close_file(
 }
 
 static auto read_size(FILE* file, Filesystem::View::Path path, Count limit, Count& size) -> Bool {
-  // Size and content come from the same opened stream. A separate Entry query
-  // could observe a replacement at this path while this stream still reads
-  // the previous file. This still permits concurrent changes to that file.
+  // Size and content come from the same opened stream. A separate Entry query could observe a
+  // replacement at this path while this stream still reads the previous file. This still permits
+  // concurrent changes to that file.
   const S32 positioned = fseek(file, 0, SEEK_END);
   if (positioned != 0) [[unlikely]] {
     log_failure(path, "read"_view, "seek"_view, errno);
@@ -153,8 +151,8 @@ static auto read_size(FILE* file, Filesystem::View::Path path, Count limit, Coun
   return True;
 }
 
-// A shrinking file fails when the stream cannot fill the supplied buffer,
-// so a successful read contains only bytes obtained from the stream.
+// A shrinking file fails when the stream cannot fill the supplied buffer, so a successful read
+// contains only bytes obtained from the stream.
 static auto read_file(FILE* file, Filesystem::View::Path path, Access::Bytes data) -> Bool {
   if (data.is_empty()) {
     return True;
@@ -261,8 +259,8 @@ auto Filesystem::File::write(Perimortem::Core::View::Bytes data, View::Path path
 }
 
 auto Filesystem::File::copy(View::Path source, View::Path destination) -> Bool {
-  // Retain all source bytes before truncating the destination. This permits
-  // copying onto the same file and preserves the destination if reading fails.
+  // Retain all source bytes before truncating the destination. This permits copying onto the same
+  // file and preserves the destination if reading fails.
   Allocator::Arena arena;
   const auto write_copy = [&](Perimortem::Core::View::Bytes data) -> Bool {
     return write(data, destination);

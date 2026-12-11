@@ -10,27 +10,24 @@
 #include "perimortem/memory/allocation.hpp"
 
 namespace Perimortem::Memory::Container {
-// Set provides unordered membership testing for unique keys. Its allocator
-// supplies storage and controls the lifetime of stored keys.
+// Set provides unordered membership testing for unique keys. Its allocator supplies storage and
+// controls the lifetime of stored keys.
 //
-// Each key must maintain the hash and equality characteristics it had when it
-// was inserted for its complete lifetime in the Set. Changing either
-// characteristic through external state is undefined behavior because lookup
-// follows the stored control hash. Set treats every stored key as constant.
+// Each key must maintain the hash and equality characteristics it had when it was inserted for its
+// complete lifetime in the Set. Changing either characteristic through external state is undefined
+// behavior because lookup follows the stored control hash. Set treats every stored key as constant.
 // Updating a key requires removing it and inserting the replacement.
 //
-// `get_capacity()` reports the total number of keys the Set can hold before
-// crossing the maximum load. The 90% maximum load belongs to the container
-// capability, so every allocator derives the same internal bucket count.
-// Calling `ensure_capacity(get_capacity())` never reallocates. The high control
-// bit records occupancy, leaving 31 bits for a power of two bucket index. A
-// capacity requiring more than 2^31 buckets terminates instead of wrapping
-// that index. The first nonzero capacity request allocates 16 buckets and later
-// growth doubles the bucket count.
+// `get_capacity()` reports the total number of keys the Set can hold before crossing the maximum
+// load. The 90% maximum load belongs to the container capability, so every allocator derives the
+// same internal bucket count. Calling `ensure_capacity(get_capacity())` never reallocates. The high
+// control bit records occupancy, leaving 31 bits for a power of two bucket index. A capacity
+// requiring more than 2^31 buckets terminates instead of wrapping that index. The first nonzero
+// capacity request allocates 16 buckets and later growth doubles the bucket count.
 //
-// The empty representation reserves no storage. Allocators supply aligned
-// allocate and deallocate operations together with construct, relocate, destroy
-// and replace for stored values. The container owns the table layout.
+// The empty representation reserves no storage. Allocators supply aligned allocate and deallocate
+// operations together with construct, relocate, destroy and replace for stored values. The
+// container owns the table layout.
 template <typename key_type, typename allocator_type>
 class Set : private allocator_type {
   static constexpr Count allocation_alignment = alignof(key_type) > alignof(U32) ? alignof(key_type)
@@ -60,8 +57,8 @@ class Set : private allocator_type {
     grow(requested_buckets);
   }
 
-  // Inserts a missing key and returns True. An existing key leaves the Set
-  // unchanged and returns False.
+  // Inserts a missing key and returns True. An existing key leaves the Set unchanged and returns
+  // False.
   auto insert(const key_type& key) -> Bool
     requires(__is_constructible(key_type, const key_type&))
   {
@@ -70,10 +67,9 @@ class Set : private allocator_type {
     return insert_key(key, copy_key);
   }
 
-  // Move constructs a missing key in the Set. Duplicate detection completes
-  // before the move, so an existing key leaves the supplied key unchanged and
-  // returns False. When the key is missing, the operation moves the supplied
-  // key into the Set and returns True.
+  // Move constructs a missing key in the Set. Duplicate detection completes before the move, so an
+  // existing key leaves the supplied key unchanged and returns False. When the key is missing, the
+  // operation moves the supplied key into the Set and returns True.
   auto insert(key_type&& key) -> Bool
     requires(__is_constructible(key_type, key_type &&))
   {
@@ -82,8 +78,8 @@ class Set : private allocator_type {
     return insert_key(key, move_key);
   }
 
-  // Removal marks its bucket as a sentinel so later probes continue to keys
-  // displaced by the removed key. A missing key returns False.
+  // Removal marks its bucket as a sentinel so later probes continue to keys displaced by the
+  // removed key. A missing key returns False.
   auto remove(const key_type& key) -> Bool {
     const Count bucket = find_bucket(key, get_hash(key));
     if (bucket == Count(-1)) {
@@ -101,9 +97,8 @@ class Set : private allocator_type {
     return True;
   }
 
-  // Removes every current key while retaining table capacity for reuse.
-  // `reset()` returns the Set to its empty representation when retained
-  // capacity is no longer useful.
+  // Removes every current key while retaining table capacity for reuse. `reset()` returns the Set
+  // to its empty representation when retained capacity is no longer useful.
   auto clear() -> void {
     if (!hashes) {
       return;
@@ -121,12 +116,12 @@ class Set : private allocator_type {
     active_buckets = 0;
   }
 
-  // Returns the Set to its empty representation. The allocator decides when
-  // storage detached by this operation can be reclaimed.
+  // Returns the Set to its empty representation. The allocator decides when storage detached by
+  // this operation can be reclaimed.
   auto reset() -> void { reset_storage(); }
 
-  // The returned reference designates the stored key until a call to
-  // `ensure_capacity()`, `insert()`, `remove()`, `clear()`, or `reset()`.
+  // The returned reference designates the stored key until a call to `ensure_capacity()`,
+  // `insert()`, `remove()`, `clear()`, or `reset()`.
   auto find(const key_type& key) const -> Core::Storage::Option<const key_type&> {
     const Count bucket = find_bucket(key, get_hash(key));
     if (bucket == Count(-1)) {
@@ -142,11 +137,10 @@ class Set : private allocator_type {
 
   auto contains(const key_type& key) const -> Bool { return bool(find(key)); }
 
-  // Visits every current key in unspecified order. The visitor receives each
-  // key as `const key_type&`, preventing mutation that would invalidate its
-  // stored control hash. A structural Set operation ends the supplied
-  // reference. If the visitor performs one, the remaining traversal may skip or
-  // revisit keys in the resulting table.
+  // Visits every current key in unspecified order. The visitor receives each key as
+  // `const key_type&`, preventing mutation that would invalidate its stored control hash. A
+  // structural Set operation ends the supplied reference. If the visitor performs one, the
+  // remaining traversal may skip or revisit keys in the resulting table.
   template <typename visitor_type>
   auto visit(visitor_type visitor) const -> void {
     for (Count bucket = 0; bucket < bucket_count; bucket++) {
@@ -166,8 +160,8 @@ class Set : private allocator_type {
  protected:
   constexpr Set() = default;
 
-  // Explicit construction keeps an allocator argument from silently creating
-  // an independent container with its own storage.
+  // Explicit construction keeps an allocator argument from silently creating an independent
+  // container with its own storage.
 
   constexpr explicit Set(allocator_type allocator) : allocator_type(Core::Data::take(allocator)) {}
 
@@ -237,8 +231,8 @@ class Set : private allocator_type {
   }
 
   constexpr auto requires_rehash() const -> Bool {
-    // Sentinels from removals count toward the load so missing key probes still
-    // reach an empty control. Rehashing recovers the space they occupy.
+    // Sentinels from removals count toward the load so missing key probes still reach an empty
+    // control. Rehashing recovers the space they occupy.
     return Count(active_buckets) * 10 > Count(bucket_count) * 9;
   }
 
@@ -284,9 +278,9 @@ class Set : private allocator_type {
   }
 
   auto relocate_key(key_type* destination, key_type& source) -> void {
-    // Byte copying begins the lifetime of a trivial key in raw table storage
-    // without adding constructor overhead to scalar rehashing. Nontrivial keys
-    // delegate their lifetime transition to the allocator.
+    // Byte copying begins the lifetime of a trivial key in raw table storage without adding
+    // constructor overhead to scalar rehashing. Nontrivial keys delegate their lifetime transition
+    // to the allocator.
     if constexpr (__is_trivially_copyable(key_type)) {
       Core::Data::copy(Core::Data::cast<U8>(destination), &source);
     } else {
@@ -303,9 +297,9 @@ class Set : private allocator_type {
     Count bucket = compute_bucket_index(hash);
     Count first_sentinel = Count(-1);
 
-    // A sentinel can accept insertion, but lookup must continue in case the key
-    // appears later in the probe chain. A genuinely empty bucket terminates the
-    // search and returns the earliest reusable position.
+    // A sentinel can accept insertion, but lookup must continue in case the key appears later in
+    // the probe chain. A genuinely empty bucket terminates the search and returns the earliest
+    // reusable position.
     while (True) {
       const U32 stored_hash = hashes[bucket];
       if (stored_hash == 0) {
@@ -328,9 +322,8 @@ class Set : private allocator_type {
   }
 
   auto grow(U32 new_bucket_count) -> void {
-    // Contiguous control hashes reject most probes before loading a key.
-    // Sharing their allocation with the aligned keys keeps table growth and
-    // release to one allocator operation each.
+    // Contiguous control hashes reject most probes before loading a key. Sharing their allocation
+    // with the aligned keys keeps table growth and release to one allocator operation each.
     U32* old_hashes = hashes;
     key_type* old_keys = keys;
     const U32 old_bucket_count = bucket_count;

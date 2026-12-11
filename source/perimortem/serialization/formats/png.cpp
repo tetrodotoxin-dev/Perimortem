@@ -25,8 +25,8 @@ using namespace Perimortem::Compression;
 using namespace Perimortem::Memory;
 using namespace Perimortem::Serialization;
 
-// Values are the wire codes stored in IHDR. Unknown codes map to zero channels
-// and are rejected before allocating pixel storage.
+// Values are the wire codes stored in IHDR. Unknown codes map to zero channels and are rejected
+// before allocating pixel storage.
 enum class ColorType : U8 {
   Greyscale = 0,
   Rgb = 2,
@@ -35,8 +35,8 @@ enum class ColorType : U8 {
   Rgba = 6,
 };
 
-// Prediction applied to each row before DEFLATE. Each value matches the filter
-// byte written at the start of the filtered row per the PNG specification.
+// Prediction applied to each row before DEFLATE. Each value matches the filter byte written at the
+// start of the filtered row per the PNG specification.
 enum class FilterType : U8 {
   None = 0,
   Sub = 1,
@@ -45,11 +45,10 @@ enum class FilterType : U8 {
   Paeth = 4,
 };
 
-// ImageInfo stores the 13 byte IHDR payload at the beginning of its native
-// record. Width and height remain in big endian storage while accessors expose
-// native values. `size` excludes trailing C++ padding so chunk reads and writes
-// never serialize it. A default record has zero dimensions and represents a
-// header validation failure.
+// ImageInfo stores the 13 byte IHDR payload at the beginning of its native record. Width and height
+// remain in big endian storage while accessors expose native values. `size` excludes trailing C++
+// padding so chunk reads and writes never serialize it. A default record has zero dimensions and
+// represents a header validation failure.
 struct ImageInfo {
  public:
   constexpr ImageInfo() = default;
@@ -88,9 +87,9 @@ struct ImageInfo {
   U8 interlace_method = 0;
 };
 
-// Chunk retains a View of one validated PNG payload together with copied type
-// and length metadata. The payload remains accessible only while the source
-// stream remains accessible. A default Chunk represents parse failure.
+// Chunk retains a View of one validated PNG payload together with copied type and length metadata.
+// The payload remains accessible only while the source stream remains accessible. A default Chunk
+// represents parse failure.
 class Chunk {
  public:
   constexpr Chunk() = default;
@@ -136,9 +135,8 @@ constexpr auto number_of_color_channels(ColorType color_type) -> Count {
 }
 
 constexpr auto populate_crc_table() -> Storage::Vector<U32, 256> {
-  // PNG chunk CRC32 uses the reflected IEEE polynomial. Constant evaluation
-  // expands each possible byte prefix so payload checks need one lookup per
-  // byte instead of eight polynomial steps.
+  // PNG chunk CRC32 uses the reflected IEEE polynomial. Constant evaluation expands each possible
+  // byte prefix so payload checks need one lookup per byte instead of eight polynomial steps.
   constexpr U32 ieee_crc32_polynomial = 0xEDB88320;
 
   Storage::Vector<U32, 256> table;
@@ -176,8 +174,8 @@ enum class DecodeFailure : U8 {
   UnsupportedColor,
 };
 
-// Keep the message buffer in a separate stack frame so successful chunk reads
-// and scanline reconstruction do not reserve space for error text.
+// Keep the message buffer in a separate stack frame so successful chunk reads and scanline
+// reconstruction do not reserve space for error text.
 [[gnu::cold, clang::noinline]] static auto log_decode_failure(
     DecodeFailure failure,
     Count value,
@@ -267,10 +265,9 @@ constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
   Storage::Bytes<4> type(source.slice(offset + 4, 4));
   View::Bytes data = source.slice(offset + 8, length);
 
-  // CRC32 requires another complete pass over the chunk payload. Trusted
-  // release inputs skip that pass because measurements on large images showed
-  // as much as 20% greater decode throughput. Debug builds retain corruption
-  // detection.
+  // CRC32 requires another complete pass over the chunk payload. Trusted release inputs skip that
+  // pass because measurements on large images showed as much as 20% greater decode throughput.
+  // Debug builds retain corruption detection.
 
 #ifndef NDEBUG
 
@@ -304,8 +301,8 @@ constexpr auto
   Data::copy(output + write_position, type_tag.get_data(), type_tag.get_size());
   write_position += type_tag.get_size();
 
-  // PNG checksums the type tag and payload but excludes the length field. Store
-  // the resulting CRC32 in big endian order.
+  // PNG checksums the type tag and payload but excludes the length field. Store the resulting CRC32
+  // in big endian order.
   const Count chunk_length = type_tag.get_size() + size;
   const U32 chunk_crc =
       calculate_crc32(View::Bytes(output[write_position - type_tag.get_size()], chunk_length));
@@ -314,10 +311,9 @@ constexpr auto
   write_position += 4;
 }
 
-// Paeth predicts the current sample as left plus upper minus upper left, then
-// returns the neighboring sample closest to that prediction. PNG uses this
-// selection so encoding and reconstruction derive the same predictor without
-// reading the current sample.
+// Paeth predicts the current sample as left plus upper minus upper left, then returns the
+// neighboring sample closest to that prediction. PNG uses this selection so encoding and
+// reconstruction derive the same predictor without reading the current sample.
 constexpr auto paeth_predictor(U8 left, U8 up, U8 upper_left) -> U8 {
   S16 signed_left = S16(left);
   S16 signed_up = S16(up);
@@ -338,9 +334,8 @@ constexpr auto paeth_predictor(U8 left, U8 up, U8 upper_left) -> U8 {
   return upper_left;
 }
 
-// DEFLATE commonly represents smaller residuals with fewer bits. Treating each
-// byte as signed and summing its magnitude provides a cheap score without
-// compressing every possible filtered row.
+// DEFLATE commonly represents smaller residuals with fewer bits. Treating each byte as signed and
+// summing its magnitude provides a cheap score without compressing every possible filtered row.
 template <Bool first_row>
 auto score_row(View::Bytes current_row, View::Bytes previous_row) -> FilterType {
   constexpr auto residual_magnitude = [](U8 residual) -> U8 {
@@ -354,8 +349,8 @@ auto score_row(View::Bytes current_row, View::Bytes previous_row) -> FilterType 
   auto current_row_data = current_row.get_data();
   auto previous_row_data = previous_row.get_data();
 
-  // The first pixel has no left neighbor, so Sub matches None. On later rows
-  // Up and Paeth use the sample above, while Average uses half its value.
+  // The first pixel has no left neighbor, so Sub matches None. On later rows Up and Paeth use the
+  // sample above, while Average uses half its value.
   for (Count i = 0; i < channel_count; i++) {
     scores[U8(FilterType::None)] += residual_magnitude(current_row_data[i]);
     scores[U8(FilterType::Sub)] += residual_magnitude(current_row_data[i]);
@@ -385,9 +380,9 @@ auto score_row(View::Bytes current_row, View::Bytes previous_row) -> FilterType 
   return FilterType(Algorithm::Search::min(View::Vector<U64>(scores)));
 }
 
-// Encodes one unfiltered RGBA row into PNG residual bytes. All three ranges
-// have the same extent. `previous_row` contains the unfiltered row above when
-// the filter uses upper samples. The first row supplies a valid placeholder.
+// Encodes one unfiltered RGBA row into PNG residual bytes. All three ranges have the same extent.
+// `previous_row` contains the unfiltered row above when the filter uses upper samples. The first
+// row supplies a valid placeholder.
 constexpr auto apply_row_filter(
     FilterType filter_type,
     Access::Bytes output_row,
@@ -402,8 +397,8 @@ constexpr auto apply_row_filter(
 
 #ifndef NDEBUG
 
-  // Reject mismatched rows before the raw pointer loop so each sample can use
-  // the shared extent without repeating bounds checks.
+  // Reject mismatched rows before the raw pointer loop so each sample can use the shared extent
+  // without repeating bounds checks.
   const Count output_size = output_row.get_size();
   const Count previous_size = previous_row.get_size();
   if (output_size != size || previous_size != size) [[unlikely]] {
@@ -413,8 +408,8 @@ constexpr auto apply_row_filter(
 
 #endif
 
-  // The first pixel has no left sample. PNG substitutes zero there, while Up,
-  // Average, and Paeth can still use the sample above.
+  // The first pixel has no left sample. PNG substitutes zero there, while Up, Average, and Paeth
+  // can still use the sample above.
   switch (filter_type) {
   case FilterType::Sub:
     Data::copy(output_row_data, current_row_data, channel_count);
@@ -438,8 +433,8 @@ constexpr auto apply_row_filter(
 
     break;
 
-    // `score_row` produces only declared filters. Keep other enum
-    // representations deterministic by treating them as None.
+    // `score_row` produces only declared filters. Keep other enum representations deterministic by
+    // treating them as None.
   case FilterType::None:
   default:
     Data::copy(output_row_data, current_row_data, size);
@@ -495,9 +490,8 @@ constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image) -
 
   auto* output_data = output.get_access().get_data();
 
-  // The first row specialization scores only None and Sub and never reads its
-  // second View. Passing `current_row` supplies a valid placeholder without a
-  // separate empty View path.
+  // The first row specialization scores only None and Sub and never reads its second View. Passing
+  // `current_row` supplies a valid placeholder without a separate empty View path.
   View::Bytes current_row(raw_bytes[0], row_stride);
   FilterType best_filter = score_row<True>(current_row, current_row);
 
@@ -511,8 +505,8 @@ constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image) -
     View::Bytes previous_row = current_row;
     current_row = View::Bytes(raw_bytes[row * row_stride], row_stride);
 
-    // Score before writing so only the selected residual reaches output instead
-    // of materializing all five candidate rows.
+    // Score before writing so only the selected residual reaches output instead of materializing
+    // all five candidate rows.
     const auto best_filter = score_row<False>(current_row, previous_row);
     Access::Bytes output_row = output.get_access().slice(row * (1 + row_stride) + 1, row_stride);
     apply_row_filter(best_filter, output_row, current_row, previous_row);
@@ -523,12 +517,12 @@ constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image) -
   return output;
 }
 
-// Reconstructs one filtered row. PNG defines unavailable samples above the
-// first row as zero, so `first_row` compiles away every `previous_row` access.
-// Following rows always receive the preceding reconstructed output.
+// Reconstructs one filtered row. PNG defines unavailable samples above the first row as zero, so
+// `first_row` compiles away every `previous_row` access. Following rows always receive the
+// preceding reconstructed output.
 //
-// Raw pointers keep bounds work outside this decoder hot loop. The caller
-// validates the complete filtered and output extents before entering it.
+// Raw pointers keep bounds work outside this decoder hot loop. The caller validates the complete
+// filtered and output extents before entering it.
 template <Bool first_row, Count pixel_size>
 auto reconstruct_row(
     FilterType filter_type,
@@ -585,9 +579,9 @@ auto reconstruct_row(
 
   case FilterType::Paeth:
 
-    // PNG substitutes zero for unavailable upper samples. Paeth therefore
-    // becomes Sub on the first row. On later rows the first pixel has no left
-    // sample, so its predictor becomes the upper sample.
+    // PNG substitutes zero for unavailable upper samples. Paeth therefore becomes Sub on the first
+    // row. On later rows the first pixel has no left sample, so its predictor becomes the upper
+    // sample.
     if constexpr (first_row) {
       Data::copy(output_row, filtered_row, bytes_per_pixel);
       for (Count i = bytes_per_pixel; i < stride; i++) {
@@ -635,8 +629,8 @@ constexpr auto reconstruct_filter(
     return False;
   }
 
-  // Later rows pass the preceding output directly, so their specialization also
-  // needs no runtime null check.
+  // Later rows pass the preceding output directly, so their specialization also needs no runtime
+  // null check.
   for (Count row = 1; row < height; row++) {
     FilterType filter_type = FilterType(filtered_row_data[row * row_bytes]);
     const U8* filtered_row = filtered_row_data + row * row_bytes + 1;
@@ -687,8 +681,8 @@ constexpr auto convert_to_pixels(
       U8 palette_index = data[source_offset];
       Count palette_offset = Count(palette_index) * 3;
 
-      // Each indexed color consumes three PLTE bytes. Reject an index whose RGB
-      // triple is not completely present.
+      // Each indexed color consumes three PLTE bytes. Reject an index whose RGB triple is not
+      // completely present.
       if (palette_offset + 3 > palette.get_size()) [[unlikely]] {
         log_decode_failure(
             DecodeFailure::InvalidPaletteIndex, palette_index, palette.get_size() / 3, pixel_index);
@@ -700,8 +694,8 @@ constexpr auto convert_to_pixels(
       break;
     }
 
-      // `process_data` reconstructs RGBA directly into final pixel storage, so
-      // conversion deliberately excludes that layout.
+      // `process_data` reconstructs RGBA directly into final pixel storage, so conversion
+      // deliberately excludes that layout.
     case ColorType::Rgba:
     default:
       return False;
@@ -712,8 +706,8 @@ constexpr auto convert_to_pixels(
 }
 
 constexpr auto read_header(const View::Bytes source) -> ImageInfo {
-  // Require the signature and complete IHDR chunk before taking any source
-  // slices. This bound includes the chunk length, type, payload, and CRC32.
+  // Require the signature and complete IHDR chunk before taking any source slices. This bound
+  // includes the chunk length, type, payload, and CRC32.
   constexpr Count required_size = png_signature.get_size() + chunk_metadata_size + ImageInfo::size;
   if (source.get_size() < required_size) [[unlikely]] {
     return ImageInfo();
@@ -724,8 +718,8 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
     return ImageInfo();
   }
 
-  // PNG requires IHDR to be the first chunk. Reading any other payload as
-  // ImageInfo would assign dimensions and encoding from unrelated bytes.
+  // PNG requires IHDR to be the first chunk. Reading any other payload as ImageInfo would assign
+  // dimensions and encoding from unrelated bytes.
   constexpr auto header_tag = "IHDR"_view;
   constexpr Count header_offset = png_signature.get_size();
   const auto chunk_tag = source.slice(header_offset + sizeof(U32), header_tag.get_size());
@@ -740,15 +734,15 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
     return ImageInfo();
   }
 
-  // The wire header can start at any byte address. Copy its 13 bytes into
-  // aligned storage without reading the native structure's trailing padding.
+  // The wire header can start at any byte address. Copy its 13 bytes into aligned storage without
+  // reading the native structure's trailing padding.
   ImageInfo image_info;
   Data::copy(
       Data::cast<U8>(&image_info), source.get_data() + header_offset + chunk_header_size,
       ImageInfo::size);
 
-  // Rgba8 output supports only 8 bit samples. Other PNG depths require separate
-  // unpacking and scaling before conversion.
+  // Rgba8 output supports only 8 bit samples. Other PNG depths require separate unpacking and
+  // scaling before conversion.
   if (image_info.get_bit_depth() != Formats::Rgba8::get_bit_depth()) [[unlikely]] {
     log_decode_failure(DecodeFailure::UnsupportedDepth, image_info.get_bit_depth());
     return ImageInfo();
@@ -770,9 +764,9 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
 }
 
 constexpr auto get_scanline_size(const ImageInfo info) -> Count {
-  // Both pixel extents are U32, so their product fits in Count. The filtered
-  // stream also carries one control byte per row, so its byte extent needs a
-  // separate check before allocating the destination.
+  // Both pixel extents are U32, so their product fits in Count. The filtered stream also carries
+  // one control byte per row, so its byte extent needs a separate check before allocating the
+  // destination.
   const Count pixel_count = Count(info.get_width()) * info.get_height();
   const Count bytes_per_pixel = number_of_color_channels(info.get_color_type());
   constexpr Count max_bytes = CppSize(-1);
@@ -808,9 +802,8 @@ constexpr auto
   Thread::Bytes scanlines;
   scanlines.forgetful_resize(scanline_size);
 
-  // Debug validates both the PNG chunk CRC and the zlib Adler32 trailer.
-  // Release omits both full payload checksum passes to preserve decode
-  // throughput.
+  // Debug validates both the PNG chunk CRC and the zlib Adler32 trailer. Release omits both full
+  // payload checksum passes to preserve decode throughput.
 
 #ifndef NDEBUG
 
@@ -841,10 +834,9 @@ constexpr auto
   const auto filtered_rows = scanlines.get_view();
   Thread::Vector<Formats::Rgba8> pixels;
 
-  // PNG RGBA samples match the four byte Rgba8 layout, so reconstruction can
-  // write final pixel storage without an intermediate conversion buffer. A
-  // fixed pixel width lets the compiler schedule the four channel recurrences
-  // independently for filters such as Average and Paeth.
+  // PNG RGBA samples match the four byte Rgba8 layout, so reconstruction can write final pixel
+  // storage without an intermediate conversion buffer. A fixed pixel width lets the compiler
+  // schedule the four channel recurrences independently for filters such as Average and Paeth.
   if (info.get_color_type() == ColorType::Rgba) {
     pixels.resize(pixel_count);
     if (!reconstruct_filter<sizeof(Formats::Rgba8)>(
@@ -858,8 +850,8 @@ constexpr auto
     }
 
   } else {
-    // Other channel layouts need an intermediate byte buffer before conversion
-    // can fill the Rgba8 vector.
+    // Other channel layouts need an intermediate byte buffer before conversion can fill the Rgba8
+    // vector.
     Thread::Bytes raw_pixels = Thread::Bytes();
 
     raw_pixels.forgetful_resize(pixel_count * bytes_per_pixel);
@@ -894,8 +886,8 @@ constexpr auto
       .visit(value_visitor, error_visitor);
 }
 
-// Inflation needs contiguous input. The chunk scan measures the total payload and checks CRCs
-// in Debug, so this pass can allocate once and copy each payload in order.
+// Inflation needs contiguous input. The chunk scan measures the total payload and checks CRCs in
+// Debug, so this pass can allocate once and copy each payload in order.
 [[clang::noinline]] static auto process_split_data(
     const ImageInfo info,
     Count scanline_size,
@@ -922,8 +914,8 @@ constexpr auto
 }
 
 auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
-  // `read_header` uses zero dimensions as its failure state. PNG also forbids
-  // an empty dimension, so both cases produce the same empty result.
+  // `read_header` uses zero dimensions as its failure state. PNG also forbids an empty dimension,
+  // so both cases produce the same empty result.
   ImageInfo info = read_header(source);
   const Count width = info.get_width();
   const Count height = info.get_height();
@@ -993,14 +985,14 @@ auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
 auto Formats::Png::encode(View::Matrix<Formats::Rgba8, 2> image) -> Thread::Bytes {
   View::Vector<Formats::Rgba8> pixels = image.get_values();
 
-  // PNG requires at least one scanline, and adaptive filtering reads row zero.
-  // An empty View therefore has no encodable representation here.
+  // PNG requires at least one scanline, and adaptive filtering reads row zero. An empty View
+  // therefore has no encodable representation here.
   if (pixels.is_empty()) [[unlikely]] {
     return Thread::Bytes();
   }
 
-  // Each filtered row contains `row_stride` sample bytes plus one control byte.
-  // Each row and the complete filtered image must fit in one allocator block.
+  // Each filtered row contains `row_stride` sample bytes plus one control byte. Each row and the
+  // complete filtered image must fit in one allocator block.
   const Count row_stride = Count(image.get_extent(0)) * sizeof(Formats::Rgba8);
   constexpr Count max_bytes = Allocator::largest_block_size;
 

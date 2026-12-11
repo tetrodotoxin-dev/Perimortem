@@ -10,28 +10,24 @@
 #include "perimortem/memory/container/bytes.hpp"
 
 namespace Perimortem::Memory::Managed {
-// Managed Bytes allocates every attached block from its recorded Arena, which
-// must therefore be supplied during construction. Arena bump allocation makes
-// growth fast by trading independent release for a shared lifetime. Every View
-// remains accessible only while that Arena is alive. After mutation, an earlier
-// View has no guaranteed relationship to the current values because the
-// operation may reuse or replace the block. `reset()` detaches the Bytes object
-// while earlier Views continue to designate their former block until Arena
-// reset.
+// Managed Bytes allocates every attached block from its recorded Arena, which must therefore be
+// supplied during construction. Arena bump allocation makes growth fast by trading independent
+// release for a shared lifetime. Every View remains accessible only while that Arena is alive.
+// After mutation, an earlier View has no guaranteed relationship to the current values because the
+// operation may reuse or replace the block. `reset()` detaches the Bytes object while earlier Views
+// continue to designate their former block until Arena reset.
 //
-// Copy construction uses the source Arena. Assignment retains the destination
-// Arena and materializes an independent copy of the source values there. Move
-// construction transfers the source Arena and current allocation, leaving the
-// source empty. Writable access does not reserve storage. Bytes::reset()
-// detaches the current block, but only Arena::reset() reclaims it.
+// Copy construction uses the source Arena. Assignment retains the destination Arena and
+// materializes an independent copy of the source values there. Move construction transfers the
+// source Arena and current allocation, leaving the source empty. Writable access does not reserve
+// storage. Bytes::reset() detaches the current block, but only Arena::reset() reclaims it.
 class Bytes final : public Container::Bytes<Allocator::Managed> {
 
  public:
   Bytes() = delete;
 
-  // An Arena selects the allocation and lifetime policy rather than supplying
-  // byte values. Explicit construction prevents an Arena argument from
-  // implicitly creating an empty Bytes object.
+  // An Arena selects the allocation and lifetime policy rather than supplying byte values. Explicit
+  // construction prevents an Arena argument from implicitly creating an empty Bytes object.
   constexpr explicit Bytes(Allocator::Arena& selected_arena)
       : Container::Bytes<Allocator::Managed>(Allocator::Managed(selected_arena)) {}
 

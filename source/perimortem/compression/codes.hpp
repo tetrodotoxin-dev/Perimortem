@@ -14,10 +14,9 @@ inline constexpr Core::Storage::Vector<U16, 30> distance_base = {{
   193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
 }};
 
-// RFC 1951 requires dynamic headers to transmit code length code lengths in
-// this order. The permutation places repeat symbols and central bit lengths
-// first so HCLEN can omit a zero suffix. Encoder and decoder must not
-// substitute numeric symbol order.
+// RFC 1951 requires dynamic headers to transmit code length code lengths in this order. The
+// permutation places repeat symbols and central bit lengths first so HCLEN can omit a zero suffix.
+// Encoder and decoder must not substitute numeric symbol order.
 inline constexpr Core::Storage::Vector<U8, 19> code_length_order = {{
   16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
 }};

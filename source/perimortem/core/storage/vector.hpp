@@ -7,14 +7,13 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Storage {
-// Vector stores exactly `literal_size` values inline. Its size and capacity
-// never change, so views and writable access keep the same address for the
-// Vector lifetime. Vector requests no allocation for the array. Construction
-// and copying retain each value type's own behavior.
+// Vector stores exactly `literal_size` values inline. Its size and capacity never change, so views
+// and writable access keep the same address for the Vector lifetime. Vector requests no allocation
+// for the array. Construction and copying retain each value type's own behavior.
 //
-// Constructors can populate the complete array during constant evaluation.
-// Default construction value initializes every slot. Aggregate construction
-// can initialize values without requiring default construction or assignment.
+// Constructors can populate the complete array during constant evaluation. Default construction
+// value initializes every slot. Aggregate construction can initialize values without requiring
+// default construction or assignment.
 template <typename type, Count literal_size>
 class Vector {
  private:
@@ -29,22 +28,21 @@ class Vector {
 
   constexpr Vector() {}
 
-  // Aggregate construction initializes the complete storage from one source.
-  // Call sites use an extra pair of braces to create that source, as in
+  // Aggregate construction initializes the complete storage from one source. Call sites use an
+  // extra pair of braces to create that source, as in
   // `Storage::Vector<U8, 3> values = {{1, 2, 3}}`.
   //
-  // Tables of aggregate elements spell the first value's type so the outer
-  // list resolves to Values before C++ elides the remaining element braces.
+  // Tables of aggregate elements spell the first value's type so the outer list resolves to Values
+  // before C++ elides the remaining element braces.
   //
-  // The generated copy constructor for Values constructs every array element
-  // in place. This keeps initialization independent of the element count
-  // without requiring elements to support default construction or assignment.
+  // The generated copy constructor for Values constructs every array element in place. This keeps
+  // initialization independent of the element count without requiring elements to support default
+  // construction or assignment.
   constexpr Vector(const Values& source) : values(source) {}
 
-  // Builds constexpr lookup tables from an index function. Every value is
-  // default constructed, then `generator` supplies one assigned value for each
-  // index in ascending order. Unlike aggregate construction, this requires
-  // `type` to support default construction and assignment.
+  // Builds constexpr lookup tables from an index function. Every value is default constructed, then
+  // `generator` supplies one assigned value for each index in ascending order. Unlike aggregate
+  // construction, this requires `type` to support default construction and assignment.
   constexpr Vector(type (*generator)(Count)) {
     for (Count i = 0; i < literal_size; i++) {
       values.source_block[i] = generator(i);

@@ -8,10 +8,9 @@
 #include "perimortem/memory/container/set.hpp"
 
 namespace Perimortem::Memory::Thread {
-// Thread Set stores its control hashes and keys in the current thread's
-// Bibliotheca archive. Every key lifetime ends before the allocation is
-// remitted. The Set remains in its allocating thread through access, growth and
-// destruction. Crossing a thread boundary requires copying its keys into
+// Thread Set stores its control hashes and keys in the current thread's Bibliotheca archive. Every
+// key lifetime ends before the allocation is remitted. The Set remains in its allocating thread
+// through access, growth and destruction. Crossing a thread boundary requires copying its keys into
 // Global storage.
 template <typename key_type>
 class Set final : public Container::Set<key_type, Allocator::Thread> {
@@ -19,8 +18,8 @@ class Set final : public Container::Set<key_type, Allocator::Thread> {
  public:
   constexpr Set() = default;
 
-  // Capacity construction allocates without creating keys. Explicit
-  // construction prevents an integer from silently reserving storage.
+  // Capacity construction allocates without creating keys. Explicit construction prevents an
+  // integer from silently reserving storage.
   explicit Set(Count reserved_capacity) {
     Container::Set<key_type, Allocator::Thread>::ensure_capacity(reserved_capacity);
   }

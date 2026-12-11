@@ -6,12 +6,11 @@
 #include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Core::Math {
-// Scalar provides mathematics over individual numeric values. Its constexpr
-// ordering and modular operations preserve the input type. Integer magnitude
-// and bit width make representation boundaries explicit. Runtime square root
-// and rounding preserve R64 so conversion to a discrete domain remains a
-// caller decision. Compiler intrinsics keep the real operations behind the
-// same public numeric boundary on every target.
+// Scalar provides mathematics over individual numeric values. Its constexpr ordering and modular
+// operations preserve the input type. Integer magnitude and bit width make representation
+// boundaries explicit. Runtime square root and rounding preserve R64 so conversion to a discrete
+// domain remains a caller decision. Compiler intrinsics keep the real operations behind the same
+// public numeric boundary on every target.
 class Scalar {
  public:
   template <typename type>
@@ -36,11 +35,10 @@ class Scalar {
     return value < 0 ? value + modulo : value;
   }
 
-  // Converting a negative value to a wide enough unsigned type wraps within the
-  // unsigned range. Negative one becomes the maximum value, so subtracting
-  // those bits from zero produces magnitude one. The same subtraction
-  // represents the signed minimum without forming a positive value its signed
-  // type cannot hold.
+  // Converting a negative value to a wide enough unsigned type wraps within the unsigned range.
+  // Negative one becomes the maximum value, so subtracting those bits from zero produces magnitude
+  // one. The same subtraction represents the signed minimum without forming a positive value its
+  // signed type cannot hold.
   template <typename unsigned_type, typename value_type>
   static constexpr auto magnitude(value_type value) -> unsigned_type {
     static_assert(__is_integral(value_type));
@@ -58,8 +56,8 @@ class Scalar {
     }
   }
 
-  // Returns the number of bits required to represent `value`. Zero requires no
-  // bits, while every other value includes its highest set bit.
+  // Returns the number of bits required to represent `value`. Zero requires no bits, while every
+  // other value includes its highest set bit.
   static constexpr auto bit_width(U64 value) -> U64 {
     return 64 - __builtin_clzg(value, S32(sizeof(U64) * 8));
   }

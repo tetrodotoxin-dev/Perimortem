@@ -66,8 +66,8 @@ class CountingAllocator : public Allocator::Heap {
     Count releases = 0;
   };
 
-  // Explicit construction prevents a counter from silently becoming an
-  // allocator whose operations update that counter.
+  // Explicit construction prevents a counter from silently becoming an allocator whose operations
+  // update that counter.
   explicit CountingAllocator(Counts& counts) : counts(counts) {}
 
   template <typename type>
@@ -90,8 +90,8 @@ template <typename type>
 class CountingVector : public Container::Vector<type, CountingAllocator> {
 
  public:
-  // Explicit construction prevents a counter from silently becoming a Vector
-  // that records future allocation requests in that counter.
+  // Explicit construction prevents a counter from silently becoming a Vector that records future
+  // allocation requests in that counter.
   explicit CountingVector(CountingAllocator::Counts& counts)
       : Container::Vector<type, CountingAllocator>(CountingAllocator(counts)) {}
 };
@@ -118,8 +118,8 @@ static_assert(sizeof(Thread::Bytes) == vector_size);
 static_assert(
     sizeof(Managed::Vector<U32>) == Data::align<alignof(Count)>(vector_size + sizeof(void*)));
 
-// Smaller pointers let Bytes place its Arena reference beside the byte
-// pointer without the padding that separates an Allocation from its allocator.
+// Smaller pointers let Bytes place its Arena reference beside the byte pointer without the padding
+// that separates an Allocation from its allocator.
 static_assert(
     sizeof(Managed::Bytes) ==
     Data::align<alignof(Count)>(sizeof(void*) + sizeof(U8*)) + sizeof(Count) * 2);

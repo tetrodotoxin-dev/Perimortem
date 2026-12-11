@@ -8,11 +8,10 @@
 #include "perimortem/memory/allocator/global.hpp"
 
 namespace Perimortem::Validation {
-// GlobalAllocationValue gives container tests a resource whose allocation can
-// cross thread boundaries. Copying duplicates the resource, moving transfers
-// it, and destruction returns it through the Global allocator. The counters
-// distinguish those operations while the stored address detects byte copies
-// that bypass construction.
+// GlobalAllocationValue gives container tests a resource whose allocation can cross thread
+// boundaries. Copying duplicates the resource, moving transfers it, and destruction returns it
+// through the Global allocator. The counters distinguish those operations while the stored address
+// detects byte copies that bypass construction.
 class GlobalAllocationValue {
  public:
   struct Counts {
@@ -21,8 +20,8 @@ class GlobalAllocationValue {
     Count releases = 0;
   };
 
-  // Explicit construction keeps the process allocation visible when a tested
-  // operation also accepts the scalar payload.
+  // Explicit construction keeps the process allocation visible when a tested operation also accepts
+  // the scalar payload.
   explicit GlobalAllocationValue(U32 value, Counts& counts)
       : value(allocate(value)), counts(&counts) {}
 

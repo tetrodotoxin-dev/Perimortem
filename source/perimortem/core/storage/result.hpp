@@ -8,19 +8,16 @@
 #include "perimortem/core/data.hpp"
 
 namespace Perimortem::Core::Storage {
-// Perimortem's error type that selects exactly one value or error. Results are
-// not meant to be stored in anyway and are only to be used as transiant return
-// types.
+// Perimortem's error type that selects exactly one value or error. Results are not meant to be
+// stored in anyway and are only to be used as transiant return types.
 //
-// Result stores either alternative directly and destroys the selected object
-// when the selection changes or Result is destroyed. Reference values store
-// one pointer and leave destruction of the referenced object to the caller.
-// Construction copies lvalue candidates and moves from rvalue candidates for
-// `value_type` or `error_type`.
+// Result stores either alternative directly and destroys the selected object when the selection
+// changes or Result is destroyed. Reference values store one pointer and leave destruction of the
+// referenced object to the caller. Construction copies lvalue candidates and moves from rvalue
+// candidates for `value_type` or `error_type`.
 //
-// Safe visitation is the only way to extract an actual value from Result so
-// returning a Result forces all callers to explicitly provide logic for both
-// states.
+// Safe visitation is the only way to extract an actual value from Result so returning a Result
+// forces all callers to explicitly provide logic for both states.
 template <typename value_type, typename error_type>
   requires(
       (!__is_lvalue_reference(error_type)) && (!__is_rvalue_reference(error_type)) &&

@@ -6,9 +6,8 @@
 
 #include "toolchain/toolchain.h"
 
-// Data makes C byte operations available without including <string.h>.
-// Counts fit CppSize and ranges satisfy the matching C memory operation,
-// including for a zero count.
+// Data makes C byte operations available without including <string.h>. Counts fit CppSize and
+// ranges satisfy the matching C memory operation, including for a zero count.
 
 // Copies bytes between ranges that do not overlap.
 static inline void* perimortem_data_copy(void* destination, const void* source, Count count) {

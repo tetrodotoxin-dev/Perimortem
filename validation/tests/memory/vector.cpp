@@ -42,9 +42,9 @@ static Harness ThreadVector = {
   .name = "Thread::Vector",
 };
 
-// Copying, capacity, views, indexed access, resizing, and reset belong to the
-// Vector capability. The factories supply each policy's construction
-// requirements so every wrapper runs the same capability contract.
+// Copying, capacity, views, indexed access, resizing, and reset belong to the Vector capability.
+// The factories supply each policy's construction requirements so every wrapper runs the same
+// capability contract.
 template <typename reserve_type, typename view_type>
 static auto
     check_vector_contract(reserve_type reserve, view_type from_view, Test::TestResult& result)
@@ -295,9 +295,8 @@ template <typename type>
 static constexpr bool supports_retain =
     requires(Thread::Vector<type>& values) { values.retain(0, 1); };
 
-// Ordinary resize supports values with nontrivial construction and destruction,
-// while forgetful resize skips both operations. The checks below also cover a
-// deleted constructor.
+// Ordinary resize supports values with nontrivial construction and destruction, while forgetful
+// resize skips both operations. The checks below also cover a deleted constructor.
 class ConstructedValue {
  public:
   ConstructedValue() : value(42) {}
@@ -369,8 +368,8 @@ class ResizeValue {
   U32 value = 42;
 };
 
-// Shrinking ends the removed lifetimes. Growing within capacity must begin
-// them again just as growth into a new allocation does, preserving survivors.
+// Shrinking ends the removed lifetimes. Growing within capacity must begin them again just as
+// growth into a new allocation does, preserving survivors.
 VALIDATION_TEST(ThreadVector, resize_lifetimes) {
   {
     Thread::Vector<ResizeValue> values;
@@ -409,9 +408,9 @@ VALIDATION_TEST(ThreadVector, self_move_assignment) {
   EXPECT_EQ(values.get_access().get_data()[1], U32(8));
 }
 
-// Byte copies can preserve the resource count while leaving a pointer into the
-// old object. Each constructor establishes the new address so removal has to
-// preserve both the surviving values and their internal relationships.
+// Byte copies can preserve the resource count while leaving a pointer into the old object. Each
+// constructor establishes the new address so removal has to preserve both the surviving values and
+// their internal relationships.
 template <bool copyable>
 class RelocationValue {
  public:
@@ -467,8 +466,8 @@ static auto check_removal_lifetimes(Test::TestResult& result) -> void {
         EXPECT_EQ(owners[index], U32(1));
       }
 
-      // Removing from the middle and then the front exercises both ordering
-      // policies while keeping resource counts tied to the original values.
+      // Removing from the middle and then the front exercises both ordering policies while keeping
+      // resource counts tied to the original values.
       EXPECT(remove(1));
       EXPECT_EQ(values.get_size(), Count(3));
       EXPECT_EQ(values.get_access().get_data()[0].value, U32(0));
@@ -492,8 +491,8 @@ static auto check_removal_lifetimes(Test::TestResult& result) -> void {
         EXPECT_EQ(owners[values.get_access().get_data()[index].value], U32(1));
       }
 
-      // The last value has no replacement. Its lifetime still ends exactly
-      // once, including when removing it leaves the vector empty.
+      // The last value has no replacement. Its lifetime still ends exactly once, including when
+      // removing it leaves the vector empty.
       EXPECT(remove(1));
       EXPECT_EQ(values.get_size(), Count(1));
       EXPECT_EQ(values.get_access().get_data()[0].value, U32(2));
@@ -548,8 +547,8 @@ static auto check_retain_lifetimes(Test::TestResult& result) -> void {
     EXPECT_EQ(owners[0], U32(0));
     EXPECT_EQ(owners[4], U32(0));
 
-    // A count beyond the available suffix clips to the remaining values.
-    // The operation still reuses the allocation and retires the skipped value.
+    // A count beyond the available suffix clips to the remaining values. The operation still reuses
+    // the allocation and retires the skipped value.
     values.retain(1, Count(-1));
     EXPECT(values.get_access().get_data() == storage);
     EXPECT_EQ(values.get_capacity(), capacity);
@@ -574,13 +573,13 @@ VALIDATION_TEST(ThreadVector, move_retain_lifetimes) {
   check_retain_lifetimes<false>(result);
 }
 
-// MoveOnlyReleaseValue cannot be copied during growth. Vector must move
-// construct each replacement before releasing the old allocation, including
-// across several capacity increases before the value is finally removed.
+// MoveOnlyReleaseValue cannot be copied during growth. Vector must move construct each replacement
+// before releasing the old allocation, including across several capacity increases before the value
+// is finally removed.
 class MoveOnlyReleaseValue {
  public:
-  // The fixture records one exact destructor count. A U32 reference must not
-  // implicitly construct MoveOnlyReleaseValue and add an unrelated destruction.
+  // The fixture records one exact destructor count. A U32 reference must not implicitly construct
+  // MoveOnlyReleaseValue and add an unrelated destruction.
   explicit MoveOnlyReleaseValue(U32& releases) : releases(&releases) {}
 
   MoveOnlyReleaseValue(const MoveOnlyReleaseValue&) = delete;
@@ -723,15 +722,15 @@ VALIDATION_TEST(GlobalVector, cross_thread_transfer) {
   transferred_values.insert(16);
   EXPECT_EQ(transferred_values.get_access().get_data()[2], U32(16));
 
-  // Main thread release proves that the process heap block can be released by a
-  // thread other than the one that populated the Vector.
+  // Main thread release proves that the process heap block can be released by a thread other than
+  // the one that populated the Vector.
   transferred_values.reset();
   EXPECT(!transferred_values.get_access().get_data());
 }
 
-// Reallocation consumes the old process heap objects rather than copying them.
-// Releasing the completed Vector on this thread proves that both its value
-// resources and backing allocation can cross the native thread boundary.
+// Reallocation consumes the old process heap objects rather than copying them. Releasing the
+// completed Vector on this thread proves that both its value resources and backing allocation can
+// cross the native thread boundary.
 VALIDATION_TEST(GlobalVector, resource_cross_thread_reallocation) {
   global_vector_counts = {};
 
@@ -968,9 +967,8 @@ constexpr auto forgetful_resize = [] {
 
 static_assert(forgetful_resize());
 
-// Growth may move Object records but must leave their separate pointee
-// allocations intact. Schema compilation retains exactly this kind of
-// reference.
+// Growth may move Object records but must leave their separate pointee allocations intact. Schema
+// compilation retains exactly this kind of reference.
 constexpr auto growth_preserves_ownership = [] {
   Compile::Vector<Compile::Object<S32>> values;
 
@@ -987,8 +985,8 @@ static_assert(
 
     "Vector growth moves its values without duplicating their ownership");
 
-// Removal must leave a live, reusable array slot because delete[] will later
-// destroy every capacity slot, including those outside the current size.
+// Removal must leave a live, reusable array slot because delete[] will later destroy every capacity
+// slot, including those outside the current size.
 constexpr auto removal_reuses_slots = [] {
   Compile::Vector<Compile::Object<S32>> values;
   values.insert(10);
@@ -1023,8 +1021,8 @@ static_assert(
     "Both removals preserve survivors and permit reuse without double "
     "destruction");
 
-// A requested size can exceed one doubling. Shrinking and regrowing inside
-// retained capacity must release old values and expose default new slots.
+// A requested size can exceed one doubling. Shrinking and regrowing inside retained capacity must
+// release old values and expose default new slots.
 constexpr auto large_resize = [] {
   Compile::Vector<Compile::Object<S32>> values;
   values.insert(42);
@@ -1048,8 +1046,8 @@ static_assert(
 
     "Resize covers large requests and does not resurrect truncated values");
 
-// Retaining a subrange reuses the allocation and clips the requested count to
-// the available suffix. Every capacity slot remains valid for final deletion.
+// Retaining a subrange reuses the allocation and clips the requested count to the available suffix.
+// Every capacity slot remains valid for final deletion.
 constexpr auto retained_capacity = [] {
   Compile::Vector<S32> values;
   values.insert(10);

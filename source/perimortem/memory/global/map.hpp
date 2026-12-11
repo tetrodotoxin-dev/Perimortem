@@ -8,19 +8,18 @@
 #include "perimortem/memory/container/map.hpp"
 
 namespace Perimortem::Memory::Global {
-// Global Map stores its control hashes, keys and values in process heap storage
-// that can be released from any thread. This supports explicit transfer across
-// thread boundaries at the cost of process allocator synchronization.
-// Concurrent access still requires synchronization. Every key and value must
-// independently permit access and destruction in the receiving thread.
+// Global Map stores its control hashes, keys and values in process heap storage that can be
+// released from any thread. This supports explicit transfer across thread boundaries at the cost of
+// process allocator synchronization. Concurrent access still requires synchronization. Every key
+// and value must independently permit access and destruction in the receiving thread.
 template <typename key_type, typename value_type>
 class Map final : public Container::Map<key_type, value_type, Allocator::Heap> {
 
  public:
   constexpr Map() = default;
 
-  // Capacity construction allocates without creating key value pairs. Explicit
-  // construction prevents an integer from silently reserving storage.
+  // Capacity construction allocates without creating key value pairs. Explicit construction
+  // prevents an integer from silently reserving storage.
   explicit Map(Count reserved_capacity) {
     Container::Map<key_type, value_type, Allocator::Heap>::ensure_capacity(reserved_capacity);
   }

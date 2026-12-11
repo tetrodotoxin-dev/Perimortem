@@ -10,21 +10,18 @@
 #include "perimortem/serialization/formats/json/node.hpp"
 
 namespace Perimortem::Serialization::Formats::Json {
-// Blueprint describes a temporary JSON tree without allocating and materializes
-// that complete tree in the caller's Arena. Container construction names array
-// or object shape explicitly, so no child name or ordering selects the shape.
-// Object children use their authored names, including an empty name. Array
-// children use only their values. A selected shape remains intact when it has
-// no children.
+// Blueprint describes a temporary JSON tree without allocating and materializes that complete tree
+// in the caller's Arena. Container construction names array or object shape explicitly, so no child
+// name or ordering selects the shape. Object children use their authored names, including an empty
+// name. Array children use only their values. A selected shape remains intact when it has no
+// children.
 //
-// Child descriptor ranges remain accessible until materialization completes.
-// Materialization recursively copies string values, object member names, and an
-// existing Node tree into the destination Arena. The resulting Node therefore
-// depends only on that Arena, and resetting the Arena ends access to its
-// complete tree. Materialization preserves values outside the formatter's Real
-// and nesting constraints. `Node::format` reports those failures. An existing
-// Node must represent an acyclic JSON tree because every child is visited
-// recursively.
+// Child descriptor ranges remain accessible until materialization completes. Materialization
+// recursively copies string values, object member names, and an existing Node tree into the
+// destination Arena. The resulting Node therefore depends only on that Arena, and resetting the
+// Arena ends access to its complete tree. Materialization preserves values outside the formatter's
+// Real and nesting constraints. `Node::format` reports those failures. An existing Node must
+// represent an acyclic JSON tree because every child is visited recursively.
 class Blueprint {
  private:
   class Array {
@@ -51,9 +48,8 @@ class Blueprint {
   Blueprint() = default;
   Blueprint(Core::View::Bytes text) : value(text) {}
 
-  // Normalize every nonboolean integer to the S64 alternative so visitors do
-  // not distinguish representable source widths. Bool retains the JSON boolean
-  // alternative.
+  // Normalize every nonboolean integer to the S64 alternative so visitors do not distinguish
+  // representable source widths. Bool retains the JSON boolean alternative.
   template <typename Integer>
     requires(
         __is_integral(Integer) && !__is_same(Integer, bool) && sizeof(Integer) <= sizeof(S64) &&
@@ -117,8 +113,8 @@ class Blueprint {
 
   constexpr auto get_name() const -> Core::View::Bytes { return name; }
 
-  // Copies every described value into the supplied Arena. Arrays and objects
-  // retain their explicit factory shape, including when they contain no values.
+  // Copies every described value into the supplied Arena. Arrays and objects retain their explicit
+  // factory shape, including when they contain no values.
   EXPORTED(PERIMORTEM) auto construct(Memory::Allocator::Arena& arena) const -> Node;
 
  private:

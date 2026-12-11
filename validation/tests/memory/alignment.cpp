@@ -22,8 +22,8 @@ using namespace Toolchain::Validation;
 
 static Harness Alignment = {.name = "Memory::Alignment"};
 
-// A scalar identity makes alignment checks independent of payload complexity.
-// The member's alignment also applies to the complete stored value.
+// A scalar identity makes alignment checks independent of payload complexity. The member's
+// alignment also applies to the complete stored value.
 template <Count alignment>
 struct AlignedStorageValue {
   alignas(alignment) U64 value = 0;

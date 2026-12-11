@@ -81,8 +81,8 @@ VALIDATION_TEST(CoreTextualReader, integers_and_text) {
 }
 
 VALIDATION_TEST(CoreTextualReader, boolean) {
-  // C++ native bool narrows to int and prints as 1/0 so make sure we test for
-  // that for ABI reasons, and use Bool (proper ABI) for "true"/"false".
+  // C++ native bool narrows to int and prints as 1/0 so make sure we test for that for ABI reasons,
+  // and use Bool (proper ABI) for "true"/"false".
   Reader::Textual reader("10truefalseTrueFalse"_view);
 
   EXPECT_EQ(reader.read_byte(), U8('1'));
@@ -195,8 +195,8 @@ VALIDATION_TEST(CoreTextualReader, set_location) {
 }
 
 VALIDATION_TEST(CoreTextualReader, multiple_readers) {
-  // Sharing source storage does not share cursor or validity state. Advancing
-  // either reader therefore leaves the other reader at its previous location.
+  // Sharing source storage does not share cursor or validity state. Advancing either reader
+  // therefore leaves the other reader at its previous location.
   View::Bytes source = "a12 true"_view;
   Reader::Textual readers[] = {Reader::Textual(source), Reader::Textual(source)};
 
@@ -328,8 +328,7 @@ VALIDATION_TEST(CoreTextual, floats) {
 
   writer << 12.08 << 0.0000812;
 
-  // R32 and R64 expose their different decimal precision for the same source
-  // value.
+  // R32 and R64 expose their different decimal precision for the same source value.
   writer << R32(-2012.78102) << R64(-2012.78102);
 
   EXPECT(writer.is_valid());

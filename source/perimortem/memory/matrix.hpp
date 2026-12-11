@@ -11,22 +11,20 @@
 #include "perimortem/memory/thread/vector.hpp"
 
 namespace Perimortem::Memory {
-// Matrix stores a two dimensional Domain in one contiguous row major
-// allocation. Adjacent columns occupy adjacent values without a separate
-// allocation for each row. A flat index cannot distinguish a column past the
-// right edge from the next row. Domain therefore resolves the column and row
-// independently before Matrix calculates that index, keeping each boundary
-// rule on its declared axis.
+// Matrix stores a two dimensional Domain in one contiguous row major allocation. Adjacent columns
+// occupy adjacent values without a separate allocation for each row. A flat index cannot
+// distinguish a column past the right edge from the next row. Domain therefore resolves the column
+// and row independently before Matrix calculates that index, keeping each boundary rule on its
+// declared axis.
 //
-// Each axis extent is U32, so the product of the two extents fits in Count. A
-// Matrix has exactly that many live values. An empty axis leaves no addressable
-// values. `get_view()` and `get_access()` expose the shape together with its
-// row major storage but do not carry the Domain's boundary policies. They
-// remain valid until Matrix storage changes. Matrix indexing retains those
+// Each axis extent is U32, so the product of the two extents fits in Count. A Matrix has exactly
+// that many live values. An empty axis leaves no addressable values. `get_view()` and
+// `get_access()` expose the shape together with its row major storage but do not carry the Domain's
+// boundary policies. They remain valid until Matrix storage changes. Matrix indexing retains those
 // policies.
 //
-// Its Boundary arguments follow Domain directly. No arguments select Clip, one
-// selects the same rule for both axes, and two select column then row behavior.
+// Its Boundary arguments follow Domain directly. No arguments select Clip, one selects the same
+// rule for both axes, and two select column then row behavior.
 template <typename type, Core::Math::Boundary... boundaries>
 class Matrix {
  public:
@@ -51,9 +49,9 @@ class Matrix {
     return *this;
   }
 
-  // Creation copies from the source View. Values beyond the Domain's extent
-  // are ignored, and missing positions receive the type's default value. The
-  // resulting Matrix has one value for every coordinate.
+  // Creation copies from the source View. Values beyond the Domain's extent are ignored, and
+  // missing positions receive the type's default value. The resulting Matrix has one value for
+  // every coordinate.
   static auto create(
       Core::Math::Domain<2, boundaries...> source_domain,
       Core::View::Vector<type> source) -> Matrix
@@ -80,10 +78,9 @@ class Matrix {
     return matrix;
   }
 
-  // Projection consumes a flat Thread Vector by moving its allocation without
-  // copying values.
-  // Its length must equal the Domain's area, so every coordinate has one
-  // existing value. A mismatch leaves the supplied vector with its values.
+  // Projection consumes a flat Thread Vector by moving its allocation without copying values. Its
+  // length must equal the Domain's area, so every coordinate has one existing value. A mismatch
+  // leaves the supplied vector with its values.
   static auto project(
       Core::Math::Domain<2, boundaries...> source_domain,
       Thread::Vector<type>&& source) -> Core::Storage::Result<Matrix, Failure> {
@@ -111,17 +108,16 @@ class Matrix {
     return Core::View::Matrix<type, 2>(domain.get_size(), values.get_view());
   }
 
-  // Provides writable access to the current shape without changing storage.
-  // Empty storage supplies an empty Access with the same geometry.
+  // Provides writable access to the current shape without changing storage. Empty storage supplies
+  // an empty Access with the same geometry.
   constexpr auto get_access() -> Core::Access::Matrix<type, 2> {
     return Core::Access::Matrix<type, 2>(domain.get_size(), values.get_access());
   }
 
   constexpr auto is_empty() const -> Bool { return domain.is_empty(); }
 
-  // Clip can reject a coordinate, and no policy can select a value from an
-  // empty axis. A successful lookup returns a reference that remains valid
-  // until Matrix storage changes.
+  // Clip can reject a coordinate, and no policy can select a value from an empty axis. A successful
+  // lookup returns a reference that remains valid until Matrix storage changes.
   constexpr auto operator[](Core::Math::Point<S64, 2> point) const
       -> Core::Storage::Option<const type&> {
     const auto select_value =

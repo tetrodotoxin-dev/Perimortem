@@ -8,8 +8,8 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
 
-// Local separators keep Path's public headers independent of host spelling.
-// Keep this value aligned with `filesystem/path.cpp`.
+// Local separators keep Path's public headers independent of host spelling. Keep this value aligned
+// with `filesystem/path.cpp`.
 
 #ifdef TOOLCHAIN_WINDOWS
 
@@ -29,10 +29,9 @@ auto perimortem_filesystem_view_path_encode(
   U8 selected = U8(-1);
   Count selected_size = 0;
 
-  // Several anchors can contain the same location. Keep the longest complete
-  // prefix we can so encoding retains the most specific portable name. The
-  // table order settles equal matches. `[root]` is checked last as a fallback
-  // when it contains the location.
+  // Several anchors can contain the same location. Keep the longest complete prefix we can so
+  // encoding retains the most specific portable name. The table order settles equal matches.
+  // `[root]` is checked last as a fallback when it contains the location.
   for (const U8 index : Filesystem::Path<>::encoding_order) {
     const auto root = Filesystem::View::Path::get_anchor(index);
     const Count size = root.get_size();
@@ -45,8 +44,8 @@ auto perimortem_filesystem_view_path_encode(
       continue;
     }
 
-    // A byte prefix alone would encode a sibling such as `/tmp2` beneath
-    // `/tmp`. A root ending in a separator already establishes the boundary.
+    // A byte prefix alone would encode a sibling such as `/tmp2` beneath `/tmp`. A root ending in a
+    // separator already establishes the boundary.
     const U8 separator = native_separator;
     if (location_size > size && root[size - 1] != separator && location[size] != separator) {
       continue;
@@ -60,8 +59,8 @@ auto perimortem_filesystem_view_path_encode(
     return {};
   }
 
-  // Captured directories omit a trailing separator, while filesystem roots
-  // keep theirs. The portable anchor contributes exactly one '/' in both cases.
+  // Captured directories omit a trailing separator, while filesystem roots keep theirs. The
+  // portable anchor contributes exactly one '/' in both cases.
   Count start = selected_size;
   if (location[start] == native_separator) {
     ++start;
@@ -73,12 +72,12 @@ auto perimortem_filesystem_view_path_encode(
     return {};
   }
 
-  // Only write after the complete encoding fits, leaving an undersized buffer
-  // unchanged. Caller supplied storage lets us reuse an existing buffer or
-  // write directly into an Arena without allocating.
+  // Only write after the complete encoding fits, leaving an undersized buffer unchanged. Caller
+  // supplied storage lets us reuse an existing buffer or write directly into an Arena without
+  // allocating.
   //
-  // Encoding produces a portable path for Perimortem APIs. C/C++ filesystem
-  // calls use the native path instead, so this View needs no null terminator.
+  // Encoding produces a portable path for Perimortem APIs. C/C++ filesystem calls use the native
+  // path instead, so this View needs no null terminator.
   U8* output = destination.get_data();
   Data::copy(output, Filesystem::Path<>::anchor_prefixes[selected].key.get_data(), prefix_size - 1);
   output[prefix_size - 1] = '/';

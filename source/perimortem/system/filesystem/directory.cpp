@@ -24,10 +24,9 @@
 #include <windef.h>
 #include <winerror.h>
 
-// FILE_FULL_DIR_INFO is declared in winbase.h. FindNextFileA can exhaust its
-// fixed name array after UTF-8 expansion even when the filename fits NTFS.
-// Handle queries return complete UTF-16 records in our supplied buffer, while
-// CreateFileA still consumes the UTF-8 path directly.
+// FILE_FULL_DIR_INFO is declared in winbase.h. FindNextFileA can exhaust its fixed name array after
+// UTF-8 expansion even when the filename fits NTFS. Handle queries return complete UTF-16 records
+// in our supplied buffer, while CreateFileA still consumes the UTF-8 path directly.
 #include <winbase.h>
 
 #endif
@@ -129,22 +128,20 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
   static_assert(sizeof(FILE_FULL_DIR_INFO::FileName[0]) == sizeof(U16));
   alignas(FILE_FULL_DIR_INFO) U16 buffer[buffer_size / sizeof(U16)];
 
-  // Recursive callbacks can leave unread records in this call's query buffer,
-  // so that buffer must stay on the stack which eats up 4KB per stack frame.
-  // The converted name however is copied into the child Path before the
-  // callback runs. A nested enumeration can then overwrite this thread's UTF-8
-  // buffer without changing the parent's child Path.
+  // Recursive callbacks can leave unread records in this call's query buffer, so that buffer must
+  // stay on the stack which eats up 4KB per stack frame. The converted name however is copied into
+  // the child Path before the callback runs. A nested enumeration can then overwrite this thread's
+  // UTF-8 buffer without changing the parent's child Path.
   //
-  // Keeping the 6 KB UTF-8 buffer per thread removes it from every recursive
-  // frame, but retains it until thread exit. The former 10 KB of buffers alone
-  // could fill a 1 MB stack after about ~100 levels. With a 4 KB query buffer
-  // per frame, that buffer-only limit is about ~250 levels. Callbacks and other
-  // locals reduce the actual depth. The output reserves three bytes per UTF-16
+  // Keeping the 6 KB UTF-8 buffer per thread removes it from every recursive frame, but retains it
+  // until thread exit. The former 10 KB of buffers alone could fill a 1 MB stack after about ~100
+  // levels. With a 4 KB query buffer per frame, that buffer-only limit is about ~250 levels.
+  // Callbacks and other locals reduce the actual depth. The output reserves three bytes per UTF-16
   // code unit for the largest UTF-8 expansion.
   static thread_local U8 name_buffer[buffer_size * 3 / 2];
 
-  // Reuse one child Path and its capacity across siblings. Each recursive
-  // call owns another Path, so a callback cannot overwrite its parent's path.
+  // Reuse one child Path and its capacity across siblings. Each recursive call owns another Path,
+  // so a callback cannot overwrite its parent's path.
   Path<Memory::Thread::Bytes> child(path);
   Bool succeeded = True;
   Bool active = True;
@@ -170,8 +167,8 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
         break;
       }
 
-      // Each record begins with a Windows header. Its trailing filename already
-      // occupies U16 storage and stays in the query buffer during conversion.
+      // Each record begins with a Windows header. Its trailing filename already occupies U16
+      // storage and stays in the query buffer during conversion.
       FILE_FULL_DIR_INFO entry;
       Data::copy(Data::cast<U8>(&entry), Data::cast<const U8>(buffer) + offset, header_size);
 
@@ -267,13 +264,13 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
     return False;
   }
 
-  // Reuse one child Path and its capacity across siblings. Each recursive
-  // call owns another Path, so a callback cannot overwrite its parent's path.
+  // Reuse one child Path and its capacity across siblings. Each recursive call owns another Path,
+  // so a callback cannot overwrite its parent's path.
   Path<Memory::Thread::Bytes> child(path);
   Bool succeeded = True;
   while (true) {
-    // `readdir` uses null for both completion and failure. A callback may have
-    // changed `errno`, so clear it immediately before each host read.
+    // `readdir` uses null for both completion and failure. A callback may have changed `errno`, so
+    // clear it immediately before each host read.
     errno = 0;
 
     const auto* entry = readdir(handle);
@@ -294,8 +291,8 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
       continue;
     }
 
-    // Linux permits literal backslashes in names. Portable Path input treats
-    // them as separators, so forwarding such a name would select another path.
+    // Linux permits literal backslashes in names. Portable Path input treats them as separators, so
+    // forwarding such a name would select another path.
     Bool representable = True;
     for (Count index = 0; index < name.get_size(); ++index) {
       if (name[index] == '\\') {
@@ -316,9 +313,9 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
       break;
     }
 
-    // `readdir` does not supply byte size or a reliable kind on every
-    // filesystem. Observe without following the final link. Deletion between
-    // these calls can be skipped without failing the directory.
+    // `readdir` does not supply byte size or a reliable kind on every filesystem. Observe without
+    // following the final link. Deletion between these calls can be skipped without failing the
+    // directory.
     const auto visit = [&](const Entry& observed) { return callback.invoke(child, observed); };
 
     const auto failed = [&](Entry::Failure failure) {

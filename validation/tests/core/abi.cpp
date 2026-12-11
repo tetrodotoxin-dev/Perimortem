@@ -13,8 +13,8 @@
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;
 
-// The public C records remain plain values that C++ can copy without invoking
-// language specific lifetime behavior.
+// The public C records remain plain values that C++ can copy without invoking language specific
+// lifetime behavior.
 static_assert(__is_standard_layout(perimortem_view_bytes));
 static_assert(__is_trivially_copyable(perimortem_view_bytes));
 static_assert(__is_trivial(perimortem_view_bytes));

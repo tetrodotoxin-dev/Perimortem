@@ -6,8 +6,8 @@
 #include "perimortem/core/storage/option.hpp"
 
 namespace Perimortem::Core::Math {
-// A half open interval stores its first index and element count. When their
-// sum exceeds `Count`, `try_end()` returns None and the interval is invalid.
+// A half open interval stores its first index and element count. When their sum exceeds `Count`,
+// `try_end()` returns None and the interval is invalid.
 struct Range {
   Count start = 0;
   Count size = 0;
@@ -46,11 +46,10 @@ struct Range {
     return try_end().visit(value_visitor, none_visitor);
   }
 
-  // Expands the interval to include `index` while preserving every index it
-  // already contains. An empty interval begins at `index`. `Count(-1)` cannot
-  // be included because its exclusive end is not representable. False leaves
-  // both bounds unchanged when the current interval or requested index is
-  // invalid.
+  // Expands the interval to include `index` while preserving every index it already contains. An
+  // empty interval begins at `index`. `Count(-1)` cannot be included because its exclusive end is
+  // not representable. False leaves both bounds unchanged when the current interval or requested
+  // index is invalid.
   constexpr auto include(Count index) -> Bool {
     auto value_visitor = [&](Count end) {
       if (index == Count(-1)) {

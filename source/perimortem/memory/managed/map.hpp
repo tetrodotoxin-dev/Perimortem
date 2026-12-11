@@ -9,32 +9,29 @@
 #include "perimortem/memory/container/map.hpp"
 
 namespace Perimortem::Memory::Managed {
-// Managed Map stores control hashes, keys and values under one Arena lifetime.
-// Rehashing constructs a current table while former keys and values remain at
-// their previous addresses until the Arena resets. A pointer to a former key or
-// value continues to designate the key or value left by that copy or move and
-// does not follow later Map writes.
+// Managed Map stores control hashes, keys and values under one Arena lifetime. Rehashing constructs
+// a current table while former keys and values remain at their previous addresses until the Arena
+// resets. A pointer to a former key or value continues to designate the key or value left by that
+// copy or move and does not follow later Map writes.
 //
-// Arena reset reclaims the table allocations together. Clearing, removal,
-// replacement and destruction therefore invoke no key or value destructors.
-// Key and value types cannot depend on individual destructors to release
-// separate allocations, handles or Bibliotheca blocks. Every address they
-// retain remains valid only under the same Arena.
+// Arena reset reclaims the table allocations together. Clearing, removal, replacement and
+// destruction therefore invoke no key or value destructors. Key and value types cannot depend on
+// individual destructors to release separate allocations, handles or Bibliotheca blocks. Every
+// address they retain remains valid only under the same Arena.
 //
-// The current table is allocated from the recorded Arena. Copy construction
-// creates an independent table in the source Arena. Assignment retains the
-// destination Arena and copies the current key value pairs into its storage.
-// Move construction adopts the source Arena and table, leaving the source
-// empty.
+// The current table is allocated from the recorded Arena. Copy construction creates an independent
+// table in the source Arena. Assignment retains the destination Arena and copies the current key
+// value pairs into its storage. Move construction adopts the source Arena and table, leaving the
+// source empty.
 template <typename key_type, typename value_type>
 class Map final : public Container::Map<key_type, value_type, Allocator::Managed> {
 
  public:
   Map() = delete;
 
-  // An Arena selects the allocation and key and value lifetime policy rather
-  // than supplying key value pairs. Explicit construction prevents an Arena
-  // argument from implicitly creating an empty Map.
+  // An Arena selects the allocation and key and value lifetime policy rather than supplying key
+  // value pairs. Explicit construction prevents an Arena argument from implicitly creating an empty
+  // Map.
   constexpr explicit Map(Allocator::Arena& selected_arena)
       : Container::Map<key_type, value_type, Allocator::Managed>(
             Allocator::Managed(selected_arena)) {}

@@ -151,8 +151,8 @@ auto Stream::Binary<stream_endian, storage_type>::operator<<(View::Vector<S64> b
   return *this;
 }
 
-// The operator definitions live here. Each supported storage variant needs an
-// exported instantiation for consumers that link the shared library.
+// The operator definitions live here. Each supported storage variant needs an exported
+// instantiation for consumers that link the shared library.
 template class EXPORTED(PERIMORTEM) Stream::Binary<Data::ByteOrder::Little, Thread::Bytes>;
 template class EXPORTED(PERIMORTEM) Stream::Binary<Data::ByteOrder::Big, Thread::Bytes>;
 template class EXPORTED(PERIMORTEM) Stream::Binary<Data::ByteOrder::Little, Managed::Bytes>;

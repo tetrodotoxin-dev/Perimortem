@@ -36,8 +36,8 @@ static auto library_error(U32 code) -> Thread::Bytes {
 
 #else
 
-// The loader retains its diagnostic until its next operation. Copy at most
-// 4096 bytes into Thread::Bytes before that diagnostic changes.
+// The loader retains its diagnostic until its next operation. Copy at most 4096 bytes into
+// Thread::Bytes before that diagnostic changes.
 constexpr Count max_loader_message_size = 4096;
 
 #endif
@@ -102,8 +102,8 @@ auto Process::Library::symbol(Perimortem::Core::View::Bytes name) const
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  // Windows declares all exported addresses as FARPROC even when the export is
-  // data. Convert that loader result only at the untyped Library boundary.
+  // Windows declares all exported addresses as FARPROC even when the export is data. Convert that
+  // loader result only at the untyped Library boundary.
   auto* address = Data::bit_cast<void*>(GetProcAddress(
       Data::bit_cast<HMODULE>(handle), Data::cast<const char>(terminated.get_view().get_data())));
   if (!address) {

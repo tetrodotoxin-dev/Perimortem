@@ -12,13 +12,12 @@
 #include "perimortem/core/writer/textual.hpp"
 
 namespace Perimortem::Core::Diagnostics {
-// Message builds and logs diagnostic text when the requested level is at or above the
-// thread's minimum and a sink is set. `write` calls the callback once with a writer
-// valid for that call. Put diagnostic-only work inside the callback so filtering skips it.
+// Message builds and logs diagnostic text when the requested level is at or above the thread's
+// minimum and a sink is set. `write` calls the callback once with a writer valid for that call. Put
+// diagnostic-only work inside the callback so filtering skips it.
 //
-// The caller sets the stack buffer capacity. A write that exceeds it logs a clipping
-// diagnostic at Error before submitting any text that fit. Fatal terminates even
-// when the thread has no sink.
+// The caller sets the stack buffer capacity. A write that exceeds it logs a clipping diagnostic at
+// Error before submitting any text that fit. Fatal terminates even when the thread has no sink.
 class Message {
  public:
   template <Count capacity, typename callback_type>

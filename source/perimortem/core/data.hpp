@@ -8,9 +8,9 @@
 #include "perimortem/core/data.h"
 
 namespace Perimortem::Core {
-// Data provides storage neutral operations over object representations. These
-// operations align locations, copy bytes, adapt byte order, or expose a
-// requested type without allocating or releasing caller storage.
+// Data provides storage neutral operations over object representations. These operations align
+// locations, copy bytes, adapt byte order, or expose a requested type without allocating or
+// releasing caller storage.
 class Data {
  public:
   enum class ByteOrder {
@@ -30,9 +30,8 @@ class Data {
     return size;
   }
 
-  // Rounds the provided offset up to the next multiple of the requested
-  // alignment. Alignment values 0 and 1 return the offset unchanged through a
-  // compile time branch.
+  // Rounds the provided offset up to the next multiple of the requested alignment. Alignment values
+  // 0 and 1 return the offset unchanged through a compile time branch.
   template <Count alignment_size>
   static constexpr auto align(Count offset) -> Count {
     if constexpr (alignment_size <= 1) {
@@ -41,10 +40,9 @@ class Data {
 
     constexpr Count alignment_filter = alignment_size - 1;
 
-    // Powers of two can align with a mask instead of division. Subtracting one
-    // leaves every lower bit set, so its intersection with the original value
-    // is zero only for a single set bit. The earlier branch handles zero and
-    // one before this test.
+    // Powers of two can align with a mask instead of division. Subtracting one leaves every lower
+    // bit set, so its intersection with the original value is zero only for a single set bit. The
+    // earlier branch handles zero and one before this test.
     if constexpr ((alignment_size & alignment_filter) == 0) {
       const auto required_alignment = (~offset + 1) & (alignment_filter);
       return offset + required_alignment;
@@ -54,23 +52,22 @@ class Data {
     }
   }
 
-  // Reinterprets caller storage without constructing `target_type`. The caller
-  // establishes the target lifetime and alignment before dereferencing.
+  // Reinterprets caller storage without constructing `target_type`. The caller establishes the
+  // target lifetime and alignment before dereferencing.
   template <typename target_type>
   static auto cast(const void* source) -> const target_type* {
     return reinterpret_cast<const target_type*>(source);
   }
 
-  // Reinterprets writable caller storage without constructing `target_type`.
-  // The caller establishes the target lifetime and alignment before use.
+  // Reinterprets writable caller storage without constructing `target_type`. The caller establishes
+  // the target lifetime and alignment before use.
   template <typename target_type>
   static auto cast(void* source) -> target_type* {
     return reinterpret_cast<target_type*>(source);
   }
 
-  // Downcasts a class pointer while preserving constant evaluation. The source
-  // type must be a base of the requested target, so this overload cannot
-  // reinterpret unrelated storage.
+  // Downcasts a class pointer while preserving constant evaluation. The source type must be a base
+  // of the requested target, so this overload cannot reinterpret unrelated storage.
   template <typename target_type, typename source_type>
     requires(__is_base_of(source_type, target_type))
   static constexpr auto cast(source_type* source) -> target_type* {
@@ -84,8 +81,8 @@ class Data {
         perimortem_data_copy(dest, src, U64(sizeof(storage_type))));
   }
 
-  // Copies `count` consecutive object representations. A zero count performs
-  // no memory access and returns `dest` unchanged.
+  // Copies `count` consecutive object representations. A zero count performs no memory access and
+  // returns `dest` unchanged.
   template <typename storage_type>
   static auto copy(U8* dest, const storage_type* src, Count count) -> storage_type* {
     if (count == 0) {
@@ -96,9 +93,9 @@ class Data {
         perimortem_data_copy(dest, src, U64(sizeof(storage_type)) * count));
   }
 
-  // Moves trivially copyable values between ranges that may overlap. Source
-  // bytes are preserved until copied, so shifting values cannot overwrite
-  // unread input. A zero count leaves both ranges untouched.
+  // Moves trivially copyable values between ranges that may overlap. Source bytes are preserved
+  // until copied, so shifting values cannot overwrite unread input. A zero count leaves both ranges
+  // untouched.
   template <typename storage_type>
     requires(__is_trivially_copyable(storage_type))
   static auto move(U8* dest, const storage_type* src, Count count) -> storage_type* {
@@ -122,15 +119,15 @@ class Data {
     perimortem_data_set(dest, value, count);
   }
 
-  // Returns an rvalue reference to `source`. Move construction or assignment
-  // can then transfer its state without creating an intermediate object.
+  // Returns an rvalue reference to `source`. Move construction or assignment can then transfer its
+  // state without creating an intermediate object.
   template <typename storage_type>
   static constexpr auto take(storage_type& source) -> storage_type&& {
     return static_cast<storage_type&&>(source);
   }
 
-  // Converts equal size values by copying their object representation without
-  // invoking a numeric or converting constructor.
+  // Converts equal size values by copying their object representation without invoking a numeric or
+  // converting constructor.
   template <typename target_type, typename source_type>
   static constexpr auto bit_cast(source_type source) -> target_type {
     static_assert(sizeof(target_type) == sizeof(source_type));
@@ -171,10 +168,10 @@ class Data {
     return value;
   }
 
-  // Reads a fixed width integer from packed bytes in a declared byte order. The
-  // runtime copy accepts every source alignment, while constant evaluation
-  // assembles the value through its unsigned representation. Signed results
-  // retain the exact two's complement bits authored by the stream.
+  // Reads a fixed width integer from packed bytes in a declared byte order. The runtime copy
+  // accepts every source alignment, while constant evaluation assembles the value through its
+  // unsigned representation. Signed results retain the exact two's complement bits authored by the
+  // stream.
   template <ByteOrder source, typename storage_type>
   static constexpr auto read(const U8* source_data) -> storage_type {
     static_assert(__is_integral(storage_type));
@@ -214,14 +211,13 @@ class Data {
     Data::copy(reinterpret_cast<U8*>(dest), &value);
   }
 
-  // Exchanges complete object representations while preserving both lifetimes
-  // at their original addresses. Each value must remain valid after receiving
-  // the other value's representation, and each destructor later releases the
-  // representation held at its address. Runtime performs the exchange through
-  // one aligned byte buffer and three byte copies.
+  // Exchanges complete object representations while preserving both lifetimes at their original
+  // addresses. Each value must remain valid after receiving the other value's representation, and
+  // each destructor later releases the representation held at its address. Runtime performs the
+  // exchange through one aligned byte buffer and three byte copies.
   //
-  // Constant evaluation expresses the same exchange through value assignment,
-  // which is the representation C++ exposes during compilation.
+  // Constant evaluation expresses the same exchange through value assignment, which is the
+  // representation C++ exposes during compilation.
   template <typename type>
   static constexpr auto swap(type& a, type& b) -> void {
     if !consteval {

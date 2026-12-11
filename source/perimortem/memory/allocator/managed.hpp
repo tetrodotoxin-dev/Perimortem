@@ -8,18 +8,17 @@
 #include "perimortem/memory/allocator/values.hpp"
 
 namespace Perimortem::Memory::Allocator {
-// Managed constructs values under one Arena lifetime. Earlier allocations and
-// their values remain accessible until the Arena resets or is destroyed.
+// Managed constructs values under one Arena lifetime. Earlier allocations and their values remain
+// accessible until the Arena resets or is destroyed.
 //
-// Removal and replacement never invoke individual destructors. Values cannot
-// depend on individual destructors to release separate allocations or handles.
-// Arena reset invalidates every pointer and reference together. Nested
-// Managed values are copied into this Arena when their source uses another.
+// Removal and replacement never invoke individual destructors. Values cannot depend on individual
+// destructors to release separate allocations or handles. Arena reset invalidates every pointer and
+// reference together. Nested Managed values are copied into this Arena when their source uses
+// another.
 class Managed : public Values {
  public:
-  // An Arena selects a shared lifetime rather than supplying stored values.
-  // Explicit construction prevents an Arena from silently becoming an
-  // allocator.
+  // An Arena selects a shared lifetime rather than supplying stored values. Explicit construction
+  // prevents an Arena from silently becoming an allocator.
   constexpr explicit Managed(Arena& arena) : arena(arena) {}
 
   template <typename type>
@@ -37,14 +36,14 @@ class Managed : public Values {
         Memory::Allocation<U8>(storage.get_data(), storage.get_size()));
   }
 
-  // Constructs values under this Arena, copying nested Managed storage when
-  // necessary so resetting the source Arena cannot invalidate the new value.
+  // Constructs values under this Arena, copying nested Managed storage when necessary so resetting
+  // the source Arena cannot invalidate the new value.
   template <typename type, typename factory_type>
   auto construct(type* destination, factory_type factory) -> type& {
     if constexpr (needs_materialization<type>()) {
-      // A composite value can contain members with destructors. Staging the
-      // complete value in the Arena avoids introducing individual destruction
-      // while its members are rebound to this Arena.
+      // A composite value can contain members with destructors. Staging the complete value in the
+      // Arena avoids introducing individual destruction while its members are rebound to this
+      // Arena.
       auto storage = allocate<type>(1);
       type& candidate = Values::construct(storage.get_data(), Core::Data::take(factory));
       const auto create_value = [this, &candidate] { return materialize(candidate); };
@@ -55,9 +54,9 @@ class Managed : public Values {
     }
   }
 
-  // Copies `source` into `destination` storage when possible so earlier Arena
-  // blocks keep their values after growth. A move only source stays alive in
-  // its moved from state until the Arena resets.
+  // Copies `source` into `destination` storage when possible so earlier Arena blocks keep their
+  // values after growth. A move only source stays alive in its moved from state until the Arena
+  // resets.
   template <typename type>
   static auto relocate(type* destination, type& source) -> void {
     Values::relocate<True>(destination, source);
@@ -74,8 +73,8 @@ class Managed : public Values {
     relocate(destination, source);
   }
 
-  // Stages the source in Arena storage before overwriting an aliased value.
-  // The staging value shares the Arena lifetime and needs no destructor.
+  // Stages the source in Arena storage before overwriting an aliased value. The staging value
+  // shares the Arena lifetime and needs no destructor.
   template <typename type, typename factory_type>
   auto replace(type* destination, factory_type factory) -> type& {
     auto storage = allocate<type>(1);
@@ -85,9 +84,9 @@ class Managed : public Values {
     return Values::construct(destination, create_value);
   }
 
-  // Reuses this Arena's values and copies values belonging to another Arena.
-  // Composite values can accept this allocator to apply the same rule to
-  // their members without exposing their layout to the allocator.
+  // Reuses this Arena's values and copies values belonging to another Arena. Composite values can
+  // accept this allocator to apply the same rule to their members without exposing their layout to
+  // the allocator.
   template <typename type>
   auto materialize(type& source) -> type {
     if constexpr (__is_constructible(type, Arena&, const type&) && requires {

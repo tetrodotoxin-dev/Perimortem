@@ -59,8 +59,8 @@ static Storage::Vector<Count, 1 << 9> count_512;
 static Storage::Vector<Count, 1 << 12> count_4k;
 static Storage::Vector<Count, 1 << 14> count_16k;
 
-// Random input keeps the benchmark on the general sorting path instead of
-// favoring an ordered or reverse ordered case.
+// Random input keeps the benchmark on the general sorting path instead of favoring an ordered or
+// reverse ordered case.
 template <typename count_array>
 static auto fill_random(count_array& target) -> void {
   Count* data = target.get_access().get_data();
@@ -122,11 +122,11 @@ static constexpr Count word_width = 12;
 static Storage::Bytes<keyword_seeds.get_size() * word_width * permute_count> generated_strings;
 static Storage::Vector<SortWord, keyword_seeds.get_size() * permute_count> word_pool;
 
-// Generates a larger batch of test words off of a set of source seed
-// words by appending "_xx" to each one and writing it into a buffer.
+// Generates a larger batch of test words off of a set of source seed words by appending "_xx" to
+// each one and writing it into a buffer.
 //
-// Stores state so it only runs the generation once regardless of how many
-// string sorting tests we have.
+// Stores state so it only runs the generation once regardless of how many string sorting tests we
+// have.
 static auto populate_words() -> void {
   static Bool populated = False;
   if (populated) {
@@ -154,8 +154,8 @@ static auto populate_words() -> void {
   populated = True;
 }
 
-// Random input keeps the benchmark on the general sorting path instead of
-// favoring an ordered or reverse ordered case.
+// Random input keeps the benchmark on the general sorting path instead of favoring an ordered or
+// reverse ordered case.
 template <typename word_array>
 static auto fill_words(word_array& target) -> void {
   // Randomly selects 4 Byte::View chunks to fill the array with.

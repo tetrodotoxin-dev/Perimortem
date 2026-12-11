@@ -24,9 +24,9 @@
 using namespace Perimortem::Core;
 using namespace Toolchain::Memory;
 
-// Diagnostics::Log uses Mutex to serialize shared sinks. A native mutex failure
-// cannot reenter Log without depending on the failed synchronization path, so
-// the primitive reports directly to stderr before terminating the process.
+// Diagnostics::Log uses Mutex to serialize shared sinks. A native mutex failure cannot reenter Log
+// without depending on the failed synchronization path, so the primitive reports directly to stderr
+// before terminating the process.
 [[noreturn]] static auto native_failure(const char* message) -> void {
   fputs(message, stderr);
   fputc('\n', stderr);
@@ -34,8 +34,8 @@ using namespace Toolchain::Memory;
   abort();
 }
 
-// NativeMutex owns the host primitive behind Mutex's fixed storage.
-// Its complete lifetime stays here so the SDK needs no host declarations.
+// NativeMutex owns the host primitive behind Mutex's fixed storage. Its complete lifetime stays
+// here so the SDK needs no host declarations.
 class NativeMutex {
  public:
   NativeMutex() {

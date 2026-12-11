@@ -14,9 +14,9 @@ static Harness CoreOption = {
   .name = "Core::Storage::Option",
 };
 
-// Presence is useful in conditions, but it cannot stand in for the selected
-// integer. Otherwise assigning an unread Option can quietly store one instead
-// of the value its caller meant to extract.
+// Presence is useful in conditions, but it cannot stand in for the selected integer. Otherwise
+// assigning an unread Option can quietly store one instead of the value its caller meant to
+// extract.
 static_assert(!__is_convertible_to(Storage::Option<U64>, U64));
 static_assert(!__is_convertible_to(Storage::Option<U64&>, U64));
 static_assert(requires(Storage::Option<U64> value) { value ? true : false; });

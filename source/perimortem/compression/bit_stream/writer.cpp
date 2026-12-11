@@ -6,12 +6,12 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::Compression;
 
-// Append complete bytes from the accumulator to the output buffer.
-// Leaves at most 7 bits (the partial final byte) in the accumulator.
+// Append complete bytes from the accumulator to the output buffer. Leaves at most 7 bits (the
+// partial final byte) in the accumulator.
 //
-// Numeric shifts keep the next stream byte in the accumulator's least
-// significant bits. Appending that byte directly establishes the RFC 1951 bit
-// order independently of the host's object representation.
+// Numeric shifts keep the next stream byte in the accumulator's least significant bits. Appending
+// that byte directly establishes the RFC 1951 bit order independently of the host's object
+// representation.
 auto BitStream::Writer::drain() -> void {
   if ((bits >> 3) > output.get_size() - cursor) [[unlikely]] {
     valid = False;
@@ -39,9 +39,8 @@ auto BitStream::Writer::write_bits(U32 value, Count length) -> void {
   }
 }
 
-// Huffman codes stored in the Huffman table are already bit reversed into
-// stream order so they slot directly into the accumulator without further
-// reversal.
+// Huffman codes stored in the Huffman table are already bit reversed into stream order so they slot
+// directly into the accumulator without further reversal.
 auto BitStream::Writer::write_code(U32 code, Count length) -> void {
   write_bits(code, length);
 }

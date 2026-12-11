@@ -6,20 +6,18 @@
 #include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Core::Synchronization {
-// Mutex serializes one critical section among threads in the same process.
-// Fixed opaque storage keeps host synchronization declarations out of the
-// public interface without requiring an allocation. Acquisition can block
-// until the current Lock ends. Recursive acquisition and fairness are not
-// promised. Destruction requires every Lock and concurrent attempt to have
-// ended.
+// Mutex serializes one critical section among threads in the same process. Fixed opaque storage
+// keeps host synchronization declarations out of the public interface without requiring an
+// allocation. Acquisition can block until the current Lock ends. Recursive acquisition and fairness
+// are not promised. Destruction requires every Lock and concurrent attempt to have ended.
 class Mutex {
  public:
-  // Lock acquires one Mutex for its complete lifetime. Leaving the enclosing
-  // scope releases the critical section on every control flow path.
+  // Lock acquires one Mutex for its complete lifetime. Leaving the enclosing scope releases the
+  // critical section on every control flow path.
   class Lock {
    public:
-    // Implicit conversion would hide lock acquisition at a call site.
-    // Construction must visibly mark where the serialized scope begins.
+    // Implicit conversion would hide lock acquisition at a call site. Construction must visibly
+    // mark where the serialized scope begins.
     explicit EXPORTED(PERIMORTEM) Lock(Mutex& mutex);
     EXPORTED(PERIMORTEM) ~Lock();
 

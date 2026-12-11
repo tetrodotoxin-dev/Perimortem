@@ -11,16 +11,15 @@
 #include "perimortem/core/view/matrix.hpp"
 
 namespace Perimortem::Core::Storage {
-// Matrix embeds one value for every coordinate in its compile time Size. Axis
-// zero is contiguous and each following axis advances by the product of the
-// preceding extents. The shape and value addresses never change, so views and
-// writable access remain valid for the Matrix lifetime without an allocation.
+// Matrix embeds one value for every coordinate in its compile time Size. Axis zero is contiguous
+// and each following axis advances by the product of the preceding extents. The shape and value
+// addresses never change, so views and writable access remain valid for the Matrix lifetime without
+// an allocation.
 //
-// Template extents are ordered by axis. Every extent must be greater than zero
-// and their product must fit in Count. Default construction value initializes
-// every position. Aggregate construction lists values with axis zero changing
-// first. Indexing returns None when a coordinate is negative or outside its
-// axis.
+// Template extents are ordered by axis. Every extent must be greater than zero and their product
+// must fit in Count. Default construction value initializes every position. Aggregate construction
+// lists values with axis zero changing first. Indexing returns None when a coordinate is negative
+// or outside its axis.
 template <typename type, U32... extents>
 class Matrix {
   static constexpr Count dimension_count = sizeof...(extents);
@@ -60,9 +59,8 @@ class Matrix {
 
   constexpr Matrix() {}
 
-  // Aggregate construction initializes the complete storage from one source.
-  // Call sites use an extra pair of braces, as in
-  // `Storage::Matrix<U8, 2, 2> values = {{1, 2, 3, 4}}`.
+  // Aggregate construction initializes the complete storage from one source. Call sites use an
+  // extra pair of braces, as in `Storage::Matrix<U8, 2, 2> values = {{1, 2, 3, 4}}`.
   constexpr Matrix(const Values& source) : values(source) {}
 
   constexpr operator View::Matrix<data_type, dimensions>() const { return get_view(); }

@@ -11,31 +11,27 @@
 #include "perimortem/memory/container/bucket.hpp"
 
 namespace Perimortem::Memory::Container {
-// Map provides unordered lookup of key value pairs. Its allocator supplies
-// storage and controls the lifetime of stored keys and values.
+// Map provides unordered lookup of key value pairs. Its allocator supplies storage and controls the
+// lifetime of stored keys and values.
 //
-// Each key must maintain the hash and equality characteristics it had when it
-// was inserted for the lifetime of the key value pair. Changing either
-// characteristic through external state is undefined behavior because lookup
-// follows the stored control hash.
+// Each key must maintain the hash and equality characteristics it had when it was inserted for the
+// lifetime of the key value pair. Changing either characteristic through external state is
+// undefined behavior because lookup follows the stored control hash.
 //
-// Every returned value reference continues to designate the same current value
-// until `ensure_capacity()`, `clear()`, `reset()`, `insert()`, `assign()`,
-// `remove()`, or `find_or_create()` is called.
-// Direct value mutation through a current reference is supported.
+// Every returned value reference continues to designate the same current value until
+// `ensure_capacity()`, `clear()`, `reset()`, `insert()`, `assign()`, `remove()`, or
+// `find_or_create()` is called. Direct value mutation through a current reference is supported.
 //
-// `get_capacity()` reports the total number of key value pairs the Map can
-// hold before crossing the maximum load. The 90% maximum load belongs to the
-// container capability, so every allocator derives the same internal bucket
-// count. Calling `ensure_capacity(get_capacity())` never reallocates. The high
-// control bit records occupancy, leaving 31 bits for a power of two bucket
-// index. A capacity requiring more than 2^31 buckets terminates instead of
-// wrapping that index. The first nonzero capacity request allocates 16 buckets
-// and later growth doubles the bucket count.
+// `get_capacity()` reports the total number of key value pairs the Map can hold before crossing the
+// maximum load. The 90% maximum load belongs to the container capability, so every allocator
+// derives the same internal bucket count. Calling `ensure_capacity(get_capacity())` never
+// reallocates. The high control bit records occupancy, leaving 31 bits for a power of two bucket
+// index. A capacity requiring more than 2^31 buckets terminates instead of wrapping that index. The
+// first nonzero capacity request allocates 16 buckets and later growth doubles the bucket count.
 //
-// The empty representation reserves no storage. Allocators supply aligned
-// allocate and deallocate operations together with construct, relocate, destroy
-// and replace for stored values. The container owns the table layout.
+// The empty representation reserves no storage. Allocators supply aligned allocate and deallocate
+// operations together with construct, relocate, destroy and replace for stored values. The
+// container owns the table layout.
 template <typename key_type, typename value_type, typename allocator_type>
 class Map : private allocator_type {
   static constexpr Count allocation_alignment =
@@ -67,9 +63,8 @@ class Map : private allocator_type {
     grow(requested_buckets);
   }
 
-  // Removes every current key value pair while retaining table capacity for
-  // reuse. `reset()` returns the Map to its empty representation when retained
-  // capacity is no longer useful.
+  // Removes every current key value pair while retaining table capacity for reuse. `reset()`
+  // returns the Map to its empty representation when retained capacity is no longer useful.
   auto clear() -> void {
     if (!hashes) {
       return;
@@ -87,13 +82,12 @@ class Map : private allocator_type {
     active_buckets = 0;
   }
 
-  // Returns the Map to its empty representation. The allocator decides when
-  // storage detached by this operation can be reclaimed.
+  // Returns the Map to its empty representation. The allocator decides when storage detached by
+  // this operation can be reclaimed.
   auto reset() -> void { reset_storage(); }
 
-  // Inserts a missing key by copying the supplied key and value. Lookup
-  // completes before either copy, so an existing key leaves both arguments and
-  // the Map unchanged and returns None.
+  // Inserts a missing key by copying the supplied key and value. Lookup completes before either
+  // copy, so an existing key leaves both arguments and the Map unchanged and returns None.
   auto insert(const key_type& key, const value_type& value) -> Core::Storage::Option<value_type&>
     requires(
         __is_constructible(key_type, const key_type&) &&
@@ -104,9 +98,8 @@ class Map : private allocator_type {
     return insert_if_missing(key, copy_pair);
   }
 
-  // Inserts a missing key by copying the key and moving the supplied value.
-  // Lookup completes before the move, so an existing key leaves the value
-  // unchanged and returns None.
+  // Inserts a missing key by copying the key and moving the supplied value. Lookup completes before
+  // the move, so an existing key leaves the value unchanged and returns None.
   auto insert(const key_type& key, value_type&& value) -> Core::Storage::Option<value_type&>
     requires(
         __is_constructible(key_type, const key_type&) &&
@@ -117,8 +110,8 @@ class Map : private allocator_type {
     return insert_if_missing(key, move_pair);
   }
 
-  // Copies a replacement value only when the key is already stored. A missing
-  // key leaves the Map and supplied value unchanged and returns None.
+  // Copies a replacement value only when the key is already stored. A missing key leaves the Map
+  // and supplied value unchanged and returns None.
   auto assign(const key_type& key, const value_type& value) -> Core::Storage::Option<value_type&>
     requires(__is_constructible(value_type, const value_type&))
   {
@@ -134,8 +127,8 @@ class Map : private allocator_type {
     return replace_value(buckets[bucket].value, value);
   }
 
-  // Moves a replacement value only when the key is already stored. A missing
-  // key leaves the Map and supplied value unchanged and returns None.
+  // Moves a replacement value only when the key is already stored. A missing key leaves the Map and
+  // supplied value unchanged and returns None.
   auto assign(const key_type& key, value_type&& value) -> Core::Storage::Option<value_type&>
     requires(__is_constructible(value_type, value_type &&))
   {
@@ -151,9 +144,9 @@ class Map : private allocator_type {
     return replace_value_by_move(buckets[bucket].value, value);
   }
 
-  // Returns the current value for `key`, or None when the Map does not contain
-  // that key. The returned reference follows the Map reference lifetime
-  // contract and permits direct value mutation.
+  // Returns the current value for `key`, or None when the Map does not contain that key. The
+  // returned reference follows the Map reference lifetime contract and permits direct value
+  // mutation.
   auto find(const key_type& key) -> Core::Storage::Option<value_type&> {
     const Count bucket = find_bucket(key, get_hash(key));
     if (bucket == Count(-1)) {
@@ -182,11 +175,10 @@ class Map : private allocator_type {
 
   auto contains(const key_type& key) const -> Bool { return bool(find(key)); }
 
-  // Visits every current key value pair in unspecified order. The visitor
-  // receives each key as `const key_type&` and each value as `value_type&`, so
-  // value mutation cannot invalidate the stored control hash. A structural Map
-  // operation ends the supplied references. If the visitor performs one, the
-  // remaining traversal may skip or revisit key value buckets in the resulting
+  // Visits every current key value pair in unspecified order. The visitor receives each key as
+  // `const key_type&` and each value as `value_type&`, so value mutation cannot invalidate the
+  // stored control hash. A structural Map operation ends the supplied references. If the visitor
+  // performs one, the remaining traversal may skip or revisit key value buckets in the resulting
   // table.
   template <typename visitor_type>
   auto visit(visitor_type visitor) -> void {
@@ -209,8 +201,8 @@ class Map : private allocator_type {
     }
   }
 
-  // Removal marks its bucket as a sentinel so later probes continue to keys
-  // displaced by the removed key. A missing key returns False.
+  // Removal marks its bucket as a sentinel so later probes continue to keys displaced by the
+  // removed key. A missing key returns False.
   auto remove(const key_type& key) -> Bool {
     Count bucket = find_bucket(key, get_hash(key));
     if (bucket == Count(-1)) {
@@ -228,8 +220,8 @@ class Map : private allocator_type {
     return True;
   }
 
-  // Returns the current value for `key`. When the key is missing, copies the
-  // key and default constructs its value before any required rehash.
+  // Returns the current value for `key`. When the key is missing, copies the key and default
+  // constructs its value before any required rehash.
   auto find_or_create(const key_type& key) -> value_type&
     requires(__is_constructible(key_type, const key_type&) && __is_constructible(value_type))
   {
@@ -251,8 +243,7 @@ class Map : private allocator_type {
     return buckets[bucket].value;
   }
 
-  // Performs lookup without inserting a missing key. None reports that the key
-  // is absent.
+  // Performs lookup without inserting a missing key. None reports that the key is absent.
   auto operator[](const key_type& key) -> Core::Storage::Option<value_type&> { return find(key); }
 
   auto operator[](const key_type& key) const -> Core::Storage::Option<const value_type&> {
@@ -268,8 +259,8 @@ class Map : private allocator_type {
  protected:
   constexpr Map() = default;
 
-  // Explicit construction keeps an allocator argument from silently creating
-  // an independent container with its own storage.
+  // Explicit construction keeps an allocator argument from silently creating an independent
+  // container with its own storage.
   constexpr explicit Map(allocator_type allocator) : allocator_type(Core::Data::take(allocator)) {}
 
   Map(const Map&) = delete;
@@ -341,16 +332,15 @@ class Map : private allocator_type {
   }
 
   constexpr auto requires_rehash() const -> Bool {
-    // Sentinels from removals count toward the load so missing key probes still
-    // reach an empty control. Rehashing recovers the space they occupy.
+    // Sentinels from removals count toward the load so missing key probes still reach an empty
+    // control. Rehashing recovers the space they occupy.
     return Count(active_buckets) * 10 > Count(bucket_count) * 9;
   }
 
-  // An insertion may rehash after publishing the new pair. Returning that
-  // pair's relocated bucket lets `insert` and `find_or_create` return its
-  // current value without probing for the key a second time. A same size rehash
-  // purges sentinels, while the bucket count grows only when the live pairs
-  // require more capacity.
+  // An insertion may rehash after publishing the new pair. Returning that pair's relocated bucket
+  // lets `insert` and `find_or_create` return its current value without probing for the key a
+  // second time. A same size rehash purges sentinels, while the bucket count grows only when the
+  // live pairs require more capacity.
   auto rehash_after_insert(Count inserted_bucket) -> Count {
     if (!requires_rehash()) {
       return inserted_bucket;
@@ -421,9 +411,9 @@ class Map : private allocator_type {
   auto relocate_bucket(
       Container::Bucket<key_type, value_type>* destination,
       Container::Bucket<key_type, value_type>& source) -> void {
-    // Byte copying begins the lifetime of a trivial bucket in raw table storage
-    // without adding constructor overhead to scalar rehashing. Nontrivial
-    // buckets delegate their lifetime transition to the allocator.
+    // Byte copying begins the lifetime of a trivial bucket in raw table storage without adding
+    // constructor overhead to scalar rehashing. Nontrivial buckets delegate their lifetime
+    // transition to the allocator.
     if constexpr (__is_trivially_copyable(Container::Bucket<key_type, value_type>)) {
       Core::Data::copy(Core::Data::cast<U8>(destination), &source);
     } else {
@@ -440,9 +430,9 @@ class Map : private allocator_type {
     Count bucket = compute_bucket_index(hash);
     Count first_sentinel = Count(-1);
 
-    // A sentinel can accept insertion, but lookup must continue in case the key
-    // appears later in the probe chain. A genuinely empty bucket terminates the
-    // search and returns the earliest reusable position.
+    // A sentinel can accept insertion, but lookup must continue in case the key appears later in
+    // the probe chain. A genuinely empty bucket terminates the search and returns the earliest
+    // reusable position.
     while (True) {
       const U32 stored_hash = hashes[bucket];
       if (stored_hash == 0) {
@@ -465,9 +455,9 @@ class Map : private allocator_type {
   }
 
   auto grow(U32 new_bucket_count, Count tracked_bucket = Count(-1)) -> Count {
-    // Contiguous control hashes reject most probes before loading a key or
-    // value. Sharing their allocation with the aligned buckets keeps table
-    // growth and release to one allocator operation each.
+    // Contiguous control hashes reject most probes before loading a key or value. Sharing their
+    // allocation with the aligned buckets keeps table growth and release to one allocator operation
+    // each.
     U32* old_hashes = hashes;
     Container::Bucket<key_type, value_type>* old_buckets = buckets;
     const U32 old_bucket_count = bucket_count;

@@ -8,8 +8,8 @@
 #include "perimortem/memory/allocator/values.hpp"
 
 namespace Perimortem::Memory::Allocator {
-// Heap constructs values in process heap storage and releases them
-// individually. Allocation and destruction may occur on different threads.
+// Heap constructs values in process heap storage and releases them individually. Allocation and
+// destruction may occur on different threads.
 class Heap : public Values {
  public:
   template <typename type, Count alignment = alignof(type)>
@@ -20,10 +20,10 @@ class Heap : public Values {
     return Alignment<alignment, Global::allocation_alignment>::template apply<type>(storage);
   }
 
-  // Destroys count current values and releases the complete allocation. The
-  // block must come from this allocator and cannot be accessed after return.
-  // A custom alignment must match the allocation request so release can
-  // recover the original address stored before the aligned values.
+  // Destroys count current values and releases the complete allocation. The block must come from
+  // this allocator and cannot be accessed after return. A custom alignment must match the
+  // allocation request so release can recover the original address stored before the aligned
+  // values.
   template <Count alignment = 0, typename type>
   static auto deallocate(Allocation<type> block, Count count = 0) -> void {
     constexpr Count required = alignment == 0 ? alignof(type) : alignment;

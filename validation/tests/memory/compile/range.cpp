@@ -8,8 +8,8 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 
-// A const observation must use the same allocation and extent as mutable
-// indexing without making Range mutable to read a value.
+// A const observation must use the same allocation and extent as mutable indexing without making
+// Range mutable to read a value.
 static consteval auto observe_range() -> bool {
   Compile::Range<S32> source(2);
   source[1] = 42;
@@ -45,9 +45,8 @@ static_assert(
 
     "Range copies and self assignment preserve the selected values");
 
-// Position tables retain pointers into their Range. Moving it must preserve
-// those pointers, and replacing it with an empty Range must release the former
-// allocation.
+// Position tables retain pointers into their Range. Moving it must preserve those pointers, and
+// replacing it with an empty Range must release the former allocation.
 static consteval auto move_range() -> bool {
   Compile::Range<Compile::Object<S32>> source(2);
   source.get_access().get_data()[1] = Compile::Object<S32>(42);
