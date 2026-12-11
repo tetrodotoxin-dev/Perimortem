@@ -36,7 +36,7 @@ using namespace Perimortem::Core;
 using namespace Perimortem::Serialization;
 using namespace Perimortem::System;
 
-static auto log_failure(
+[[gnu::cold]] static auto log_failure(
     Filesystem::View::Path path,
     Perimortem::Core::View::Bytes stage,
     Perimortem::Core::View::Bytes detail_kind = Perimortem::Core::View::Bytes(),
