@@ -5,8 +5,7 @@
 
 #include "toolchain/validation/test.hpp"
 
-#include "perimortem/core/data.hpp"
-#include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/core/view/bytes.hpp"
 #include "perimortem/memory/managed/bytes.hpp"
 #include "perimortem/system/filesystem/entry.hpp"
 #include "perimortem/system/filesystem/path.hpp"
@@ -39,7 +38,10 @@ static Harness SystemProcessLibrary = {
 #ifndef TOOLCHAIN_WASM
 
 VALIDATION_TEST(SystemProcessLibrary, missing_library) {
-  const auto unexpected = [&](Process::Library&) { EXPECT(False); };
+  const auto unexpected = [&](Process::Library& library) {
+    EXPECT(library.close());
+    EXPECT(False);
+  };
 
   const auto failed = [&](const Thread::Bytes& error) { EXPECT_NOT(error.is_empty()); };
 
@@ -56,30 +58,19 @@ VALIDATION_TEST(SystemProcessLibrary, missing_library) {
 
 #endif
 
-VALIDATION_TEST(SystemProcessLibrary, symbol_and_move_lifetime) {
+VALIDATION_TEST(SystemProcessLibrary, close) {
 
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
-  const auto inspect = [&](Process::Library& library) {
-    Process::Library moved(Data::take(library));
-    const auto found = [&](void* address) { EXPECT(address); };
+  const auto found = [&](void* address) { EXPECT(address); };
 
-    const auto failed = [&](const Thread::Bytes&) { EXPECT(False); };
+  const auto unexpected = [&](void*) { EXPECT(False); };
 
-    moved.symbol(host_symbol).visit(found, failed);
-
-    const auto unexpected = [&](void*) { EXPECT(False); };
-
-    const auto empty = [&](const Thread::Bytes& error) {
-      EXPECT_EQ(error.get_view(), "Library has no module handle."_view);
-    };
-
-    library.symbol(host_symbol).visit(unexpected, empty);
-
-    const auto missing = [&](const Thread::Bytes& error) { EXPECT_NOT(error.is_empty()); };
-
-    moved.symbol("perimortem_validation_missing_symbol"_view).visit(unexpected, missing);
+  const auto closed = [&](const Thread::Bytes& error) {
+    EXPECT_EQ(error.get_view(), "Library has no module handle."_view);
   };
+
+  const auto missing = [&](const Thread::Bytes& error) { EXPECT_NOT(error.is_empty()); };
 
   const auto failed = [&](const Thread::Bytes&) { EXPECT(False); };
 
@@ -92,7 +83,28 @@ VALIDATION_TEST(SystemProcessLibrary, symbol_and_move_lifetime) {
       SKIP("The host library fixture is unavailable."_view);
     }
 
-    Process::Library::open(path.get_view()).visit(inspect, failed);
+    const auto first = [&](Process::Library& library) {
+      const auto copy = library;
+      copy.symbol(host_symbol).visit(found, failed);
+
+      const auto second = [&](Process::Library& other) {
+        EXPECT(library.close());
+        EXPECT(library.close());
+        library.symbol(host_symbol).visit(unexpected, closed);
+        other.symbol(host_symbol).visit(found, failed);
+        other.symbol("perimortem_validation_missing_symbol"_view).visit(unexpected, missing);
+        EXPECT(other.close());
+      };
+
+      const auto failed_to_open = [&](const Thread::Bytes&) {
+        EXPECT(library.close());
+        EXPECT(False);
+      };
+
+      Process::Library::open(path.get_view()).visit(second, failed_to_open);
+    };
+
+    Process::Library::open(path.get_view()).visit(first, failed);
   };
 
   const auto invalid = [&] { EXPECT(False); };
