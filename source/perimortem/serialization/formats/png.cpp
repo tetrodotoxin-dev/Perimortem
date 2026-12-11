@@ -3,11 +3,14 @@
 
 #include "perimortem/serialization/formats/png.hpp"
 
+#include "toolchain/compile/source_location.hpp"
+
 #include "perimortem/compression/deflate.hpp"
 #include "perimortem/core/algorithm/search.hpp"
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/diagnostics/message.hpp"
+#include "perimortem/core/diagnostics/source.hpp"
 #include "perimortem/core/math/scalar.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/vector.hpp"
@@ -159,11 +162,78 @@ constexpr auto calculate_crc32(View::Bytes data) -> U32 {
   return running_crc ^ 0xFFFFFFFF;
 }
 
+enum class DecodeFailure : U8 {
+  TruncatedChunk,
+  ChunkOverrun,
+  UnknownFilter,
+  ShortScanlines,
+  InvalidPaletteIndex,
+  UnsupportedDepth,
+  UnsupportedColor,
+};
+
+// Keep the message buffer in a separate stack frame so successful chunk reads
+// and scanline reconstruction do not reserve space for error text.
+[[gnu::cold, clang::noinline]] static auto log_decode_failure(
+    DecodeFailure failure,
+    Count value,
+    Count extent = 0,
+    Count position = 0,
+    Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
+    -> void {
+  Diagnostics::Message<128> message(Diagnostics::Log::Level::Error, Diagnostics::Source(location));
+  switch (failure) {
+  case DecodeFailure::TruncatedChunk:
+    message << "Png: Chunk at offset "_view << S64(value) << " truncated before header end"_view;
+    break;
+  case DecodeFailure::ChunkOverrun:
+    message << "Png: Chunk at offset "_view << S64(value) << " with length "_view << S64(extent)
+            << " extends past end of stream"_view;
+    break;
+  case DecodeFailure::UnknownFilter:
+    message << "Png: Unknown filter type "_view << value;
+    break;
+  case DecodeFailure::ShortScanlines:
+    message << "Png: Decompressed size "_view << value << " is smaller than required "_view
+            << extent << " bytes for this image"_view;
+    break;
+  case DecodeFailure::InvalidPaletteIndex:
+    message << "Png: Palette index "_view << value << " at pixel "_view << S64(position)
+            << " exceeds palette size "_view << S64(extent);
+    break;
+  case DecodeFailure::UnsupportedDepth:
+    message << "Png: Unsupported bit depth "_view << value << " (only 8 bit is supported)"_view;
+    break;
+  case DecodeFailure::UnsupportedColor:
+    message << "Png: Unsupported color type "_view << value;
+    break;
+  }
+}
+
+[[gnu::cold, clang::noinline]] static auto log_unexpected_header(
+    View::Bytes tag,
+    Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
+    -> void {
+  Diagnostics::Message<96> message(Diagnostics::Log::Level::Error, Diagnostics::Source(location));
+  message << "Png: First chunk must be \"IHDR\". header="_view << tag;
+}
+
+#ifndef NDEBUG
+
+[[gnu::cold, clang::noinline]] static auto log_checksum_mismatch(
+    View::Bytes tag,
+    Count offset,
+    Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
+    -> void {
+  Diagnostics::Message<96> message(Diagnostics::Log::Level::Error, Diagnostics::Source(location));
+  message << "Png: CRC-32 mismatch for chunk '"_view << tag << "' at offset "_view << S64(offset);
+}
+
+#endif
+
 constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
   if (offset + chunk_metadata_size > source.get_size()) [[unlikely]] {
-    Diagnostics::Message<96> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Png: Chunk at offset "_view << S64(offset)
-                  << " truncated before header end"_view;
+    log_decode_failure(DecodeFailure::TruncatedChunk, offset);
     return Chunk();
   }
 
@@ -171,9 +241,7 @@ constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
   Data::copy(Data::cast<U8>(&length), source.get_data() + offset, sizeof(length));
   length = Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(length);
   if (offset + chunk_metadata_size + length > source.get_size()) [[unlikely]] {
-    Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Png: Chunk at offset "_view << S64(offset) << " with length "_view
-                  << S64(length) << " extends past end of stream"_view;
+    log_decode_failure(DecodeFailure::ChunkOverrun, offset, length);
     return Chunk();
   }
 
@@ -194,9 +262,7 @@ constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
 
   U32 actual_crc = calculate_crc32(source.slice(offset + 4, 4 + length));
   if (stored_crc != actual_crc) [[unlikely]] {
-    Diagnostics::Message<96> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Png: CRC-32 mismatch for chunk '"_view << type.get_view()
-                  << "' at offset "_view << S64(offset);
+    log_checksum_mismatch(type.get_view(), offset);
     return Chunk();
   }
 
@@ -525,11 +591,9 @@ auto reconstruct_row(
 
     break;
 
-  default: {
-    Diagnostics::Message<64> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Png: Unknown filter type "_view << U32(filter_type);
+  default:
+    log_decode_failure(DecodeFailure::UnknownFilter, U32(filter_type));
     return False;
-  }
   }
 
   return True;
@@ -546,10 +610,7 @@ constexpr auto reconstruct_filter(
   const auto filtered_row_data = filtered_rows.get_data();
   auto output_pixels = output.get_data();
   if (filtered_rows.get_size() < row_bytes * height) [[unlikely]] {
-    Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Png: Decompressed size "_view << filtered_rows.get_size()
-                  << " is smaller than required "_view << (row_bytes * height)
-                  << " bytes for this image"_view;
+    log_decode_failure(DecodeFailure::ShortScanlines, filtered_rows.get_size(), row_bytes * height);
     return False;
   }
 
@@ -616,10 +677,8 @@ constexpr auto convert_to_pixels(
       // Each indexed color consumes three PLTE bytes. Reject an index whose RGB
       // triple is not completely present.
       if (palette_offset + 3 > palette.get_size()) [[unlikely]] {
-        Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-        error_message << "Png: Palette index "_view << U32(palette_index) << " at pixel "_view
-                      << S64(pixel_index) << " exceeds palette size "_view
-                      << S64(palette.get_size() / 3);
+        log_decode_failure(
+            DecodeFailure::InvalidPaletteIndex, palette_index, palette.get_size() / 3, pixel_index);
         return False;
       }
 
@@ -657,8 +716,7 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
   constexpr auto header_tag = "IHDR"_view;
   auto chunk_tag = source.slice(png_signature.get_size() + sizeof(U32), header_tag.get_size());
   if (chunk_tag != "IHDR"_view) [[unlikely]] {
-    Diagnostics::Message<96> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Png: First chunk must be \"IHDR\". header="_view << chunk_tag;
+    log_unexpected_header(chunk_tag);
     return ImageInfo();
   }
 
@@ -673,16 +731,13 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
   // Rgba8 output supports only 8 bit samples. Other PNG depths require separate
   // unpacking and scaling before conversion.
   if (image_info.get_bit_depth() != Formats::Rgba8::get_bit_depth()) [[unlikely]] {
-    Diagnostics::Message<96> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Png: Unsupported bit depth "_view << U32(image_info.get_bit_depth())
-                  << " (only 8 bit is supported)"_view;
+    log_decode_failure(DecodeFailure::UnsupportedDepth, image_info.get_bit_depth());
     return ImageInfo();
   }
 
   const ColorType color_type = image_info.get_color_type();
   if (number_of_color_channels(color_type) == 0) [[unlikely]] {
-    Diagnostics::Message<96> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Png: Unsupported color type "_view << U32(color_type);
+    log_decode_failure(DecodeFailure::UnsupportedColor, U32(color_type));
     return ImageInfo();
   }
 
