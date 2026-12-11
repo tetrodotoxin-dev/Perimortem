@@ -5,11 +5,14 @@
 
 #ifdef TOOLCHAIN_WINDOWS
 
+#include <errhandlingapi.h>
 #include <fileapi.h>
 #include <sdkddkver.h>
+#include <winerror.h>
 
 #elifdef TOOLCHAIN_LINUX
 
+#include <errno.h>
 #include <sys/stat.h>
 
 #endif
@@ -17,7 +20,7 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
 
-auto Filesystem::Entry::inspect(View::Path path) -> Entry {
+auto Filesystem::Entry::inspect(View::Path path) -> Storage::Result<Entry, Failure> {
 
 #ifdef TOOLCHAIN_WINDOWS
 
@@ -25,8 +28,11 @@ auto Filesystem::Entry::inspect(View::Path path) -> Entry {
   WIN32_FILE_ATTRIBUTE_DATA status;
   const Bool inspected = GetFileAttributesExA(
       Data::cast<const char>(native.get_data()), GetFileExInfoStandard, &status);
-  if (!inspected) {
-    return {};
+  if (!inspected) [[unlikely]] {
+    const U32 error = GetLastError();
+    const Bool missing = error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
+    const auto reason = missing ? Failure::Reason::Missing : Failure::Reason::HostError;
+    return Failure(reason, error);
   }
 
   const auto attributes = status.dwFileAttributes;
@@ -46,8 +52,11 @@ auto Filesystem::Entry::inspect(View::Path path) -> Entry {
   const auto native = path.get_native().get_view();
   struct stat status;
   const S32 inspected = lstat(Data::cast<const char>(native.get_data()), &status);
-  if (inspected != 0) {
-    return {};
+  if (inspected != 0) [[unlikely]] {
+    const S32 error = errno;
+    const Bool missing = error == ENOENT || error == ENOTDIR;
+    const auto reason = missing ? Failure::Reason::Missing : Failure::Reason::HostError;
+    return Failure(reason, U32(error));
   }
 
   const Kind kind = S_ISLNK(status.st_mode)   ? Kind::Link
@@ -59,7 +68,7 @@ auto Filesystem::Entry::inspect(View::Path path) -> Entry {
 
 #else
 
-  return {};
+  return Failure(Failure::Reason::UnsupportedHost, 0);
 
 #endif
 }

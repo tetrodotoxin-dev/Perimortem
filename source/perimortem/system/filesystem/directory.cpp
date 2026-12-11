@@ -99,11 +99,13 @@ auto Filesystem::Directory::open_or_create(View::Path path) -> Bool {
     return created;
   }
 
-  if (Entry::inspect(path).get_kind() != Entry::Kind::Directory) {
-    return False;
-  }
+  const auto is_directory = [](const Entry& observed) -> Bool {
+    return observed.get_kind() == Entry::Kind::Directory;
+  };
 
-  return True;
+  const auto failed = [](Entry::Failure) { return False; };
+
+  return Entry::inspect(path).visit(is_directory, failed);
 }
 
 auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callback) -> Bool {
@@ -317,20 +319,19 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
     // `readdir` does not supply byte size or a reliable kind on every
     // filesystem. Observe without following the final link. Deletion between
     // these calls can be skipped without failing the directory.
-    const auto observed = Entry::inspect(child);
-    if (observed.get_kind() == Entry::Kind::Unknown) [[unlikely]] {
-      const S32 error = errno;
-      if (error == ENOENT || error == ENOTDIR) {
-        child.detach(1);
-        continue;
+    const auto visit = [&](const Entry& observed) { return callback.invoke(child, observed); };
+
+    const auto failed = [&](Entry::Failure failure) {
+      if (failure.reason == Entry::Failure::Reason::Missing) {
+        return True;
       }
 
-      log_failure(child, "inspect"_view, "errno"_view, error);
+      log_failure(child, "inspect"_view, "errno"_view, failure.native_code);
       succeeded = False;
-      break;
-    }
+      return False;
+    };
 
-    const Bool continued = callback.invoke(child, observed);
+    const Bool continued = Entry::inspect(child).visit(visit, failed);
     child.detach(1);
     if (!continued) {
       break;

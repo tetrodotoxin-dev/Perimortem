@@ -13,6 +13,7 @@
 
 #elifdef TOOLCHAIN_LINUX
 
+#include <errno.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -79,21 +80,27 @@ VALIDATION_TEST(SystemDirectory, tree) {
       ASSERT(Filesystem::File::write({}, file));
     }
 
-    const auto root_entry = Filesystem::Entry::inspect(directory);
-    EXPECT_EQ(root_entry.get_kind(), Filesystem::Entry::Kind::Directory);
-
 #ifdef TOOLCHAIN_WINDOWS
 
-    EXPECT_EQ(root_entry.get_size(), Count(0));
+    const Count expected_size = 0;
 
 #else
 
     struct stat native_entry;
     const auto native = directory.get_view().get_native().get_view();
     ASSERT_EQ(lstat(Data::cast<const char>(native.get_data()), &native_entry), 0);
-    EXPECT_EQ(root_entry.get_size(), Count(native_entry.st_size));
+    const Count expected_size = Count(native_entry.st_size);
 
 #endif
+
+    const auto inspect_root = [&](const Filesystem::Entry& entry) {
+      EXPECT_EQ(entry.get_kind(), Filesystem::Entry::Kind::Directory);
+      EXPECT_EQ(entry.get_size(), expected_size);
+    };
+
+    const auto rejected = [&](Filesystem::Entry::Failure) { EXPECT(False); };
+
+    Filesystem::Entry::inspect(directory).visit(inspect_root, rejected);
 
     Global::Set<Global::Bytes> observed;
     Count branches = 0;
@@ -333,7 +340,13 @@ VALIDATION_TEST(SystemDirectory, links) {
       SKIP("The temporary filesystem cannot create symbolic links."_view);
     }
 
-    EXPECT_EQ(Filesystem::Entry::inspect(link).get_kind(), Filesystem::Entry::Kind::Link);
+    const auto inspect_link = [&](const Filesystem::Entry& entry) {
+      EXPECT_EQ(entry.get_kind(), Filesystem::Entry::Kind::Link);
+    };
+
+    const auto rejected = [&](Filesystem::Entry::Failure) { EXPECT(False); };
+
+    Filesystem::Entry::inspect(link).visit(inspect_link, rejected);
 
     const auto inspect = [&](const Global::Bytes& bytes) {
       EXPECT_EQ(bytes.get_view(), "target"_view);
@@ -343,7 +356,11 @@ VALIDATION_TEST(SystemDirectory, links) {
 
     Filesystem::File::read(link).visit(inspect, missing);
     EXPECT(Filesystem::File::remove(link));
-    EXPECT_EQ(Filesystem::Entry::inspect(source).get_kind(), Filesystem::Entry::Kind::File);
+    const auto inspect_source = [&](const Filesystem::Entry& entry) {
+      EXPECT_EQ(entry.get_kind(), Filesystem::Entry::Kind::File);
+    };
+
+    Filesystem::Entry::inspect(source).visit(inspect_source, rejected);
 
     auto target = directory;
     ASSERT(target.append("target"_view));
@@ -360,6 +377,23 @@ VALIDATION_TEST(SystemDirectory, links) {
 
     EXPECT(Filesystem::Directory::enumerate(link, visit_target));
     EXPECT_NOT(Filesystem::Directory::open_or_create(link));
+
+    auto cycle = directory;
+    ASSERT(cycle.append("cycle"_view));
+    const auto cycle_native = cycle.get_view().get_native().get_view();
+    ASSERT_EQ(symlink("cycle", Data::cast<const char>(cycle_native.get_data())), 0);
+    ASSERT(cycle.append("child"_view));
+
+    const auto unexpected = [&](const Filesystem::Entry&) { EXPECT(False); };
+
+    const auto failed = [&](Filesystem::Entry::Failure failure) {
+      EXPECT_EQ(failure.reason, Filesystem::Entry::Failure::Reason::HostError);
+      EXPECT_EQ(failure.native_code, U32(ELOOP));
+    };
+
+    Filesystem::Entry::inspect(cycle).visit(unexpected, failed);
+    cycle.detach(1);
+    EXPECT(Filesystem::File::remove(cycle));
 
     Count links = 0;
     const auto observe = [&](Filesystem::View::Path, const Filesystem::Entry& entry) -> Bool {

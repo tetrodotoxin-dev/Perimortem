@@ -84,7 +84,11 @@ VALIDATION_TEST(SystemProcessLibrary, symbol_and_move_lifetime) {
   const auto failed = [&](const Thread::Bytes&) { EXPECT(False); };
 
   const auto open = [&](const Filesystem::Path<Managed::Bytes>& path) {
-    if (Filesystem::Entry::inspect(path).get_kind() == Filesystem::Entry::Kind::Unknown) {
+    const auto available = [](const Filesystem::Entry&) { return True; };
+
+    const auto unavailable = [](Filesystem::Entry::Failure) { return False; };
+
+    if (!Filesystem::Entry::inspect(path).visit(available, unavailable)) {
       SKIP("The host library fixture is unavailable."_view);
     }
 

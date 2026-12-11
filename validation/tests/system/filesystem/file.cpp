@@ -12,9 +12,11 @@
 #include <fileapi.h>
 #include <handleapi.h>
 #include <ioapiset.h>
+#include <winerror.h>
 
 #elifdef TOOLCHAIN_LINUX
 
+#include <errno.h>
 #include <unistd.h>
 
 #endif
@@ -53,6 +55,41 @@ static auto expect_contents(
   observed.visit(inspect, missing);
 }
 
+static auto expect_entry(
+    Filesystem::View::Path path,
+    Filesystem::Entry::Kind kind,
+    Count size,
+    Test::TestResult& result) -> void {
+  const auto inspect = [&](const Filesystem::Entry& entry) {
+    EXPECT_EQ(entry.get_kind(), kind);
+    EXPECT_EQ(entry.get_size(), size);
+  };
+
+  const auto failed = [&](Filesystem::Entry::Failure) { EXPECT(False); };
+
+  Filesystem::Entry::inspect(path).visit(inspect, failed);
+}
+
+static auto expect_missing(Filesystem::View::Path path, Test::TestResult& result) -> void {
+  const auto inspect = [&](const Filesystem::Entry&) { EXPECT(False); };
+
+  const auto failed = [&](Filesystem::Entry::Failure failure) {
+    EXPECT_EQ(failure.reason, Filesystem::Entry::Failure::Reason::Missing);
+
+#ifdef TOOLCHAIN_WINDOWS
+
+    EXPECT_EQ(failure.native_code, U32(ERROR_FILE_NOT_FOUND));
+
+#else
+
+    EXPECT_EQ(failure.native_code, U32(ENOENT));
+
+#endif
+  };
+
+  Filesystem::Entry::inspect(path).visit(inspect, failed);
+}
+
 // Native stdio checks File::write without relying on File::read.
 static auto expect_native(
     Filesystem::View::Path path,
@@ -84,9 +121,7 @@ VALIDATION_TEST(SystemFile, lifecycle) {
 
     expect_contents(Filesystem::File::read(arena, source), contents, result);
 
-    const auto metadata = Filesystem::Entry::inspect(source);
-    EXPECT_EQ(metadata.get_kind(), Filesystem::Entry::Kind::File);
-    EXPECT_EQ(metadata.get_size(), contents.get_size());
+    expect_entry(source, Filesystem::Entry::Kind::File, contents.get_size(), result);
 
     ASSERT(Filesystem::File::write("previous"_view, destination));
     ASSERT(Filesystem::File::copy(source, destination));
@@ -97,12 +132,12 @@ VALIDATION_TEST(SystemFile, lifecycle) {
     ASSERT(Filesystem::File::write({}, source));
     expect_contents(Filesystem::File::read(source), {}, result);
     expect_contents(Filesystem::File::read(arena, source), {}, result);
-    EXPECT_EQ(Filesystem::Entry::inspect(source).get_size(), Count(0));
+    expect_entry(source, Filesystem::Entry::Kind::File, 0, result);
     ASSERT(Filesystem::File::copy(source, destination));
     expect_native(destination, {}, result);
     EXPECT(Filesystem::File::remove(source));
     EXPECT_NOT(Filesystem::File::remove(source));
-    EXPECT_EQ(Filesystem::Entry::inspect(source).get_kind(), Filesystem::Entry::Kind::Unknown);
+    expect_missing(source, result);
   };
 
   with_directory(exercise, result);
@@ -133,7 +168,7 @@ VALIDATION_TEST(SystemFile, failures) {
     auto nested = absent;
     ASSERT(nested.append("child.txt"_view));
     EXPECT_NOT(Filesystem::File::write(contents, nested));
-    EXPECT_EQ(Filesystem::Entry::inspect(absent).get_kind(), Filesystem::Entry::Kind::Unknown);
+    expect_missing(absent, result);
   };
 
   with_directory(exercise, result);
@@ -173,7 +208,7 @@ VALIDATION_TEST(SystemFile, long_paths) {
 
     Allocator::Arena arena;
     expect_contents(Filesystem::File::read(arena, file), contents, result);
-    EXPECT_EQ(Filesystem::Entry::inspect(file).get_size(), contents.get_size());
+    expect_entry(file, Filesystem::Entry::Kind::File, contents.get_size(), result);
 
     Count seen = 0;
     Bool matches = True;
@@ -273,7 +308,11 @@ VALIDATION_TEST(SystemFile, arena_limit) {
 
 VALIDATION_TEST(SystemFile, full) {
   const auto exercise = [&](const Filesystem::Path<>& path) {
-    if (Filesystem::Entry::inspect(path).get_kind() == Filesystem::Entry::Kind::Unknown) {
+    const auto available = [](const Filesystem::Entry&) { return True; };
+
+    const auto unavailable = [](Filesystem::Entry::Failure) { return False; };
+
+    if (!Filesystem::Entry::inspect(path).visit(available, unavailable)) {
       SKIP("The host does not provide /dev/full."_view);
     }
 
