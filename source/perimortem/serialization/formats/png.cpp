@@ -524,14 +524,15 @@ constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image) -
 //
 // Raw pointers keep bounds work outside this decoder hot loop. The caller
 // validates the complete filtered and output extents before entering it.
-template <Bool first_row>
+template <Bool first_row, Count pixel_size>
 auto reconstruct_row(
     FilterType filter_type,
     const U8* filtered_row,
     U8* output_row,
     const U8* previous_row,
     Count stride,
-    Count bytes_per_pixel) -> Bool {
+    Count source_pixel_size) -> Bool {
+  const Count bytes_per_pixel = pixel_size == 0 ? source_pixel_size : pixel_size;
   switch (filter_type) {
   case FilterType::None:
     Data::copy(output_row, filtered_row, stride);
@@ -609,6 +610,7 @@ auto reconstruct_row(
   return True;
 }
 
+template <Count pixel_size = 0>
 constexpr auto reconstruct_filter(
     View::Bytes filtered_rows,
     Count width,
@@ -622,7 +624,7 @@ constexpr auto reconstruct_filter(
 
   // The first row specialization never reads its null `previous_row` argument.
   FilterType filter_type = FilterType(filtered_row_data[0]);
-  if (!reconstruct_row<True>(
+  if (!reconstruct_row<True, pixel_size>(
           filter_type, filtered_row_data + 1, output_pixels, nullptr, stride, bytes_per_pixel))
       [[unlikely]] {
     return False;
@@ -635,7 +637,7 @@ constexpr auto reconstruct_filter(
     const U8* filtered_row = filtered_row_data + row * row_bytes + 1;
     U8* output_row = output_pixels + row * stride;
     const U8* previous_row = output_row - stride;
-    if (!reconstruct_row<False>(
+    if (!reconstruct_row<False, pixel_size>(
             filter_type, filtered_row, output_row, previous_row, stride, bytes_per_pixel))
         [[unlikely]] {
       return False;
@@ -821,10 +823,12 @@ constexpr auto process_data(const ImageInfo info, View::Bytes source, View::Byte
   Thread::Vector<Formats::Rgba8> pixels;
 
   // PNG RGBA samples match the four byte Rgba8 layout, so reconstruction can
-  // write final pixel storage without an intermediate conversion buffer.
+  // write final pixel storage without an intermediate conversion buffer. A
+  // fixed pixel width lets the compiler schedule the four channel recurrences
+  // independently for filters such as Average and Paeth.
   if (info.get_color_type() == ColorType::Rgba) {
     pixels.resize(pixel_count);
-    if (!reconstruct_filter(
+    if (!reconstruct_filter<sizeof(Formats::Rgba8)>(
             filtered_rows, info.get_width(), info.get_height(), bytes_per_pixel,
             Access::Bytes(
                 Data::cast<U8>(pixels.get_access().get_data())[0],
