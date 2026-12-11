@@ -4,8 +4,10 @@
 #include "toolchain/validation/test.hpp"
 
 #include "perimortem/compression/deflate.hpp"
+#include "perimortem/compression/inflation.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;
@@ -157,25 +159,28 @@ static constexpr Storage::Bytes<10> overcommitted_meta_codes = {{
   0x01,
 }};
 
-static auto select_inflated(Storage::Option<Thread::Bytes> inflated, Thread::Bytes& output)
-    -> Bool {
-  Bool selected = False;
-  const auto select_output = [&](Thread::Bytes& value) {
-    selected = True;
-    output = Data::take(value);
-  };
+static auto bytes_written(Storage::Option<Count> outcome) -> Count {
+  const auto select_count = [](Count count) { return count; };
 
-  const auto reject_output = [] {};
+  const auto reject = [] { return Count(-1); };
 
-  inflated.visit(select_output, reject_output);
-  return selected;
+  return outcome.visit(select_count, reject);
+}
+
+static auto compress(View::Bytes source, Access::Bytes output, Deflate::Level level)
+    -> View::Bytes {
+  const auto count = bytes_written(Deflate::deflate(source, output, level));
+  if (count == Count(-1)) {
+    return View::Bytes();
+  }
+
+  return output.get_view().slice(0, count);
 }
 
 VALIDATION_TEST(CompressionTests, dynamic_huffman) {
-  Thread::Bytes out;
-  ASSERT(select_inflated(Deflate::inflate(hello_compressed), out));
+  Storage::Bytes<hello_raw.get_size()> out;
+  ASSERT_EQ(bytes_written(Inflation::inflate(hello_compressed, out.get_access())), out.get_size());
 
-  ASSERT_EQ(out.get_size(), hello_raw.get_size());
   EXPECT_HEX(out.get_view(), hello_raw.get_view());
 }
 
@@ -185,29 +190,24 @@ VALIDATION_TEST(CompressionTests, unaligned_input) {
       storage.get_access().get_data() + 1, hello_compressed.get_view().get_data(),
       hello_compressed.get_size());
 
-  Thread::Bytes out;
-  ASSERT(select_inflated(
-      Deflate::inflate(
-          View::Bytes(storage.get_access().get_data()[1], hello_compressed.get_size())),
-      out));
+  Storage::Bytes<hello_raw.get_size()> out;
+  const View::Bytes source(storage.get_access().get_data()[1], hello_compressed.get_size());
+  ASSERT_EQ(bytes_written(Inflation::inflate(source, out.get_access())), out.get_size());
 
-  ASSERT_EQ(out.get_size(), hello_raw.get_size());
   EXPECT_HEX(out.get_view(), hello_raw.get_view());
 }
 
 VALIDATION_TEST(CompressionTests, stored_blocks) {
-  Thread::Bytes out;
-  ASSERT(select_inflated(Deflate::inflate(stored_compressed), out));
+  Storage::Bytes<stored_raw.get_size()> out;
+  ASSERT_EQ(bytes_written(Inflation::inflate(stored_compressed, out.get_access())), out.get_size());
 
-  ASSERT_EQ(out.get_size(), stored_raw.get_size());
   EXPECT_HEX(out.get_view(), stored_raw.get_view());
 }
 
 VALIDATION_TEST(CompressionTests, back_references) {
-  Thread::Bytes out;
-  ASSERT(select_inflated(Deflate::inflate(repeat_compressed), out));
+  Storage::Bytes<100> out;
+  ASSERT_EQ(bytes_written(Inflation::inflate(repeat_compressed, out.get_access())), out.get_size());
 
-  ASSERT_EQ(out.get_size(), 100);
   for (Count i = 0; i < 100; i += 2) {
     EXPECT_EQ(out.get_view().get_data()[i + 0], U8(0xAB));
     EXPECT_EQ(out.get_view().get_data()[i + 1], U8(0xCD));
@@ -215,22 +215,20 @@ VALIDATION_TEST(CompressionTests, back_references) {
 }
 
 VALIDATION_TEST(CompressionTests, empty_content) {
-  Thread::Bytes out;
-  ASSERT(select_inflated(Deflate::inflate(empty_compressed), out));
-  EXPECT_EQ(out.get_size(), 0);
+  EXPECT_EQ(bytes_written(Inflation::inflate(empty_compressed, Access::Bytes())), Count(0));
 }
 
 VALIDATION_TEST(CompressionTests, inflate_single_byte) {
-  Thread::Bytes out;
-  ASSERT(select_inflated(Deflate::inflate(single_compressed), out));
+  Storage::Bytes<1> out;
+  ASSERT_EQ(bytes_written(Inflation::inflate(single_compressed, out.get_access())), out.get_size());
 
-  ASSERT_EQ(out.get_size(), 1);
   EXPECT_EQ(out.get_view().get_data()[0], U8(0x42));
 }
 
 VALIDATION_TEST(CompressionTests, truncated_input) {
   // Exercise the boundary immediately below the minimum zlib stream size.
-  auto out = Deflate::inflate(hello_compressed.slice(0, 6));
+  Storage::Bytes<256> output;
+  const auto out = Inflation::inflate(hello_compressed.slice(0, 6), output.get_access());
   EXPECT_NOT(out);
   EXPECT(Log::error_contains("Compression: Input too short to be a valid deflate stream"_view));
 }
@@ -241,55 +239,60 @@ VALIDATION_TEST(CompressionTests, bad_method) {
   // Corrupt the CM nibble to 9 (DEFLATE requires exactly 8).
   bad_cm[0] = (bad_cm[0] & 0xF0) | 0x09;
 
-  auto out = Deflate::inflate(bad_cm);
+  Storage::Bytes<256> output;
+  const auto out = Inflation::inflate(bad_cm, output.get_access());
   EXPECT_NOT(out);
   EXPECT(Log::error_contains("Compression: Unsupported compression method in deflate header"_view));
 }
 
 VALIDATION_TEST(CompressionTests, inflate_bad_checksum) {
-  auto out = Deflate::inflate(bad_adler_compressed);
+  Storage::Bytes<256> output;
+  const auto out = Inflation::inflate(bad_adler_compressed, output.get_access());
   EXPECT_NOT(out);
   EXPECT(Log::error_contains("Compression: Adler-32 checksum mismatch."_view));
 }
 
 VALIDATION_TEST(CompressionTests, inflate_without_checksum) {
-  Thread::Bytes out;
-  ASSERT(select_inflated(Deflate::inflate_without_checksum(bad_adler_compressed), out));
+  Storage::Bytes<hello_raw.get_size()> out;
+  ASSERT_EQ(
+      bytes_written(Inflation::inflate(bad_adler_compressed, out.get_access(), False)),
+      out.get_size());
 
-  ASSERT_EQ(out.get_size(), hello_raw.get_size());
   EXPECT_HEX(out.get_view(), hello_raw.get_view());
 }
 
 VALIDATION_TEST(CompressionTests, reject_repeat_without_previous) {
-  auto out = Deflate::inflate(repeat_without_previous);
+  Storage::Bytes<256> output;
+  const auto out = Inflation::inflate(repeat_without_previous, output.get_access());
 
   EXPECT_NOT(out);
   EXPECT(Log::error_contains("Compression: dynamic Huffman block decompression failed"_view));
 }
 
 VALIDATION_TEST(CompressionTests, reject_invalid_dynamic_symbol) {
-  auto out = Deflate::inflate(invalid_dynamic_symbol);
+  Storage::Bytes<256> output;
+  const auto out = Inflation::inflate(invalid_dynamic_symbol, output.get_access());
 
   EXPECT_NOT(out);
   EXPECT(Log::error_contains("Compression: dynamic Huffman block decompression failed"_view));
 }
 
 VALIDATION_TEST(CompressionTests, reject_overcommitted_meta_codes) {
-  auto out = Deflate::inflate(overcommitted_meta_codes);
+  Storage::Bytes<256> output;
+  const auto out = Inflation::inflate(overcommitted_meta_codes, output.get_access());
 
   EXPECT_NOT(out);
   EXPECT(Log::error_contains("Compression: dynamic Huffman block decompression failed"_view));
 }
 
 VALIDATION_TEST(CompressionTests, deflate_empty_input) {
-  auto compressed = Deflate::deflate(""_view);
+  Storage::Bytes<64> encoded;
+  const auto compressed = compress(""_view, encoded.get_access(), Deflate::Level::Default);
 
   // A valid zlib stream must still have a header and a footer.
   EXPECT(compressed.get_size() >= 6);
 
-  Thread::Bytes recovered;
-  ASSERT(select_inflated(Deflate::inflate(compressed), recovered));
-  EXPECT_EQ(recovered.get_size(), 0);
+  EXPECT_EQ(bytes_written(Inflation::inflate(compressed, Access::Bytes())), Count(0));
 }
 
 VALIDATION_TEST(CompressionTests, deflate_single_byte) {
@@ -297,22 +300,24 @@ VALIDATION_TEST(CompressionTests, deflate_single_byte) {
     0x42,
   }};
 
-  auto compressed = Deflate::deflate(source_bytes);
+  Storage::Bytes<64> encoded;
+  const auto compressed = compress(source_bytes, encoded.get_access(), Deflate::Level::Default);
   EXPECT(compressed.get_size() > 0);
 
-  Thread::Bytes recovered;
-  ASSERT(select_inflated(Deflate::inflate(compressed), recovered));
-  ASSERT_EQ(recovered.get_size(), Count(1));
+  Storage::Bytes<1> recovered;
+  ASSERT_EQ(
+      bytes_written(Inflation::inflate(compressed, recovered.get_access())), recovered.get_size());
   EXPECT_EQ(recovered.get_view().get_data()[0], U8(0x42));
 }
 
 VALIDATION_TEST(CompressionTests, roundtrip_short) {
-  auto compressed = Deflate::deflate(hello_raw);
+  Storage::Bytes<64> encoded;
+  const auto compressed = compress(hello_raw, encoded.get_access(), Deflate::Level::Default);
   ASSERT(compressed.get_size() > 0);
 
-  Thread::Bytes recovered;
-  ASSERT(select_inflated(Deflate::inflate(compressed), recovered));
-  ASSERT_EQ(recovered.get_size(), hello_raw.get_size());
+  Storage::Bytes<hello_raw.get_size()> recovered;
+  ASSERT_EQ(
+      bytes_written(Inflation::inflate(compressed, recovered.get_access())), recovered.get_size());
   EXPECT_HEX(recovered.get_view(), hello_raw.get_view());
 }
 
@@ -324,23 +329,23 @@ VALIDATION_TEST(CompressionTests, roundtrip_binary) {
     all_bytes[i] = U8(i);
   }
 
-  auto compressed = Deflate::deflate(all_bytes);
+  Storage::Bytes<512> encoded;
+  const auto compressed = compress(all_bytes, encoded.get_access(), Deflate::Level::Default);
   ASSERT(compressed.get_size() > 0);
 
-  Thread::Bytes recovered;
-  ASSERT(select_inflated(Deflate::inflate(compressed), recovered));
-  ASSERT_EQ(recovered.get_size(), 256);
+  Storage::Bytes<256> recovered;
+  ASSERT_EQ(
+      bytes_written(Inflation::inflate(compressed, recovered.get_access())), recovered.get_size());
   EXPECT_HEX(recovered.get_view(), all_bytes.get_view());
 }
 
 VALIDATION_TEST(CompressionTests, valid_header) {
-  auto compressed = Deflate::deflate(stored_raw);
+  Storage::Bytes<64> encoded;
+  const auto compressed = compress(stored_raw, encoded.get_access(), Deflate::Level::Default);
 
   ASSERT(compressed.get_size() >= 6);
-  EXPECT_EQ(U8(compressed.get_view().get_data()[0] & 0x0F), U8(8));
-  EXPECT_EQ(
-      (U32(compressed.get_view().get_data()[0]) * 256 + compressed.get_view().get_data()[1]) % 31,
-      U32(0));
+  EXPECT_EQ(U8(compressed[0] & 0x0F), U8(8));
+  EXPECT_EQ((U32(compressed[0]) * 256 + compressed[1]) % 31, U32(0));
 }
 
 VALIDATION_TEST(CompressionTests, repeating_value) {
@@ -350,30 +355,51 @@ VALIDATION_TEST(CompressionTests, repeating_value) {
     source[i] = U8(0xAA);
   }
 
-  auto compressed = Deflate::deflate(source);
+  Storage::Bytes<1024> encoded;
+  const auto compressed = compress(source, encoded.get_access(), Deflate::Level::Default);
   ASSERT(compressed.get_size() > 0);
 
-  Thread::Bytes recovered;
-  ASSERT(select_inflated(Deflate::inflate(compressed), recovered));
-  ASSERT_EQ(recovered.get_size(), source_size);
+  Storage::Bytes<source_size> recovered;
+  ASSERT_EQ(
+      bytes_written(Inflation::inflate(compressed, recovered.get_access())), recovered.get_size());
   EXPECT_HEX(recovered.get_view(), source.get_view());
 }
 
 VALIDATION_TEST(CompressionTests, roundtrip_large) {
-  // 8 KB of structured data spanning multiple stored blocks in deflate output.
   constexpr Count size = 8192;
   Storage::Bytes<size> large;
   for (Count i = 0; i < size; i++) {
     large[i] = U8((i * 31 + i / 128) & 0xFF);
   }
 
-  auto compressed = Deflate::deflate(large);
+  Storage::Bytes<size + 16> encoded;
+  const auto compressed = compress(large, encoded.get_access(), Deflate::Level::Best);
   ASSERT(compressed.get_size() > 0);
 
-  Thread::Bytes recovered;
-  ASSERT(select_inflated(Deflate::inflate(compressed), recovered));
-  ASSERT_EQ(recovered.get_size(), size);
+  Storage::Bytes<size> recovered;
+  ASSERT_EQ(
+      bytes_written(Inflation::inflate(compressed, recovered.get_access())), recovered.get_size());
   EXPECT_HEX(recovered.get_view(), large.get_view());
+}
+
+VALIDATION_TEST(CompressionTests, stored_boundary) {
+  constexpr Count size = 65536;
+  constexpr Count bound = size + 16;
+  Thread::Bytes source;
+  Thread::Bytes encoded;
+  Thread::Bytes recovered;
+  source.resize(size);
+  encoded.forgetful_resize(bound);
+  recovered.forgetful_resize(size);
+
+  EXPECT_EQ(bytes_written(Deflate::get_bound(size - 1)), size + 10);
+  EXPECT_EQ(bytes_written(Deflate::get_bound(size)), bound);
+  const auto short_output = encoded.get_access().slice(0, bound - 1);
+  EXPECT_NOT(Deflate::deflate(source.get_view(), short_output, Deflate::Level::None));
+  const auto compressed = compress(source.get_view(), encoded.get_access(), Deflate::Level::None);
+  ASSERT_EQ(compressed.get_size(), bound);
+  ASSERT_EQ(bytes_written(Inflation::inflate(compressed, recovered.get_access())), size);
+  EXPECT_HEX(recovered.get_view(), source.get_view());
 }
 
 VALIDATION_TEST(CompressionTests, skewed_frequencies) {
@@ -386,11 +412,15 @@ VALIDATION_TEST(CompressionTests, skewed_frequencies) {
     source.get_access().get_data()[i * 249] = U8(i);
   }
 
-  auto compressed = Deflate::deflate(source.get_view());
+  Thread::Bytes encoded;
+  encoded.forgetful_resize(size + 16);
+
+  const auto compressed =
+      compress(source.get_view(), encoded.get_access(), Deflate::Level::Default);
   ASSERT(compressed.get_size() > 0);
 
-  Thread::Bytes recovered;
-  ASSERT(select_inflated(Deflate::inflate(compressed), recovered));
-  ASSERT_EQ(recovered.get_size(), size);
+  Storage::Bytes<size> recovered;
+  ASSERT_EQ(
+      bytes_written(Inflation::inflate(compressed, recovered.get_access())), recovered.get_size());
   EXPECT_HEX(recovered.get_view(), source.get_view());
 }

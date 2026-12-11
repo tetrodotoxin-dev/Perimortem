@@ -3,15 +3,12 @@
 
 #pragma once
 
+#include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/storage/option.hpp"
-#include "perimortem/memory/thread/bytes.hpp"
 
 namespace Perimortem::Compression {
-// Deflate converts arbitrary bytes to and from zlib wrapped DEFLATE streams.
-// Compression accepts every byte sequence, including an empty sequence.
-// Inflation selects Bytes only after validating the wrapper and complete block
-// structure, allowing a valid empty payload to remain distinct from malformed
-// input.
+// Deflate compresses bytes into a zlib stream in caller supplied storage.
+// Stored blocks let callers reserve a known maximum before compression begins.
 class Deflate {
  public:
   // None writes stored blocks without LZ77 or Huffman coding. Default examines
@@ -23,29 +20,18 @@ class Deflate {
     Best = 2,
   };
 
-  // Decompresses a zlib wrapped DEFLATE stream and validates its Adler32
-  // trailer. A valid stream selects its complete payload, including selected
-  // allocation free empty Bytes. Malformed input or checksum failure returns
-  // None after logging the rejected stream condition.
-  //
-  // `capacity_hint` reserves output storage when the decompressed size is known
-  // ahead of time, eliminating reallocation cascades on large inputs without
-  // changing the accepted stream extent.
-  static EXPORTED(PERIMORTEM) auto inflate(Core::View::Bytes source, Count capacity_hint = 0)
-      -> Core::Storage::Option<Memory::Thread::Bytes>;
+  // Returns the bytes needed to encode `source_size` bytes as stored blocks,
+  // including the zlib wrapper. Overflow returns None.
+  static EXPORTED(PERIMORTEM) auto get_bound(Count source_size) -> Core::Storage::Option<Count>;
 
-  // Applies the same structural validation as `inflate` without computing
-  // Adler32 over the decompressed payload. Callers explicitly accept undetected
-  // payload corruption in exchange for avoiding that additional pass.
-  static EXPORTED(PERIMORTEM) auto inflate_without_checksum(
+  // Returns the number of bytes written. A destination of `get_bound` bytes
+  // fits even when compression falls back to stored blocks. Insufficient space
+  // returns None and may leave bytes in the destination. Source and destination
+  // must be disjoint. Higher levels use temporary storage for the match search.
+  static EXPORTED(PERIMORTEM) auto deflate(
       Core::View::Bytes source,
-      Count capacity_hint = 0) -> Core::Storage::Option<Memory::Thread::Bytes>;
-
-  // Compresses every source value into a zlib wrapped DEFLATE stream. Even an
-  // empty source produces the required wrapper and final block. `Level::None`
-  // stores raw blocks while higher levels apply LZ77 and Huffman coding.
-  static EXPORTED(PERIMORTEM) auto deflate(Core::View::Bytes source, Level level = Level::Default)
-      -> Memory::Thread::Bytes;
+      Core::Access::Bytes destination,
+      Level level = Level::Default) -> Core::Storage::Option<Count>;
 };
 
 }  // namespace Perimortem::Compression

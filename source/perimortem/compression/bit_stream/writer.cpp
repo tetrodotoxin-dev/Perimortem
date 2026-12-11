@@ -3,8 +3,6 @@
 
 #include "perimortem/compression/bit_stream/writer.hpp"
 
-#include "perimortem/core/data.hpp"
-
 using namespace Perimortem::Core;
 using namespace Perimortem::Compression;
 
@@ -15,15 +13,22 @@ using namespace Perimortem::Compression;
 // significant bits. Appending that byte directly establishes the RFC 1951 bit
 // order independently of the host's object representation.
 auto BitStream::Writer::drain() -> void {
+  if ((bits >> 3) > output.get_size() - cursor) [[unlikely]] {
+    valid = False;
+    accumulator = 0;
+    bits = 0;
+    return;
+  }
+
   while (bits >= 8) {
-    output.append(U8(accumulator & 0xFF));
+    output.get_data()[cursor++] = U8(accumulator & 0xFF);
     accumulator >>= 8;
     bits -= 8;
   }
 }
 
 auto BitStream::Writer::write_bits(U32 value, Count length) -> void {
-  if (length == 0) {
+  if (length == 0 || !valid) {
     return;
   }
 
@@ -43,8 +48,7 @@ auto BitStream::Writer::write_code(U32 code, Count length) -> void {
 
 auto BitStream::Writer::flush() -> void {
   if (bits > 0) {
-    output.append(U8(accumulator & 0xFF));
-    accumulator = 0;
-    bits = 0;
+    bits = 8;
+    drain();
   }
 }

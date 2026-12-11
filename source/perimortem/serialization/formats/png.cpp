@@ -6,6 +6,8 @@
 #include "toolchain/compile/source_location.hpp"
 
 #include "perimortem/compression/deflate.hpp"
+#include "perimortem/compression/inflation.hpp"
+#include "perimortem/compression/zlib.hpp"
 #include "perimortem/core/algorithm/search.hpp"
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
@@ -15,6 +17,7 @@
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/vector.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/allocator/limits.hpp"
 #include "perimortem/memory/matrix.hpp"
 
 using namespace Perimortem::Core;
@@ -114,6 +117,7 @@ constexpr Storage::Bytes<8> png_signature = {{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A
 
 // Length, type and CRC32 each contribute four bytes (U32) to the chunk payload.
 constexpr Count chunk_metadata_size = 12;
+constexpr Count chunk_header_size = 8;
 
 constexpr auto number_of_color_channels(ColorType color_type) -> Count {
   switch (color_type) {
@@ -284,28 +288,22 @@ constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
 }
 
 constexpr auto
-    write_chunk(Access::Bytes buffer, Count& write_position, View::Bytes type_tag, View::Bytes data)
+    write_chunk_frame(Access::Bytes buffer, Count& write_position, View::Bytes type_tag, Count size)
         -> void {
   auto output = buffer.get_data();
 
-  Data::write<Data::ByteOrder::Big>(Data::cast<U32>(output + write_position), U32(data.get_size()));
+  Data::write<Data::ByteOrder::Big>(Data::cast<U32>(output + write_position), U32(size));
   write_position += sizeof(U32);
 
   Data::copy(output + write_position, type_tag.get_data(), type_tag.get_size());
   write_position += type_tag.get_size();
 
-  // An empty View can carry null storage. Avoid passing it to `Data::copy` even
-  // with a zero byte count.
-  if (!data.is_empty()) {
-    Data::copy(output + write_position, data.get_data(), data.get_size());
-  }
-
-  write_position += data.get_size();
-
   // PNG checksums the type tag and payload but excludes the length field. Store
   // the resulting CRC32 in big endian order.
-  Count chunk_length = type_tag.get_size() + data.get_size();
-  U32 chunk_crc = calculate_crc32(View::Bytes(output[write_position - chunk_length], chunk_length));
+  const Count chunk_length = type_tag.get_size() + size;
+  const U32 chunk_crc =
+      calculate_crc32(View::Bytes(output[write_position - type_tag.get_size()], chunk_length));
+  write_position += size;
   Data::write<Data::ByteOrder::Big>(Data::cast<U32>(output + write_position), chunk_crc);
   write_position += 4;
 }
@@ -621,10 +619,6 @@ constexpr auto reconstruct_filter(
   const Count row_bytes = 1 + stride;
   const auto filtered_row_data = filtered_rows.get_data();
   auto output_pixels = output.get_data();
-  if (filtered_rows.get_size() < row_bytes * height) [[unlikely]] {
-    log_decode_failure(DecodeFailure::ShortScanlines, filtered_rows.get_size(), row_bytes * height);
-    return False;
-  }
 
   // The first row specialization never reads its null `previous_row` argument.
   FilterType filter_type = FilterType(filtered_row_data[0]);
@@ -766,12 +760,11 @@ constexpr auto process_data(const ImageInfo info, View::Bytes source, View::Byte
     -> Storage::Option<Matrix<Formats::Rgba8>> {
   // Both pixel extents are U32, so their product fits in Count. The filtered
   // stream also carries one control byte per row, so its byte extent needs a
-  // separate check before the inflater reserves that storage.
+  // separate check before allocating the destination.
   const Math::Domain<2> domain(Math::Size<U32, 2>({{info.get_width(), info.get_height()}}));
   const Count pixel_count = Count(info.get_width()) * info.get_height();
   const Count bytes_per_pixel = number_of_color_channels(info.get_color_type());
-  const Count max_bytes = ~CppSize{};
-
+  constexpr Count max_bytes = CppSize(-1);
   const Count height = info.get_height();
 
   if (bytes_per_pixel == 0 || pixel_count > max_bytes / sizeof(Formats::Rgba8) ||
@@ -780,7 +773,19 @@ constexpr auto process_data(const ImageInfo info, View::Bytes source, View::Byte
     return Storage::Option<Matrix<Formats::Rgba8>>();
   }
 
-  const Count decompressed_capacity = pixel_count * bytes_per_pixel + info.get_height();
+  const Count scanline_size = pixel_count * bytes_per_pixel + height;
+  if (pixel_count > Allocator::largest_block_size / sizeof(Formats::Rgba8) ||
+      scanline_size > Allocator::largest_block_size) [[unlikely]] {
+    Diagnostics::Log::error("Png: Decoded extent exceeds allocator limit"_view);
+    return Storage::Option<Matrix<Formats::Rgba8>>();
+  }
+
+  if (!Zlib::validate_header(source)) [[unlikely]] {
+    return Storage::Option<Matrix<Formats::Rgba8>>();
+  }
+
+  Thread::Bytes scanlines;
+  scanlines.forgetful_resize(scanline_size);
 
   // Debug validates both the PNG chunk CRC and the zlib Adler32 trailer.
   // Release omits both full payload checksum passes to preserve decode
@@ -788,26 +793,31 @@ constexpr auto process_data(const ImageInfo info, View::Bytes source, View::Byte
 
 #ifndef NDEBUG
 
-  auto inflated_rows = Deflate::inflate(source, decompressed_capacity);
+  constexpr Bool checksum_required = True;
 
 #else
 
-  auto inflated_rows = Deflate::inflate_without_checksum(source, decompressed_capacity);
+  constexpr Bool checksum_required = False;
 
 #endif
 
-  View::Bytes filtered_rows;
-  const auto select_rows = [&](const Thread::Bytes& rows) {
-    filtered_rows = rows.get_view();
+  const auto check_size = [&](Count written) {
+    if (written < scanline_size) [[unlikely]] {
+      log_decode_failure(DecodeFailure::ShortScanlines, written, scanline_size);
+      return False;
+    }
+
     return True;
   };
 
   const auto reject_rows = [] { return False; };
 
-  if (!inflated_rows.visit(select_rows, reject_rows)) [[unlikely]] {
+  const auto inflated = Inflation::inflate(source, scanlines.get_access(), checksum_required);
+  if (!inflated.visit(check_size, reject_rows)) [[unlikely]] {
     return Storage::Option<Matrix<Formats::Rgba8>>();
   }
 
+  const auto filtered_rows = scanlines.get_view();
   Thread::Vector<Formats::Rgba8> pixels;
 
   // PNG RGBA samples match the four byte Rgba8 layout, so reconstruction can
@@ -936,10 +946,9 @@ auto Formats::Png::encode(View::Matrix<Formats::Rgba8, 2> image) -> Thread::Byte
   }
 
   // Each filtered row contains `row_stride` sample bytes plus one control byte.
-  // Reject dimensions whose expanded row count exceeds the address range before
-  // allocating that output.
+  // Each row and the complete filtered image must fit in one allocator block.
   const Count row_stride = Count(image.get_extent(0)) * sizeof(Formats::Rgba8);
-  const Count max_bytes = ~CppSize{};
+  constexpr Count max_bytes = Allocator::largest_block_size;
 
   const Count height = image.get_extent(1);
 
@@ -947,38 +956,42 @@ auto Formats::Png::encode(View::Matrix<Formats::Rgba8, 2> image) -> Thread::Byte
     return Thread::Bytes();
   }
 
-  Thread::Bytes filtered_rows = apply_adaptive_filtering(image);
+  constexpr Count framing_size =
+      png_signature.get_size() + ImageInfo::size + chunk_metadata_size * 3;
+  constexpr Count payload_offset =
+      png_signature.get_size() + ImageInfo::size + chunk_metadata_size + chunk_header_size;
+  constexpr Count payload_limit = Math::Scalar::min(Count(U32(-1)), max_bytes - framing_size);
+  const auto encode = [&](Count bound) -> Thread::Bytes {
+    const Count capacity = Math::Scalar::min(bound, payload_limit);
+    const auto filtered_rows = apply_adaptive_filtering(image);
+    Thread::Bytes output;
+    output.forgetful_resize(framing_size + capacity);
 
-  Thread::Bytes compressed = Deflate::deflate(filtered_rows.get_view());
-  if (compressed.is_empty()) [[unlikely]] {
-    return Thread::Bytes();
-  }
+    auto data = output.get_access();
+    auto payload = data.slice(payload_offset, capacity);
+    const auto compressed = Deflate::deflate(filtered_rows.get_view(), payload);
+    const auto finish = [&](Count size) -> Thread::Bytes {
+      ImageInfo header(image);
+      Data::copy(data.get_data(), png_signature.get_view().get_data(), png_signature.get_size());
 
-  // The compressed payload is one PNG chunk, whose length field is 32 bits.
-  // Leave room for the signature and three chunk frames in the output buffer.
-  const Count framing_size = png_signature.get_size() + ImageInfo::size + chunk_metadata_size * 3;
-  const Count compressed_size = compressed.get_size();
-  if (compressed_size > ~U32{} || compressed_size > max_bytes - framing_size) {
-    return Thread::Bytes();
-  }
+      Count write_position = png_signature.get_size();
+      Data::copy(
+          data.get_data() + write_position + chunk_header_size, Data::cast<U8>(&header),
+          ImageInfo::size);
+      write_chunk_frame(data, write_position, "IHDR"_view, ImageInfo::size);
+      write_chunk_frame(data, write_position, "IDAT"_view, size);
+      write_chunk_frame(data, write_position, "IEND"_view, 0);
 
-  const Count output_size = framing_size + compressed.get_size();
-  Thread::Bytes output(output_size);
-  output.forgetful_resize(output_size);
+      output.resize(write_position);
+      return Data::take(output);
+    };
 
-  auto data = output.get_access();
+    const auto reject = [] { return Thread::Bytes(); };
 
-  // Emit the required signature, IHDR, image payload, and terminal IEND in wire
-  // order. The precomputed capacity includes framing for all three chunks.
-  ImageInfo header(image);
-  Data::copy(data.get_data(), png_signature.get_view().get_data(), png_signature.get_size());
+    return compressed.visit(finish, reject);
+  };
 
-  Count write_position = png_signature.get_size();
-  const auto header_bytes = Data::cast<U8>(&header);
-  write_chunk(data, write_position, "IHDR"_view, View::Bytes(header_bytes[0], ImageInfo::size));
-  write_chunk(data, write_position, "IDAT"_view, compressed.get_view());
-  write_chunk(data, write_position, "IEND"_view, View::Bytes());
+  const auto reject = [] { return Thread::Bytes(); };
 
-  output.resize(write_position);
-  return output;
+  return Deflate::get_bound(height * (row_stride + 1)).visit(encode, reject);
 }

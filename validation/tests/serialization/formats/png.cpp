@@ -227,6 +227,68 @@ VALIDATION_TEST(SerializationPng, decoded_extent_overflow) {
 
 #endif
 
+VALIDATION_TEST(SerializationPng, decoded_extent_limit) {
+  constexpr auto prefix = "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"_view;
+  constexpr auto suffix =
+      "\x00\x00\x00\x0dIDAT\x78\x9c\x63\x60\x60\x60\x60\x00\x00\x00\x05\x00\x01"
+      "\xa5\xf6\x45\x40\x00\x00\x00\x00IEND\xae\x42\x60\x82"_view;
+
+  // The RGBA image fits exactly before the row filter bytes are counted.
+  // The greyscale stream fits before converting the pixels to RGBA.
+  constexpr auto scanlines = sizeof(CppSize) == 4
+                                 ? "\x10\0\0\0\0\0\0\x02\x08\x06\0\0\0\xc2\x44\x7b\xc3"_view
+                                 : "\x40\0\0\0\0\0\0\x08\x08\x06\0\0\0\x6a\x55\x6f\xd4"_view;
+  constexpr auto pixels = sizeof(CppSize) == 4
+                              ? "\x10\0\0\0\0\0\0\x03\x08\0\0\0\0\x2c\x73\xf7\xba"_view
+                              : "\x40\0\0\0\0\0\0\x09\x08\0\0\0\0\x84\x62\xe3\xad"_view;
+  const auto expect_rejected = [&](View::Bytes header) {
+    Thread::Bytes source(prefix);
+    source.concat(header);
+    source.concat(suffix);
+
+    EXPECT(Formats::Png::decode(source.get_view()).is_empty());
+    EXPECT(Log::error_contains("Png: Decoded extent exceeds allocator limit"_view));
+  };
+
+  expect_rejected(scanlines);
+  expect_rejected(pixels);
+}
+
+VALIDATION_TEST(SerializationPng, scanline_size) {
+  constexpr auto header =
+      "\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x01\0\0\0\x01"
+      "\x08\x06\0\0\0\x1f\x15\xc4\x89"_view;
+  constexpr auto end = "\0\0\0\0IEND\xae\x42\x60\x82"_view;
+
+  // A 1 by 1 RGBA row needs five bytes. Each payload emits six, using
+  // a stored block, a fixed Huffman match, or fixed Huffman literals.
+  constexpr auto stored =
+      "\0\0\0\x11IDAT\x78\x01\x01\x06\x00\xf9\xff\0\0\0\0\0\0\0\x06\0\x01"
+      "\xac\xd4\x55\xfa"_view;
+  constexpr auto fixed_match =
+      "\0\0\0\x0bIDAT\x78\x9c\x63\x60\x00\x01\x00\x00\x06\x00\x01\xfe\x8c\x67\xc8"_view;
+  constexpr auto fixed_literals =
+      "\0\0\0\x0eIDAT\x78\x9c\x63\x60\x64\x62\x66\x61\x05\x00\x00\x29\x00\x10"
+      "\x3c\xeb\xa3\xb9"_view;
+  constexpr auto short_row =
+      "\0\0\0\x0cIDAT\x78\x9c\x63\x60\x60\x60\x00\x00\x00\x04\x00\x01\xf6\x17\x38\x55"_view;
+  constexpr auto fixed_failure = "Compression: fixed Huffman block decompression failed"_view;
+
+  const auto expect_rejected = [&](View::Bytes chunk, View::Bytes failure) {
+    Thread::Bytes source(header);
+    source.concat(chunk);
+    source.concat(end);
+
+    EXPECT(Formats::Png::decode(source.get_view()).is_empty());
+    EXPECT(Log::error_contains(failure));
+  };
+
+  expect_rejected(stored, "Compression: stored block decompression failed"_view);
+  expect_rejected(fixed_match, fixed_failure);
+  expect_rejected(fixed_literals, fixed_failure);
+  expect_rejected(short_row, "Png: Decompressed size 4 is smaller than required 5"_view);
+}
+
 VALIDATION_TEST(SerializationPng, roundtrip_1x1) {
   Thread::Vector<Formats::Rgba8> source_pixels;
   source_pixels.insert(Formats::Rgba8::from_rgba(0x12, 0x34, 0x56, 0x78));
