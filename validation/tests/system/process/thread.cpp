@@ -84,6 +84,21 @@ VALIDATION_TEST(SystemProcessThread, destruction_joins) {
   EXPECT_EQ(Log::captured_message(), "Process::Thread completed."_view);
 }
 
+static auto suppress_debug(void*) -> void {
+  Diagnostics::Log::set_level(Diagnostics::Log::Level::Info);
+}
+
+VALIDATION_TEST(SystemProcessThread, completion_uses_callback_level) {
+  auto started = Process::Thread::start("level.validation"_view, suppress_debug);
+  const auto join = [](Process::Thread& thread) { thread.join(); };
+
+  const auto failed = [&](Process::Thread::StartFailure) { EXPECT(False); };
+
+  started.visit(join, failed);
+  EXPECT_EQ(Log::captured_count(), Count(1));
+  EXPECT_EQ(Log::captured_message(), "Process::Thread started."_view);
+}
+
 VALIDATION_TEST(SystemProcessThread, move_transfers_join) {
   ThreadResult thread_result;
   auto started = Process::Thread::start("move.validation"_view, record_invocation, &thread_result);

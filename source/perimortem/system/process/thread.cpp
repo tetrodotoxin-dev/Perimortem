@@ -198,20 +198,13 @@ class ThreadInitializer {
     Process::Thread::Function& function = initializer.function;
     void* context = initializer.context;
 
-    {
-      Diagnostics::Message<64> start_message(Diagnostics::Log::Level::Debug);
-      start_message << "Process::Thread started."_view;
-    }
-
+    Diagnostics::Log::debug("Process::Thread started."_view);
     initializer.mark_initialized();
     function(context);
 
     // Completion uses the callback's current diagnostic policy because a
     // thread can deliberately replace the inherited sink while it runs.
-    {
-      Diagnostics::Message<64> completion_message(Diagnostics::Log::Level::Debug);
-      completion_message << "Process::Thread completed."_view;
-    }
+    Diagnostics::Log::debug("Process::Thread completed."_view);
 
     return nullptr;
   }
