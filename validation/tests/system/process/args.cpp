@@ -138,6 +138,20 @@ VALIDATION_TEST(SystemArgs, help_text) {
   EXPECT(matches_help(Log::captured_message()));
 }
 
+VALIDATION_TEST(SystemArgs, help_without_arguments) {
+  Allocator::Arena arena;
+  const auto config = test_config(arena);
+
+  Process::Args::log_help(arena, "Test parser."_view, config, {});
+
+  constexpr auto prefix = "usage: "_view;
+  const auto message = Log::captured_message();
+  EXPECT_EQ(message.slice(0, prefix.get_size()), prefix);
+  const auto arguments = Algorithm::Search::match(message, " [arguments]\n"_view);
+  EXPECT(arguments != Count(-1));
+  EXPECT(arguments > prefix.get_size());
+}
+
 VALIDATION_TEST(SystemArgs, double_dash_help) {
   constexpr Storage::Vector<View::Bytes, 2> raw = {{"demo"_view, "--help"_view}};
 

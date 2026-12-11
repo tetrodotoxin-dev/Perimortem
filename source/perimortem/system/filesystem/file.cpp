@@ -73,9 +73,7 @@ static auto log_transfer_failure(
                                                                : "short_transfer"_view;
     warning << " reason="_view << reason;
 
-    // EOF and a short transfer can leave errno from an earlier operation.
-    // Report it only when stdio also identifies a stream error.
-    if (stream_error) {
+    if (stream_error && error != 0) {
       warning << " errno="_view << error;
     }
   };
@@ -163,6 +161,8 @@ static auto read_file(FILE* file, Filesystem::View::Path path, Access::Bytes dat
   }
 
   const CppSize expected = CppSize(data.get_size());
+
+  errno = 0;
   const CppSize transferred = fread(data.get_data(), 1, expected, file);
   const S32 transfer_error = errno;
   const Bool stream_error = ferror(file) != 0;
@@ -243,6 +243,9 @@ auto Filesystem::File::write(Perimortem::Core::View::Bytes data, View::Path path
   Bool written = True;
   if (!data.is_empty()) {
     const CppSize size = CppSize(data.get_size());
+
+    // A partial write on the Windows CRT can set the stream error without setting errno.
+    errno = 0;
     const CppSize transferred = fwrite(data.get_data(), 1, size, file);
     const S32 transfer_error = errno;
     const Bool stream_error = ferror(file) != 0;

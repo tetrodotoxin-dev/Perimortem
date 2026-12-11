@@ -9,11 +9,13 @@
 
 #endif
 
+#include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/algorithm/search.hpp"
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/diagnostics/message.hpp"
 #include "perimortem/core/math/scalar.hpp"
+#include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/pair.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/managed/bytes.hpp"
@@ -32,20 +34,19 @@ static auto basename(View::Bytes path) -> View::Bytes {
   return path;
 }
 
-static auto process_name() -> View::Bytes {
-
 #ifdef TOOLCHAIN_LINUX
 
-  thread_local static U8 path_buffer[512];
-  S64 size = readlink("/proc/self/exe", Data::cast<char>(path_buffer), sizeof(path_buffer));
-  if (size > 0 && Count(size) < sizeof(path_buffer)) {
-    return basename(View::Bytes(path_buffer[0], Count(size)));
+static auto process_name(Access::Bytes path) -> View::Bytes {
+  const S64 size =
+      readlink("/proc/self/exe", Data::cast<char>(path.get_data()), CppSize(path.get_size()));
+  if (size > 0 && Count(size) < path.get_size()) {
+    return basename(path.get_view().slice(0, Count(size)));
   }
-
-#endif
 
   return "process"_view;
 }
+
+#endif
 
 // Splits one command line argument into the option name and authored value.
 // Positional arguments use an empty name. Leading dashes introduce an option.
@@ -187,14 +188,20 @@ auto Process::Args::log_help(
     View::Bytes summary,
     const Managed::Map<View::Bytes, View::Bytes>& config,
     View::Vector<View::Bytes> arguments) -> void {
-  View::Bytes command = View::Bytes();
-
   const auto first_argument = arguments.is_empty() ? View::Bytes() : arguments.get_data()[0];
   if (!first_argument.is_empty()) {
-    command = basename(first_argument);
-  } else {
-    command = process_name();
+    Diagnostics::Log::info(format_help(arena, summary, config, basename(first_argument)));
+    return;
   }
+
+  View::Bytes command = "process"_view;
+
+#ifdef TOOLCHAIN_LINUX
+
+  Storage::Bytes<512> path;
+  command = process_name(path.get_access());
+
+#endif
 
   Diagnostics::Log::info(format_help(arena, summary, config, command));
 }

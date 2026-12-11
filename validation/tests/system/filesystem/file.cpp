@@ -319,6 +319,10 @@ VALIDATION_TEST(SystemFile, full) {
     EXPECT_NOT(Filesystem::File::write(contents, path));
     EXPECT(Log::warning_contains("stage=close errno="_view));
     EXPECT(Log::warning_contains(path.get_view().get_native().get_view()));
+
+    Storage::Bytes<8192> direct;
+    EXPECT_NOT(Filesystem::File::write(direct.get_view(), path));
+    EXPECT(Log::warning_contains("reason=stream_error errno="_view));
   };
 
   const auto missing = [&] { EXPECT(False); };

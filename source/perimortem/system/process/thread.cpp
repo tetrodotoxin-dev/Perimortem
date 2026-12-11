@@ -255,9 +255,9 @@ auto Process::Thread::start(View::Bytes name, Function& function, void* context)
 #ifdef TOOLCHAIN_WINDOWS
 
 [[gnu::cold, clang::noinline]] static auto log_close_failure(
+    U32 close_error,
     Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
     -> void {
-  const U32 close_error = GetLastError();
   const auto describe = [&](Diagnostics::Message& message) {
     message << "Process::Thread finished its callback but could not release "
                "the native handle. Execution can continue, but the handle may "
@@ -307,7 +307,8 @@ auto Process::Thread::join() -> void {
 
   const Bool closed = CloseHandle(native_thread);
   if (!closed) [[unlikely]] {
-    log_close_failure();
+    const U32 error = GetLastError();
+    log_close_failure(error);
   }
 
 #else
