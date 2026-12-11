@@ -8,10 +8,8 @@
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::View {
-// NullTerminated calculates the byte extent of a bounded C string once. The
-// resulting View references the source storage and excludes the first null byte
-// without extending that storage's lifetime. Relocating or releasing the source
-// invalidates the View, so callers reacquire it after such an operation.
+// NullTerminated exposes the bytes of a C string before its terminator. It can
+// scan a bounded string or use an extent already established by its owner.
 class NullTerminated {
  public:
   constexpr NullTerminated(const char* source, Count capacity)
@@ -21,6 +19,14 @@ class NullTerminated {
         size++;
       }
     }
+  }
+
+  // A nonempty range contains no nulls and has a terminator immediately after it.
+  static constexpr auto from_terminated(View::Bytes value) -> NullTerminated {
+    NullTerminated result;
+    result.source = value.get_data();
+    result.size = value.get_size();
+    return result;
   }
 
   auto get_view() const -> View::Bytes {
@@ -63,6 +69,8 @@ class NullTerminated {
   };
 
  private:
+  constexpr NullTerminated() = default;
+
   const U8* source = nullptr;
   Count size = 0;
 };

@@ -28,7 +28,10 @@ VALIDATION_TEST(SystemPathView, native) {
   const View::Bytes bytes(native[0], sizeof(native) - 1);
   const perimortem_filesystem_view_path record(bytes);
   const Filesystem::View::Path path(record);
-  EXPECT_EQ(path.get_native().get_view().get_data(), bytes.get_data());
+  const auto location = path.get_native().get_view();
+  EXPECT_EQ(location.get_data(), bytes.get_data());
+  EXPECT_EQ(location.get_size(), bytes.get_size());
+  EXPECT_EQ(location.get_data()[location.get_size()], U8(0));
   EXPECT_EQ(path.get_name(), "🐡.txt"_view);
   EXPECT_EQ(path.get_extension(), "txt"_view);
   EXPECT_EQ(path.get_abi().native.size, bytes.get_size());

@@ -30,8 +30,7 @@ class Path {
   auto get_abi() const -> perimortem_filesystem_view_path { return value; }
 
   auto get_native() const -> Core::View::NullTerminated {
-    return Core::View::NullTerminated(
-        Core::Data::cast<const char>(value.native.data), value.native.size + 1);
+    return Core::View::NullTerminated::from_terminated(Core::View::Bytes(value.native));
   }
 
   // Writes the most specific anchor spelling into nonoverlapping storage.

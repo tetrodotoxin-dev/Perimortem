@@ -31,9 +31,9 @@ namespace Perimortem::System::Filesystem {
 // Moving a Path can leave the source without a location. Assign it a valid Path
 // before using the source for filesystem operations, comparison or conversion to a View.
 //
-// Anchors are only captured once on first use. Each anchor is stored as UTF-8
-// and uses 512 bytes including its terminator. Anchored paths larger than the
-// available storage are marked as unavailable.
+// Anchors are captured once, on first use. Each captured root has room for
+// 512 UTF-8 bytes including its terminator. A root that does not fit is
+// unavailable. Decoding a suffix uses the selected allocator's storage.
 //
 // The supplied Bytes type owns the native storage and selects its allocation
 // and lifetime rules. Global storage is the default. Managed storage requires
