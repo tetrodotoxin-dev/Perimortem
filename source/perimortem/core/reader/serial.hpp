@@ -18,8 +18,8 @@ namespace Perimortem::Core::Reader {
 class Serial {
  public:
   // Value stores either one decoded integer or a View into the Serial source.
-  // Blob bytes are not copied, so the caller keeps the source alive while using
-  // the returned View. `is_blob` distinguishes an empty blob from integer zero.
+  // A blob View points into the original input, regardless of the reader's
+  // current position. `is_blob` distinguishes an empty blob from integer zero.
   // A default Value has the empty blob representation. The Reader cursor
   // distinguishes that zero state after decode failure from a successfully
   // decoded empty blob.

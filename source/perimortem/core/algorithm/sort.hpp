@@ -11,8 +11,8 @@
 namespace Perimortem::Core::Algorithm {
 // Sort orders mutable contiguous values in place without allocating and returns
 // access to that same range. Ordering requires `operator>`, move construction
-// and move assignment. Values exchange through a temporary, which leaves a
-// value unchanged when it is selected twice. The const array overload returns
+// and move assignment. Distinct values exchange through a temporary. A value
+// selected twice is left alone. The const array overload returns
 // a sorted Storage::Vector because const storage cannot be reordered in place.
 //
 // Introsort combines quick partitions with a heap fallback to preserve a worst

@@ -6,9 +6,8 @@
 #include "perimortem/core/storage/option.hpp"
 
 namespace Perimortem::Core::Math {
-// A half open interval stores its first index and element count. Its exclusive
-// end must fit in `Count`, so its greatest value cannot be included in the
-// interval.
+// A half open interval stores its first index and element count. When their
+// sum exceeds `Count`, `try_end()` returns None and the interval is invalid.
 struct Range {
   Count start = 0;
   Count size = 0;

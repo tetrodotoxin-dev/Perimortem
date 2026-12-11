@@ -59,7 +59,7 @@ class Bytes : private allocator_type {
   //
   // A requested size of zero sets the Bytes object to its empty representation.
   // Repeating that request does not change its state. Reclaiming the underlying
-  // storage remains a allocator decision. New values have unspecified state and
+  // storage remains an allocator decision. New values have unspecified state and
   // must be completely overwritten before they are read.
   EXPORTED(PERIMORTEM) auto forgetful_resize(Count new_size) -> void;
 
