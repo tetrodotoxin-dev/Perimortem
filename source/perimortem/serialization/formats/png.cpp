@@ -247,8 +247,11 @@ enum class DecodeFailure : U8 {
 
 #endif
 
+// The merge pass can skip CRC because it reads chunks from the same validated source.
+template <Bool check_crc = True>
 constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
-  if (offset + chunk_metadata_size > source.get_size()) [[unlikely]] {
+  const Count remaining = source.get_size() - offset;
+  if (remaining < chunk_metadata_size) [[unlikely]] {
     log_decode_failure(DecodeFailure::TruncatedChunk, offset);
     return Chunk();
   }
@@ -256,7 +259,7 @@ constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
   U32 length;
   Data::copy(Data::cast<U8>(&length), source.get_data() + offset, sizeof(length));
   length = Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(length);
-  if (offset + chunk_metadata_size + length > source.get_size()) [[unlikely]] {
+  if (length > remaining - chunk_metadata_size) [[unlikely]] {
     log_decode_failure(DecodeFailure::ChunkOverrun, offset, length);
     return Chunk();
   }
@@ -271,15 +274,18 @@ constexpr auto read_chunk(View::Bytes source, Count offset) -> Chunk {
 
 #ifndef NDEBUG
 
-  U32 stored_crc;
-  Data::copy(
-      Data::cast<U8>(&stored_crc), source.get_data() + offset + 8 + length, sizeof(stored_crc));
-  stored_crc = Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(stored_crc);
+  if constexpr (check_crc) {
+    U32 stored_crc;
+    Data::copy(
+        Data::cast<U8>(&stored_crc), source.get_data() + offset + 8 + length, sizeof(stored_crc));
+    stored_crc = Data::ensure_endian<Data::ByteOrder::Big, Data::ByteOrder::Native>(stored_crc);
 
-  U32 actual_crc = calculate_crc32(source.slice(offset + 4, 4 + length));
-  if (stored_crc != actual_crc) [[unlikely]] {
-    log_checksum_mismatch(type.get_view(), offset);
-    return Chunk();
+    U32 actual_crc =
+        calculate_crc32(source.slice(offset + sizeof(U32), sizeof(U32) + Count(length)));
+    if (stored_crc != actual_crc) [[unlikely]] {
+      log_checksum_mismatch(type.get_view(), offset);
+      return Chunk();
+    }
   }
 
 #endif
@@ -758,12 +764,10 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
   return image_info;
 }
 
-constexpr auto process_data(const ImageInfo info, View::Bytes source, View::Bytes palette)
-    -> Storage::Option<Matrix<Formats::Rgba8>> {
+constexpr auto get_scanline_size(const ImageInfo info) -> Count {
   // Both pixel extents are U32, so their product fits in Count. The filtered
   // stream also carries one control byte per row, so its byte extent needs a
   // separate check before allocating the destination.
-  const Math::Domain<2> domain(Math::Size<U32, 2>({{info.get_width(), info.get_height()}}));
   const Count pixel_count = Count(info.get_width()) * info.get_height();
   const Count bytes_per_pixel = number_of_color_channels(info.get_color_type());
   constexpr Count max_bytes = CppSize(-1);
@@ -772,15 +776,25 @@ constexpr auto process_data(const ImageInfo info, View::Bytes source, View::Byte
   if (bytes_per_pixel == 0 || pixel_count > max_bytes / sizeof(Formats::Rgba8) ||
       pixel_count > (max_bytes - height) / bytes_per_pixel) [[unlikely]] {
     Diagnostics::Log::error("Png: Decoded extent exceeds address space"_view);
-    return Storage::Option<Matrix<Formats::Rgba8>>();
+    return 0;
   }
 
   const Count scanline_size = pixel_count * bytes_per_pixel + height;
   if (pixel_count > Allocator::largest_block_size / sizeof(Formats::Rgba8) ||
       scanline_size > Allocator::largest_block_size) [[unlikely]] {
     Diagnostics::Log::error("Png: Decoded extent exceeds allocator limit"_view);
-    return Storage::Option<Matrix<Formats::Rgba8>>();
+    return 0;
   }
+
+  return scanline_size;
+}
+
+constexpr auto
+    process_data(const ImageInfo info, Count scanline_size, View::Bytes source, View::Bytes palette)
+        -> Storage::Option<Matrix<Formats::Rgba8>> {
+  const Math::Domain<2> domain(Math::Size<U32, 2>({{info.get_width(), info.get_height()}}));
+  const Count pixel_count = Count(info.get_width()) * info.get_height();
+  const Count bytes_per_pixel = number_of_color_channels(info.get_color_type());
 
   if (!Zlib::validate_header(source)) [[unlikely]] {
     return Storage::Option<Matrix<Formats::Rgba8>>();
@@ -885,14 +899,15 @@ auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
     return Matrix<Formats::Rgba8>();
   }
 
-  // Keep the first IDAT payload as a source View to avoid an unconditional
-  // copy. A later IDAT requires a mutable Thread Bytes buffer so every payload
-  // becomes one contiguous DEFLATE stream.
-  View::Bytes binary_data = View::Bytes();
+  const Count scanline_size = get_scanline_size(info);
+  if (scanline_size == 0) [[unlikely]] {
+    return Matrix<Formats::Rgba8>();
+  }
 
-  Thread::Bytes merged_data = Thread::Bytes();
-
-  View::Bytes palette = View::Bytes();
+  View::Bytes binary_data;
+  View::Bytes palette;
+  Count binary_size = 0;
+  Count first_data_offset = 0;
 
   Count chunk_offset = png_signature.get_size();
   while (chunk_offset < source.get_size()) {
@@ -906,21 +921,18 @@ auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
     }
 
     if (chunk.get_type() == "IDAT"_view) {
-      if (binary_data.is_empty()) {
-        binary_data = chunk.get_data();
-      } else {
-        // The second IDAT copies the first payload from `source` into
-        // `merged_data`.
-        // Each following `concat` may relocate that storage, so refresh the
-        // decoding view after every append rather than retaining its previous
-        // address.
-        if (merged_data.is_empty()) {
-          merged_data.copy(binary_data);
-        }
-
-        merged_data.concat(chunk.get_data());
-        binary_data = merged_data.get_view();
+      const auto data = chunk.get_data();
+      if (data.get_size() > Allocator::largest_block_size - binary_size) [[unlikely]] {
+        Diagnostics::Log::error("Png: Compressed data exceeds allocator limit"_view);
+        return Matrix<Formats::Rgba8>();
       }
+
+      if (binary_size == 0) {
+        binary_data = data;
+        first_data_offset = chunk_offset;
+      }
+
+      binary_size += data.get_size();
     } else if (chunk.get_type() == "PLTE"_view) {
       palette = chunk.get_data();
     }
@@ -933,11 +945,33 @@ auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
     return Matrix<Formats::Rgba8>();
   }
 
+  // A single nonempty IDAT can be read directly. For split streams, validate
+  // every chunk before allocating once and copying the payloads in order.
+  Thread::Bytes merged_data;
+  if (binary_size != binary_data.get_size()) {
+    merged_data.forgetful_resize(binary_size);
+
+    auto output = merged_data.get_access();
+    Count written = 0;
+    for (Count offset = first_data_offset; offset < chunk_offset;) {
+      const auto chunk = read_chunk<False>(source, offset);
+      if (chunk.get_type() == "IDAT"_view) {
+        const auto data = chunk.get_data();
+        Data::copy(output.get_data() + written, data.get_data(), data.get_size());
+        written += data.get_size();
+      }
+
+      offset += chunk_metadata_size + chunk.get_length();
+    }
+
+    binary_data = merged_data.get_view();
+  }
+
   auto value_visitor = [](Matrix<Formats::Rgba8>& image) { return Data::take(image); };
 
   auto none_visitor = [] { return Matrix<Formats::Rgba8>(); };
 
-  return process_data(info, binary_data, palette).visit(value_visitor, none_visitor);
+  return process_data(info, scanline_size, binary_data, palette).visit(value_visitor, none_visitor);
 }
 
 auto Formats::Png::encode(View::Matrix<Formats::Rgba8, 2> image) -> Thread::Bytes {

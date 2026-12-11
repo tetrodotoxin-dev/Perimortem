@@ -8,6 +8,7 @@
 #include "perimortem/core/algorithm/search.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/allocator/bibliotheca.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
@@ -252,6 +253,39 @@ VALIDATION_TEST(SerializationPng, decoded_extent_limit) {
 
   expect_rejected(scanlines);
   expect_rejected(pixels);
+}
+
+VALIDATION_TEST(SerializationPng, split_idat) {
+  // The first two zlib header bytes are separated by an empty IDAT chunk.
+  constexpr auto source =
+      "\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x01\0\0\0\x01"
+      "\x08\x06\0\0\0\x1f\x15\xc4\x89"
+      "\0\0\0\x01IDAT\x78\x76\xe6\x84\xe6"
+      "\0\0\0\0IDAT\x35\xaf\x06\x1e"
+      "\0\0\0\x08IDAT\x01\x01\x05\x00\xfa\xff\x00\x12\x70\xa2\x74\x78"
+      "\0\0\0\x07IDAT\x34\x56\x78\x02\x0d\x01\x15\xd0\x18\x94\xf3"
+      "\0\0\0\0IEND\xae\x42\x60\x82"_view;
+
+  const auto image = Formats::Png::decode(source);
+  const auto pixels = image.get_view().get_values();
+  ASSERT_EQ(pixels.get_size(), Count(1));
+  EXPECT_EQ(pixels.get_data()[0].red, U8(0x12));
+  EXPECT_EQ(pixels.get_data()[0].green, U8(0x34));
+  EXPECT_EQ(pixels.get_data()[0].blue, U8(0x56));
+  EXPECT_EQ(pixels.get_data()[0].alpha, U8(0x78));
+
+#ifndef NDEBUG
+
+  Thread::Bytes corrupted(source);
+  auto bytes = corrupted.get_access();
+  bytes.get_data()[source.get_size() - 13] ^= U8(1);
+
+  const Count requests = Allocator::Bibliotheca::check_out_requests();
+  EXPECT(Formats::Png::decode(corrupted.get_view()).is_empty());
+  EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
+  EXPECT(Log::error_contains("Png: CRC-32 mismatch for chunk 'IDAT'"_view));
+
+#endif
 }
 
 VALIDATION_TEST(SerializationPng, scanline_size) {
