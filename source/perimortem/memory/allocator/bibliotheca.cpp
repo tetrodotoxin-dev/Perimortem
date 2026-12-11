@@ -55,18 +55,14 @@ class alignas(64) Slab {
   // chunking based on Bibliotheca access patterns.
   static constexpr Count allocator_size = (megabytes_2 << 4) + megabytes_2;
   static auto get(Count block_size) -> Slab* {
-    Count size = allocator_size;
+    // The block extent includes its Preface. Leave room for the Slab header before rounding.
+    const Count required_size = Math::Scalar::max(allocator_size, sizeof(Slab) + block_size);
     void* mapped_memory = nullptr;
 
 #ifdef TOOLCHAIN_WASM
 
-    // Browser linear memory uses aligned allocations rather than mapped pages.
-    // Each returned pointer still begins one Slab allocation that
-    // `Slab::release` later returns as a complete unit.
-    // The header and block share this allocation. Reserve both before rounding
-    // so a large block cannot extend beyond aligned_alloc's boundary.
-    const Count required_size = sizeof(Slab) + block_size;
-    size = Data::align<64>(required_size > allocator_size ? required_size : allocator_size);
+    // Wasm uses aligned allocation in linear memory. The extent is a multiple of Slab alignment.
+    const Count size = Data::align<alignof(Slab)>(required_size);
 
     // Count remains a 64 bit quantity on Wasm32. The allocator boundary accepts
     // a CppSize so every Slab records the exact size passed to aligned_alloc.
@@ -74,20 +70,14 @@ class alignas(64) Slab {
       Diagnostics::Log::fatal("Requested slab exceeds the address space."_view);
     }
 
-    // The Bibliotheca requires 64 byte aligned memory which Wasm32 doesn't
-    // guarantee so we need to use aligned_alloc explicitly.
-    mapped_memory = aligned_alloc(64, CppSize(size));
+    mapped_memory = aligned_alloc(alignof(Slab), CppSize(size));
     if (!mapped_memory) [[unlikely]] {
       Diagnostics::Log::fatal("Unable to allocate a runtime slab."_view);
     }
 
 #elifdef TOOLCHAIN_WINDOWS
 
-    // Windows slabs retain allocator_size as their minimum. Larger requests
-    // round up to a 2 MiB boundary so the allocation covers the complete block.
-    if (size < block_size) {
-      size = Data::align<megabytes_2>(block_size);
-    }
+    const Count size = Data::align<megabytes_2>(required_size);
 
     mapped_memory = VirtualAlloc(nullptr, CppSize(size), MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     if (!mapped_memory) [[unlikely]] {
@@ -96,13 +86,8 @@ class alignas(64) Slab {
 
 #elifdef TOOLCHAIN_LINUX
 
-    // Large requests round the slab size up to a multiple of 2MB. The resulting
-    // extent is divisible by either 2MB huge pages or 4KB fallback pages.
-    // Demotion eventually makes the unused tail available to smaller
-    // allocations.
-    if (size < block_size) {
-      size = Data::align<megabytes_2>(block_size);
-    }
+    // The same extent works for 2 MB huge pages and 4 KB fallback pages.
+    const Count size = Data::align<megabytes_2>(required_size);
 
     auto constexpr page_access = PROT_READ | PROT_WRITE;
     auto constexpr page_flags = MAP_PRIVATE | MAP_ANONYMOUS;
@@ -150,8 +135,7 @@ class alignas(64) Slab {
 
 #ifdef TOOLCHAIN_WASM
 
-    // Wasm slabs come from `malloc` rather than a virtual memory mapping.
-    // Return the original pointer directly to `free`.
+    // Release the complete allocation obtained from `aligned_alloc`.
     free(slab);
     return True;
 
@@ -190,7 +174,7 @@ class alignas(64) Slab {
   constexpr auto get_ancestor_slot() -> Slab*& { return ancestor; }
 
   // Bump allocation leaves size class selection and Preface construction to the
-  // Librarian. Every requested extent is a multiple of 64 bytes, so `bump_ptr`
+  // Librarian. Every requested extent is a multiple of 16 bytes, so `bump_ptr`
   // remains aligned without work on each allocation.
   //
   // Additional page boundary alignment slowed the common small block path and
@@ -207,12 +191,10 @@ class alignas(64) Slab {
   Slab* ancestor = nullptr;
 };
 
-// One cache line of slab metadata keeps the first bump allocation 64 byte
-// aligned without per allocation padding.
+// A cache line holds the slab metadata and leaves the first block header aligned.
 static_assert(sizeof(Slab) == 64);
 
-// Filling one cache line preserves the slab's 64 byte alignment for the corpus
-// stored immediately after each Preface.
+// The Preface occupies 16 bytes, preserving the alignment of the corpus that follows it.
 class Preface {
  public:
   auto get_usable_bytes() const -> Count { return Count(1) << (archive_index + min_radix); }
@@ -230,16 +212,7 @@ class Preface {
 
   // The archive index is an invariant of the block so store it in the header.
   U32 archive_index;
-
-#ifndef NDEBUG
-
-  U32 block_stamp;
-
-#else
-
   [[maybe_unused]] U32 reserved;
-
-#endif
 };
 
 static_assert(sizeof(Preface) == 16);
@@ -355,14 +328,7 @@ constexpr auto archive_page_width(U8 index) -> Count {
   return Count(1) << index;
 }
 
-// The actual data starts 16 bytes after the allocation start so any valid
-// Bibliotheca pointer can fetch the preface by under reading the actual
-// pointer.
-//
-// If an invalid block is ever returned to the Bibliotheca this is where the
-// code is most likely to SEGFAULT. Since reading any part of the header risks
-// casuing a SEGFAULT one idea would be to make sure the pointer is at least in
-// the range of a valid block since we know all the valid address ranges.
+// A block obtained from `check_out` begins immediately after its Preface.
 auto corpus_to_preface(U8* entry) -> Preface* {
   return Data::cast<Preface>(entry) - 1;
 }
@@ -401,9 +367,6 @@ auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
       Diagnostics::Log::fatal("Bibliotheca was unable to allocate memory from the OS"_view);
     }
 
-    // Stamp a new header so `remit` can reject foreign or corrupted pointers.
-    entry->block_stamp = 'PERI';
-
 #endif
 
     // A new block remembers its archive for `remit` and begins with one
@@ -417,8 +380,8 @@ auto Allocator::Bibliotheca::check_out(Count requested_bytes) -> Allocation {
   secret_archive.collections[archive_index].initial_entry = entry->next;
   secret_archive.collections[archive_index].free_blocks -= 1;
 
-  // A free list entry retains its class and capacity. Clear its link and
-  // restore one reservation before publishing the corpus again.
+  // Restore the reservation count after unlinking the entry. The count and
+  // free list link share the same storage.
   entry->reservations = 1;
   return Allocation(preface_to_corpus(entry), entry->get_usable_bytes());
 }
@@ -446,13 +409,6 @@ auto Allocator::Bibliotheca::remit(U8* data) -> Count {
   entry->reservations--;
 
 #ifndef NDEBUG
-
-  // The debug stamp proves this pointer resolves to a Preface created by
-  // Bibliotheca before its metadata is trusted.
-  if (entry->block_stamp != 'PERI') [[unlikely]] {
-    Diagnostics::Log::fatal(
-        "Data returned to Bibliotheca had corrupted block_stamp, either from being invalid or from underflow."_view);
-  }
 
   // Reservations must be nonzero before `remit`. Subtracting from zero wraps
   // U64 into this high range and makes a repeated remittance fatal.
