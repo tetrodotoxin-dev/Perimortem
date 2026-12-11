@@ -23,6 +23,7 @@
 
 #include "perimortem/core/data.hpp"
 #include "perimortem/memory/managed/bytes.hpp"
+#include "perimortem/system/filesystem/directory.hpp"
 #include "perimortem/system/filesystem/entry.hpp"
 #include "validation/tests/log.hpp"
 #include "validation/tests/system/filesystem/temporary.hpp"

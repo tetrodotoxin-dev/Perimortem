@@ -3,6 +3,8 @@
 
 #include "validation/tests/system/filesystem/temporary.hpp"
 
+#include <stdio.h>
+
 #ifdef TOOLCHAIN_WINDOWS
 
 #include <direct.h>
@@ -14,13 +16,35 @@
 #endif
 
 #include "perimortem/core/data.hpp"
+#include "perimortem/system/filesystem/directory.hpp"
 #include "perimortem/system/filesystem/file.hpp"
+#include "perimortem/system/random.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
 using namespace Perimortem::Tests;
 
 #if defined(TOOLCHAIN_WINDOWS) || defined(TOOLCHAIN_LINUX)
+
+auto Perimortem::Tests::create_directory(Toolchain::Validation::Test::TestResult& result)
+    -> Storage::Option<Filesystem::Path<>> {
+  Storage::Option<Filesystem::Path<>> directory;
+  const auto create = [&](Filesystem::Path<>& root) {
+    char name[80];
+    const S32 size =
+        snprintf(name, sizeof(name), "perimortem-\xe7\x95\x8c-%016llx", Random::generate());
+    ASSERT(size > 0);
+    ASSERT(Count(size) < sizeof(name));
+    ASSERT(root.append(View::Bytes(name[0], Count(size))));
+    ASSERT(Filesystem::Directory::create(root));
+    directory = Data::take(root);
+  };
+
+  const auto missing = [&] { EXPECT(False); };
+
+  Filesystem::Path<>::decode("[temp]:/"_view).visit(create, missing);
+  return directory;
+}
 
 auto Perimortem::Tests::remove_directory(Filesystem::View::Path path) -> Bool {
 
