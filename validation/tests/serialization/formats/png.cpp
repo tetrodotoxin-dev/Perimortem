@@ -421,6 +421,28 @@ VALIDATION_TEST(SerializationPng, chunk_length_overrun) {
           "Png: Chunk at offset 33 with length 100 extends past end of stream"_view));
 }
 
+VALIDATION_TEST(SerializationPng, roundtrip_mandelbrot) {
+  const auto source = read_fixture("validation/data/pngs/mandelbrot_1920x1080.png"_view);
+  ASSERT_NOT(source.is_empty());
+
+  const auto image = Formats::Png::decode(source.get_view());
+  ASSERT_NOT(image.is_empty());
+
+  const auto encoded = Formats::Png::encode(image.get_view());
+  ASSERT_NOT(encoded.is_empty());
+
+  const auto decoded = Formats::Png::decode(encoded.get_view());
+  ASSERT_EQ(decoded.get_column_count(), image.get_column_count());
+  ASSERT_EQ(decoded.get_row_count(), image.get_row_count());
+
+  const auto expected = image.get_view().get_values();
+  const auto actual = decoded.get_view().get_values();
+  const Count size = expected.get_size() * sizeof(Formats::Rgba8);
+  const View::Bytes expected_bytes(Data::cast<const U8>(expected.get_data())[0], size);
+  const View::Bytes actual_bytes(Data::cast<const U8>(actual.get_data())[0], size);
+  EXPECT_HEX(actual_bytes, expected_bytes);
+}
+
 VALIDATION_TEST(SerializationPng, roundtrip_icon) {
   auto source = read_fixture("validation/data/pngs/perimortem_icon.png"_view);
   ASSERT_NOT(source.is_empty());

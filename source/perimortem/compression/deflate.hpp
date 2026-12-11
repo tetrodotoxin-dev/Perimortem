@@ -28,6 +28,8 @@ class Deflate {
   // fits even when compression falls back to stored blocks. Insufficient space
   // returns None and may leave bytes in the destination. Source and destination
   // must be disjoint. Higher levels use temporary storage for the match search.
+  // The match search stores positions as U32. Inputs of 4 GB or more use stored
+  // blocks, as do inputs whose worst case token array would exceed one allocator block.
   static EXPORTED(PERIMORTEM) auto deflate(
       Core::View::Bytes source,
       Core::Access::Bytes destination,

@@ -8,7 +8,10 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::Compression;
 
-auto Huffman::compute_lengths(View::Vector<U32> frequencies, Access::Vector<U8> lengths) -> void {
+auto Huffman::compute_lengths(
+    View::Vector<U32> frequencies,
+    Access::Vector<U8> lengths,
+    Count limit) -> void {
   const Count symbol_count = frequencies.get_size();
   struct Node {
     // Merging as many as 320 U32 symbol counters can exceed U32 before any
@@ -84,7 +87,7 @@ auto Huffman::compute_lengths(View::Vector<U32> frequencies, Access::Vector<U8> 
   }
 
   Storage::Vector<Count, max_code_bits + 2> codes_per_length;
-  for (Count i = 0; i <= max_code_bits + 1; i++) {
+  for (Count i = 0; i <= limit; i++) {
     codes_per_length[i] = 0;
   }
 
@@ -96,10 +99,8 @@ auto Huffman::compute_lengths(View::Vector<U32> frequencies, Access::Vector<U8> 
       depth++;
     }
 
-    // DEFLATE limits codes to `max_code_bits`. Clamp provisional depths before
-    // the following Kraft equality repair redistributes overcommitted lengths.
-    if (depth > max_code_bits) {
-      depth = max_code_bits;
+    if (depth > limit) {
+      depth = limit;
     }
 
     codes_per_length[depth]++;
@@ -108,31 +109,30 @@ auto Huffman::compute_lengths(View::Vector<U32> frequencies, Access::Vector<U8> 
 
   // Clamping can overcommit the prefix code. Restore Kraft equality before the
   // completed lengths become a table.
-  // Clamping a symbol from depth d > max_code_bits to max_code_bits can make
-  // the Kraft sum exceed 2 ^ max_code_bits which would produce an ambiguous
-  // prefix code that stricter decoders reject.
+  // Clamping a symbol to `limit` can make the Kraft sum exceed 2 ^ limit,
+  // which would produce an ambiguous prefix code.
   //
   // We compute the actual integer Kraft excess directly and reduce it by
   // exactly that many iterations. Each iteration removes one code from the
   // deepest available level below the maximum, replaces it with two codes at
-  // the next level, and removes one code at max_code_bits.
+  // the next level, and removes one code at the limit.
   Count kraft_sum = 0;
-  for (Count j = 1; j <= max_code_bits; j++) {
-    kraft_sum += codes_per_length[j] * (Count(1) << (max_code_bits - j));
+  for (Count j = 1; j <= limit; j++) {
+    kraft_sum += codes_per_length[j] * (Count(1) << (limit - j));
   }
 
-  constexpr auto target_kraft = Count(1) << max_code_bits;
+  const Count target_kraft = Count(1) << limit;
   Count overflow = kraft_sum > target_kraft ? kraft_sum - target_kraft : 0;
   if (overflow > 0) {
     while (overflow > 0) {
-      Count bits = max_code_bits;
+      Count bits = limit;
       while (codes_per_length[bits - 1] == 0) {
         bits--;
       }
 
       codes_per_length[bits - 1]--;
       codes_per_length[bits] += 2;
-      codes_per_length[max_code_bits]--;
+      codes_per_length[limit]--;
       overflow--;
     }
 
@@ -140,7 +140,7 @@ auto Huffman::compute_lengths(View::Vector<U32> frequencies, Access::Vector<U8> 
     // frequency ascending order, so walking backwards assigns the shortest
     // codes to the most frequent symbols.
     Count assign_index = leaf_count;
-    for (Count bits = 1; bits <= max_code_bits; bits++) {
+    for (Count bits = 1; bits <= limit; bits++) {
       for (Count i = 0; i < codes_per_length[bits]; i++) {
         length_data[nodes[--assign_index].symbol] = U8(bits);
       }

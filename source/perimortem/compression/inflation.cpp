@@ -63,7 +63,6 @@ static auto inflate_symbols(
       6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13,
     }};
 
-    // The distance must address earlier output even when only counting bytes.
     Count match_offset = Codes::distance_base[distance_symbol] +
                          reader.read_code(distance_extra_bits[distance_symbol]);
     if (match_offset > written || match_length > capacity - written) [[unlikely]] {
@@ -74,12 +73,23 @@ static auto inflate_symbols(
     const auto match = destination - match_offset;
     if (match_offset >= match_length) {
       Data::copy(destination, match, match_length);
-    } else {
-      // Copy at most one distance at a time so every read stays in the
-      // original seed when the decoded match extends past it.
+    } else if (match_offset == 1) {
+      Data::set(destination, *match, match_length);
+    } else if (match_length <= match_offset * 4) {
       for (Count i = 0; i < match_length; i += match_offset) {
         Data::copy(destination + i, match, Math::Scalar::min(match_offset, match_length - i));
       }
+    } else {
+      // Once a full period is written, the decoded prefix can supply longer
+      // copies. Each copy ends within that prefix before the destination begins.
+      Data::copy(destination, match, match_offset);
+
+      Count copied = match_offset;
+      do {
+        const Count amount = Math::Scalar::min(copied, match_length - copied);
+        Data::copy(destination + copied, destination, amount);
+        copied += amount;
+      } while (copied < match_length);
     }
 
     written += match_length;

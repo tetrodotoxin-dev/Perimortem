@@ -15,6 +15,7 @@
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/vector.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/allocator/limits.hpp"
 #include "perimortem/memory/thread/vector.hpp"
 
 using namespace Perimortem::Core;
@@ -242,9 +243,10 @@ constexpr auto write_dynamic_block_header(
 
   Storage::Vector<U8, Codes::code_length_order.get_size()> meta_lengths;
 
-  // These fixed arrays have equal extents below Huffman's symbol limit. Their
-  // types establish the geometry required by the unchecked length generator.
-  Huffman::compute_lengths(meta_freq.get_view(), meta_lengths.get_access());
+  // Each entry in this alphabet is serialized in three bits, so a length
+  // above seven would lose its high bit and change the code at the decoder.
+  constexpr Count max_meta_code_bits = 7;
+  Huffman::compute_lengths(meta_freq.get_view(), meta_lengths.get_access(), max_meta_code_bits);
 
   // Trim trailing zero length entries from the meta table.
   // The minimum allowed is 4, so we stop at index 3.
@@ -493,7 +495,11 @@ auto Deflate::deflate(View::Bytes source, Access::Bytes destination, Level level
   }
 
   const auto encode = [&](Count stored_size) -> Storage::Option<Count> {
-    if (level == Level::None) {
+    // Literal input can require one token per byte. Use stored blocks when that
+    // token array cannot fit or the match search cannot represent the offsets.
+    constexpr Count token_limit = Allocator::largest_block_size / sizeof(Token);
+    constexpr Count search_limit = Math::Scalar::min(Count(U32(-1)), token_limit);
+    if (level == Level::None || source.get_size() > search_limit) {
       return deflate_stored(source, destination, stored_size);
     }
 

@@ -135,9 +135,12 @@ class Huffman {
   // Builds one bounded code length for every supplied frequency. Deflate
   // supplies equal fixed extents below the symbol limit. Keeping that geometry
   // in its local types avoids repeated runtime checks here. Zero frequencies
-  // receive a zero length.
-  static auto compute_lengths(Core::View::Vector<U32> frequencies, Core::Access::Vector<U8> lengths)
-      -> void;
+  // receive a zero length. The limit must be between 1 and max_code_bits and
+  // leave room for every symbol with a nonzero frequency.
+  static auto compute_lengths(
+      Core::View::Vector<U32> frequencies,
+      Core::Access::Vector<U8> lengths,
+      Count limit = max_code_bits) -> void;
 
   static constexpr auto make_fixed_distance() -> Huffman {
     auto generator = [](Count i) -> U8 { return 5; };

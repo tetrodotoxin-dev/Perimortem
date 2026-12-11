@@ -22,6 +22,9 @@ namespace Perimortem::Compression {
 // Deflate supplies positions no greater than the source size. The operations
 // subtract that position without another hot path guard, so violating this
 // internal progression invariant is undefined behavior.
+//
+// Source size is below 4 GB so positions fit in U32 and leave the largest
+// position value available to mark entries that have no match history.
 class Lz77 {
  public:
   static constexpr Count min_match = 3;
