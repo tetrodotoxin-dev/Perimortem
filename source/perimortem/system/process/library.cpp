@@ -61,17 +61,28 @@ constexpr Count max_loader_message_size = 4096;
 
 #else
 
-  const auto error =
-      Perimortem::Core::View::NullTerminated(dlerror(), max_loader_message_size).get_view();
+  const auto* error = dlerror();
   constexpr Count message_capacity = max_loader_message_size + 192;
 
 #endif
 
-  Diagnostics::Message<message_capacity> failure(
-      Diagnostics::Log::Level::Error, Diagnostics::Source(location));
-  failure << "Process::Library could not release its native module handle. "
-             "The module may remain loaded until process exit. error="_view
-          << error;
+  const auto describe = [&](Diagnostics::Message& message) {
+    message << "Process::Library could not release its native module handle. "
+               "The module may remain loaded until process exit. error="_view;
+
+#ifdef TOOLCHAIN_WINDOWS
+
+    message << error;
+
+#else
+
+    message << Perimortem::Core::View::NullTerminated(error, max_loader_message_size).get_view();
+
+#endif
+  };
+
+  Diagnostics::Message::write<message_capacity>(
+      Diagnostics::Log::Level::Error, describe, Diagnostics::Source(location));
 }
 
 Process::Library::Library(Library&& source) : handle(source.handle) {

@@ -158,8 +158,11 @@ auto Process::Args::parse(
     const Bool help = argument.key == "help"_view;
     const Bool configured = help || config.contains(argument.key);
     if (!configured) [[unlikely]] {
-      Diagnostics::Message<256> error_message(Diagnostics::Log::Level::Error);
-      error_message << "unrecognized arg"_view << ' ' << authored_argument;
+      const auto describe = [&](Diagnostics::Message& message) {
+        message << "unrecognized arg"_view << ' ' << authored_argument;
+      };
+
+      Diagnostics::Message::write<256>(Diagnostics::Log::Level::Error, describe);
       return Values(arena);
     }
 

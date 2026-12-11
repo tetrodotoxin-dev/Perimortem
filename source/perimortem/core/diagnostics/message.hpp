@@ -3,41 +3,38 @@
 
 #pragma once
 
+#include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
+#include "perimortem/core/diagnostics/source.hpp"
 #include "perimortem/core/storage/bytes.hpp"
+#include "perimortem/core/view/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/writer/textual.hpp"
 
 namespace Perimortem::Core::Diagnostics {
-// Message assembles one diagnostic across conditional writes and submits it
-// when the guard leaves scope.
+// Message builds and logs diagnostic text when the requested level is at or above the
+// thread's minimum and a sink is set. `write` calls the callback once with a writer
+// valid for that call. Put diagnostic-only work inside the callback so filtering skips it.
 //
-// The provided capacity is a hard limit that keeps logging allocation free. If
-// a write exceeds that capacity, Message logs a clipping diagnostic at Error
-// before submitting any retained message prefix at the requested level. This
-// ordering ensures Log reaches the clipping diagnostic before a clipped Fatal
-// message enters its termination path.
-template <Count capacity>
+// The caller sets the stack buffer capacity. A write that exceeds it logs a clipping
+// diagnostic at Error before submitting any text that fit. Fatal terminates even
+// when the thread has no sink.
 class Message {
  public:
-  Message(Log::Level message_level, const Source& message_location = Source::current())
-      : writer(message_storage.get_access()), level(message_level), location(message_location) {}
+  template <Count capacity, typename callback_type>
+  static auto
+      write(Log::Level level, callback_type&& callback, const Source& location = Source::current())
+          -> void {
+    const auto sink = level >= Log::get_level() ? Log::get_sink() : nullptr;
+    if (!sink) {
+      if (level == Log::Level::Fatal) {
+        Log::fatal(View::Bytes(), location);
+      }
 
-  ~Message() {
-    const View::Bytes payload = message_storage.slice(0, writer.get_location());
-    if (!writer.is_valid()) {
-      constexpr auto notice =
-          "Diagnostics::Message clipped a diagnostic because its "
-          "inline capacity was exhausted. Increase the Message capacity."_view;
-      Log::error(notice, location);
-    }
-
-    const Bool empty = payload.is_empty();
-    if (empty && level != Log::Level::Fatal) {
       return;
     }
 
-    Log::log(level, payload, location);
+    write_enabled<capacity>(level, callback, location);
   }
 
   Message(const Message&) = delete;
@@ -63,10 +60,36 @@ class Message {
   }
 
  private:
-  Storage::Bytes<capacity> message_storage;
+  Message(Access::Bytes storage) : writer(storage) {}
+
+  // Keep the buffer in the called function so a filtered write uses no message storage.
+  template <Count capacity, typename callback_type>
+  [[clang::noinline]] static auto
+      write_enabled(Log::Level level, callback_type& callback, const Source& location) -> void {
+    Storage::Bytes<capacity> storage;
+    Message message(storage.get_access());
+    callback(message);
+
+    const Bool clipped = !message.writer.is_valid();
+    if (clipped) {
+      const Bool level_enabled = level >= Log::get_level();
+      constexpr auto notice =
+          "Diagnostics::Message clipped a diagnostic because its "
+          "inline capacity was exhausted. Increase the Message capacity."_view;
+      if (level_enabled) {
+        Log::error(notice, location);
+      }
+    }
+
+    const View::Bytes payload = message.writer;
+    if (payload.is_empty() && level != Log::Level::Fatal) {
+      return;
+    }
+
+    Log::log(level, payload, location);
+  }
+
   Writer::Textual writer;
-  Log::Level level;
-  Source location;
 };
 
 }  // namespace Perimortem::Core::Diagnostics

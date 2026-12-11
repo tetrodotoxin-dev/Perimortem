@@ -27,8 +27,8 @@ enum class ReadFailure : U8 {
   TruncatedBlob,
 };
 
-// Keep the message buffer out of the decoder's stack frame. Invalidate the
-// cursor before the message's destructor delivers it to the log sink.
+// Invalidate the cursor before a log sink can observe the failed read. The
+// decoder's normal stack frame does not reserve the diagnostic buffer.
 [[gnu::cold, clang::noinline]] static auto fail_read(
     Reader::Serial& reader,
     ReadFailure failure,
@@ -36,36 +36,40 @@ enum class ReadFailure : U8 {
     U64 size = 0,
     Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
     -> Reader::Serial::Value {
-  Diagnostics::Message<128> message(Diagnostics::Log::Level::Error, Diagnostics::Source(location));
-  switch (failure) {
-  case ReadFailure::MissingType:
-    message << "Serial read overran data buffer while reading type at byte location "_view
-            << position << ". source_size="_view << reader.get_size();
-    break;
-  case ReadFailure::TruncatedValue:
-    message << "Serial read overran data buffer while reading value at byte location "_view
-            << position << ". source_size="_view << reader.get_size() << " encoded_size="_view
-            << size;
-    break;
-  case ReadFailure::InvalidEncodingSize:
-    message << "Serial read found invalid encoding size "_view << size << " at byte location "_view
-            << position << '.';
-    break;
-  case ReadFailure::MagnitudeOverflow:
-    message << "Serial magnitude exceeds the signed range at byte location "_view << position
-            << '.';
-    break;
-  case ReadFailure::NegativeBlobSize:
-    message << "Serial read found a negative blob size at byte location "_view << position << '.';
-    break;
-  case ReadFailure::TruncatedBlob:
-    message << "Serial read of blob sized "_view << size
-            << " bytes overran source buffer at location "_view << position << ". source_size="_view
-            << reader.get_size() << " blob_size="_view << size;
-    break;
-  }
-
   reader.set_location(Count(-1));
+
+  const auto describe = [&](Diagnostics::Message& message) {
+    switch (failure) {
+    case ReadFailure::MissingType:
+      message << "Serial read overran data buffer while reading type at byte location "_view
+              << position << ". source_size="_view << reader.get_size();
+      break;
+    case ReadFailure::TruncatedValue:
+      message << "Serial read overran data buffer while reading value at byte location "_view
+              << position << ". source_size="_view << reader.get_size() << " encoded_size="_view
+              << size;
+      break;
+    case ReadFailure::InvalidEncodingSize:
+      message << "Serial read found invalid encoding size "_view << size
+              << " at byte location "_view << position << '.';
+      break;
+    case ReadFailure::MagnitudeOverflow:
+      message << "Serial magnitude exceeds the signed range at byte location "_view << position
+              << '.';
+      break;
+    case ReadFailure::NegativeBlobSize:
+      message << "Serial read found a negative blob size at byte location "_view << position << '.';
+      break;
+    case ReadFailure::TruncatedBlob:
+      message << "Serial read of blob sized "_view << size
+              << " bytes overran source buffer at location "_view << position
+              << ". source_size="_view << reader.get_size() << " blob_size="_view << size;
+      break;
+    }
+  };
+
+  Diagnostics::Message::write<128>(
+      Diagnostics::Log::Level::Error, describe, Diagnostics::Source(location));
   return Reader::Serial::Value();
 }
 

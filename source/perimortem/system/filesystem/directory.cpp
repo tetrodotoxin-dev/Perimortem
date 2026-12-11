@@ -42,26 +42,29 @@ using namespace Perimortem::System;
     Perimortem::Core::View::Bytes detail_kind = Perimortem::Core::View::Bytes(),
     S64 detail = 0,
     Perimortem::Core::View::Bytes name = Perimortem::Core::View::Bytes()) -> void {
-  const auto native = path.get_native().get_view();
-  const auto selected_path = native.slice(0, 512);
-  Diagnostics::Message<1024> message(Diagnostics::Log::Level::Error);
-  message << "System::Filesystem::Directory enumeration failed. path="_view << selected_path;
-  if (selected_path.get_size() != native.get_size()) {
-    message << "..."_view;
-  }
-
-  message << " stage="_view << stage;
-  if (!name.is_empty()) {
-    const auto selected_name = name.slice(0, 128);
-    message << " name="_view << selected_name;
-    if (selected_name.get_size() != name.get_size()) {
+  const auto describe = [&](Diagnostics::Message& message) {
+    const auto native = path.get_native().get_view();
+    const auto selected_path = native.slice(0, 512);
+    message << "System::Filesystem::Directory enumeration failed. path="_view << selected_path;
+    if (selected_path.get_size() != native.get_size()) {
       message << "..."_view;
     }
-  }
 
-  if (!detail_kind.is_empty()) {
-    message << ' ' << detail_kind << '=' << detail;
-  }
+    message << " stage="_view << stage;
+    if (!name.is_empty()) {
+      const auto selected_name = name.slice(0, 128);
+      message << " name="_view << selected_name;
+      if (selected_name.get_size() != name.get_size()) {
+        message << "..."_view;
+      }
+    }
+
+    if (!detail_kind.is_empty()) {
+      message << ' ' << detail_kind << '=' << detail;
+    }
+  };
+
+  Diagnostics::Message::write<1024>(Diagnostics::Log::Level::Error, describe);
 }
 
 auto Filesystem::Directory::create(View::Path path) -> Bool {

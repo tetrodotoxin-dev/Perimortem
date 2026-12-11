@@ -91,8 +91,8 @@ class Log {
   // retarget the open file.
   static EXPORTED(PERIMORTEM) auto set_thread_name(Core::View::Bytes name) -> void;
 
-  // Sets the minimum level that will be forwarded to the Sink on this thread.
-  // Messages below this level are dropped before formatting.
+  // Sets the minimum level forwarded to the current thread's Sink. Message
+  // also checks this threshold before invoking its writer callback.
   static EXPORTED(PERIMORTEM) auto set_level(Level level) -> void;
   static EXPORTED(PERIMORTEM) auto get_level() -> Diagnostics::Log::Level;
 

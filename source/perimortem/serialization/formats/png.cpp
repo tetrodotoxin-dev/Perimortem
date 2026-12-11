@@ -181,41 +181,49 @@ enum class DecodeFailure : U8 {
     Count position = 0,
     Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
     -> void {
-  Diagnostics::Message<128> message(Diagnostics::Log::Level::Error, Diagnostics::Source(location));
-  switch (failure) {
-  case DecodeFailure::TruncatedChunk:
-    message << "Png: Chunk at offset "_view << S64(value) << " truncated before header end"_view;
-    break;
-  case DecodeFailure::ChunkOverrun:
-    message << "Png: Chunk at offset "_view << S64(value) << " with length "_view << S64(extent)
-            << " extends past end of stream"_view;
-    break;
-  case DecodeFailure::UnknownFilter:
-    message << "Png: Unknown filter type "_view << value;
-    break;
-  case DecodeFailure::ShortScanlines:
-    message << "Png: Decompressed size "_view << value << " is smaller than required "_view
-            << extent << " bytes for this image"_view;
-    break;
-  case DecodeFailure::InvalidPaletteIndex:
-    message << "Png: Palette index "_view << value << " at pixel "_view << S64(position)
-            << " exceeds palette size "_view << S64(extent);
-    break;
-  case DecodeFailure::UnsupportedDepth:
-    message << "Png: Unsupported bit depth "_view << value << " (only 8 bit is supported)"_view;
-    break;
-  case DecodeFailure::UnsupportedColor:
-    message << "Png: Unsupported color type "_view << value;
-    break;
-  }
+  const auto describe = [&](Diagnostics::Message& message) {
+    switch (failure) {
+    case DecodeFailure::TruncatedChunk:
+      message << "Png: Chunk at offset "_view << S64(value) << " truncated before header end"_view;
+      break;
+    case DecodeFailure::ChunkOverrun:
+      message << "Png: Chunk at offset "_view << S64(value) << " with length "_view << S64(extent)
+              << " extends past end of stream"_view;
+      break;
+    case DecodeFailure::UnknownFilter:
+      message << "Png: Unknown filter type "_view << value;
+      break;
+    case DecodeFailure::ShortScanlines:
+      message << "Png: Decompressed size "_view << value << " is smaller than required "_view
+              << extent << " bytes for this image"_view;
+      break;
+    case DecodeFailure::InvalidPaletteIndex:
+      message << "Png: Palette index "_view << value << " at pixel "_view << S64(position)
+              << " exceeds palette size "_view << S64(extent);
+      break;
+    case DecodeFailure::UnsupportedDepth:
+      message << "Png: Unsupported bit depth "_view << value << " (only 8 bit is supported)"_view;
+      break;
+    case DecodeFailure::UnsupportedColor:
+      message << "Png: Unsupported color type "_view << value;
+      break;
+    }
+  };
+
+  Diagnostics::Message::write<128>(
+      Diagnostics::Log::Level::Error, describe, Diagnostics::Source(location));
 }
 
 [[gnu::cold, clang::noinline]] static auto log_unexpected_header(
     View::Bytes tag,
     Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
     -> void {
-  Diagnostics::Message<96> message(Diagnostics::Log::Level::Error, Diagnostics::Source(location));
-  message << "Png: First chunk must be \"IHDR\". header="_view << tag;
+  const auto describe = [&](Diagnostics::Message& message) {
+    message << "Png: First chunk must be \"IHDR\". header="_view << tag;
+  };
+
+  Diagnostics::Message::write<96>(
+      Diagnostics::Log::Level::Error, describe, Diagnostics::Source(location));
 }
 
 #ifndef NDEBUG
@@ -225,8 +233,12 @@ enum class DecodeFailure : U8 {
     Count offset,
     Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
     -> void {
-  Diagnostics::Message<96> message(Diagnostics::Log::Level::Error, Diagnostics::Source(location));
-  message << "Png: CRC-32 mismatch for chunk '"_view << tag << "' at offset "_view << S64(offset);
+  const auto describe = [&](Diagnostics::Message& message) {
+    message << "Png: CRC-32 mismatch for chunk '"_view << tag << "' at offset "_view << S64(offset);
+  };
+
+  Diagnostics::Message::write<96>(
+      Diagnostics::Log::Level::Error, describe, Diagnostics::Source(location));
 }
 
 #endif

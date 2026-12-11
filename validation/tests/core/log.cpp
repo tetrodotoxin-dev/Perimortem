@@ -191,47 +191,54 @@ VALIDATION_TEST(DiagnosticsLog, empty_message) {
   EXPECT(has_valid_header(last_entry()));
 }
 
-VALIDATION_TEST(DiagnosticsLog, message_raii_guard) {
-  Count events_before = total_events;
-
-  {
-    Diagnostics::Message<64> message(Diagnostics::Log::Level::Info);
-    message << "builder emitted value="_view << U32(42);
+VALIDATION_TEST(DiagnosticsLog, message_callback) {
+  const Count events_before = total_events;
+  Count writes = 0;
+  const auto describe = [&](Diagnostics::Message& writer) {
+    ++writes;
+    writer << "builder emitted value="_view << U32(42);
     EXPECT_EQ(total_events, events_before);
-  }
+  };
 
-  EXPECT(total_events > events_before);
+  Diagnostics::Message::write<64>(Diagnostics::Log::Level::Info, describe);
+  EXPECT_EQ(writes, Count(1));
+  EXPECT_EQ(total_events, events_before + 1);
   EXPECT(contains(last_entry(), "builder emitted value=42"_view));
+  EXPECT(contains(last_entry(), __FILE__ ":"_view));
   EXPECT(has_valid_header(last_entry()));
 }
 
 VALIDATION_TEST(DiagnosticsLog, message_capacity_reports_clipping) {
   const Count events_before = total_events;
 
-  {
-    Diagnostics::Message<8> message(Diagnostics::Log::Level::Info, Diagnostics::Source());
-    message << "clipped diagnostic"_view;
-  }
+  const auto describe = [](Diagnostics::Message& writer) { writer << "clipped diagnostic"_view; };
 
+  Diagnostics::Message::write<8>(Diagnostics::Log::Level::Info, describe, Diagnostics::Source());
   EXPECT_EQ(total_events, events_before + 2);
   EXPECT_EQ(prior_entry()[0], U8('E'));
   EXPECT(contains(prior_entry(), "clipped a diagnostic"_view));
   EXPECT(contains(last_entry(), "clipped "_view));
 }
 
-VALIDATION_TEST(DiagnosticsLog, suppressed_message_reports_clipping) {
+VALIDATION_TEST(DiagnosticsLog, suppressed_message) {
   Diagnostics::Log::set_level(Diagnostics::Log::Level::Error);
 
   const Count events_before = total_events;
 
-  {
-    Diagnostics::Message<4> message(Diagnostics::Log::Level::Info, Diagnostics::Source());
-    message << "suppressed diagnostic"_view;
-  }
+  Count writes = 0;
+  const auto describe = [&](Diagnostics::Message& writer) {
+    ++writes;
+    writer << "suppressed diagnostic"_view;
+  };
 
-  EXPECT_EQ(total_events, events_before + 1);
-  EXPECT_EQ(last_entry()[0], U8('E'));
-  EXPECT(contains(last_entry(), "clipped a diagnostic"_view));
+  Diagnostics::Message::write<4>(Diagnostics::Log::Level::Info, describe);
+  EXPECT_EQ(writes, Count(0));
+  EXPECT_EQ(total_events, events_before);
+
+  Diagnostics::Log::set_sink(nullptr);
+  Diagnostics::Message::write<4>(Diagnostics::Log::Level::Error, describe);
+  EXPECT_EQ(writes, Count(0));
+  EXPECT_EQ(total_events, events_before);
 }
 
 VALIDATION_TEST(DiagnosticsLog, bounded_header) {

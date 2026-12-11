@@ -20,7 +20,7 @@ static constexpr Count arena_read_limit =
     Allocator::largest_block_size - Allocator::Arena::arena_alignment;
 
 static auto describe_failure(
-    Diagnostics::Message<768>& warning,
+    Diagnostics::Message& warning,
     Filesystem::View::Path path,
     Perimortem::Core::View::Bytes operation,
     Perimortem::Core::View::Bytes stage) -> void {
@@ -39,15 +39,21 @@ static auto log_failure(
     Perimortem::Core::View::Bytes operation,
     Perimortem::Core::View::Bytes stage,
     S32 error) -> void {
-  Diagnostics::Message<768> warning(Diagnostics::Log::Level::Warning);
-  describe_failure(warning, path, operation, stage);
-  warning << " errno="_view << error;
+  const auto describe = [&](Diagnostics::Message& warning) {
+    describe_failure(warning, path, operation, stage);
+    warning << " errno="_view << error;
+  };
+
+  Diagnostics::Message::write<768>(Diagnostics::Log::Level::Warning, describe);
 }
 
 static auto log_size_limit(Filesystem::View::Path path, S64 measured, Count limit) -> void {
-  Diagnostics::Message<768> warning(Diagnostics::Log::Level::Warning);
-  describe_failure(warning, path, "read"_view, "size"_view);
-  warning << " value="_view << measured << " limit="_view << limit;
+  const auto describe = [&](Diagnostics::Message& warning) {
+    describe_failure(warning, path, "read"_view, "size"_view);
+    warning << " value="_view << measured << " limit="_view << limit;
+  };
+
+  Diagnostics::Message::write<768>(Diagnostics::Log::Level::Warning, describe);
 }
 
 static auto log_transfer_failure(
@@ -58,20 +64,23 @@ static auto log_transfer_failure(
     Bool stream_error,
     Bool end_of_file,
     S32 error) -> void {
-  Diagnostics::Message<768> warning(Diagnostics::Log::Level::Warning);
-  describe_failure(warning, path, operation, "content"_view);
-  warning << " transferred="_view << transferred << " expected="_view << expected;
+  const auto describe = [&](Diagnostics::Message& warning) {
+    describe_failure(warning, path, operation, "content"_view);
+    warning << " transferred="_view << transferred << " expected="_view << expected;
 
-  const Perimortem::Core::View::Bytes reason = stream_error  ? "stream_error"_view
-                                               : end_of_file ? "eof"_view
-                                                             : "short_transfer"_view;
-  warning << " reason="_view << reason;
+    const Perimortem::Core::View::Bytes reason = stream_error  ? "stream_error"_view
+                                                 : end_of_file ? "eof"_view
+                                                               : "short_transfer"_view;
+    warning << " reason="_view << reason;
 
-  // EOF and a short transfer can leave errno from an earlier operation.
-  // Report it only when stdio also identifies a stream error.
-  if (stream_error) {
-    warning << " errno="_view << error;
-  }
+    // EOF and a short transfer can leave errno from an earlier operation.
+    // Report it only when stdio also identifies a stream error.
+    if (stream_error) {
+      warning << " errno="_view << error;
+    }
+  };
+
+  Diagnostics::Message::write<768>(Diagnostics::Log::Level::Warning, describe);
 }
 
 static auto open_read(Filesystem::View::Path path) -> FILE* {

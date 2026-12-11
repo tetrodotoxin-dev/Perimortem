@@ -496,9 +496,12 @@ constexpr auto test_checksum(View::Bytes stream, View::Bytes source) -> Bool {
   U32 checksum =
       Data::read<Data::ByteOrder::Big, U32>(source.get_data() + source.get_size() - sizeof(U32));
   if (stream_checksum != checksum) [[unlikely]] {
-    Diagnostics::Message<128> error_message(Diagnostics::Log::Level::Error);
-    error_message << "Compression: Adler-32 checksum mismatch. checksum="_view << checksum
-                  << " stream_checksum="_view << stream_checksum;
+    const auto describe = [&](Diagnostics::Message& message) {
+      message << "Compression: Adler-32 checksum mismatch. checksum="_view << checksum
+              << " stream_checksum="_view << stream_checksum;
+    };
+
+    Diagnostics::Message::write<128>(Diagnostics::Log::Level::Error, describe);
     return False;
   }
 
@@ -951,10 +954,14 @@ auto Deflate::deflate(View::Bytes source, Level level) -> Thread::Bytes {
   case Level::Best:
     return deflate_dynamic(source, best_search_depth);
   default: {
-    Diagnostics::Message<128> warning_message(Diagnostics::Log::Level::Warning);
-    warning_message << "Compression: unknown compression level "_view << U8(level)
-                    << " requested, defaulting to Level::Default"_view;
-    return deflate_dynamic(source, default_search_depth);
+    const auto describe = [&](Diagnostics::Message& message) {
+      message << "Compression: unknown compression level "_view << U8(level)
+              << " requested, defaulting to Level::Default"_view;
+    };
+
+    auto result = deflate_dynamic(source, default_search_depth);
+    Diagnostics::Message::write<128>(Diagnostics::Log::Level::Warning, describe);
+    return result;
   }
   }
 }

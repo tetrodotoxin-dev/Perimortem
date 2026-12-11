@@ -258,11 +258,15 @@ auto Process::Thread::start(View::Bytes name, Function& function, void* context)
     Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
     -> void {
   const U32 close_error = GetLastError();
-  Diagnostics::Message<256> failure(Diagnostics::Log::Level::Error, Diagnostics::Source(location));
-  failure << "Process::Thread finished its callback but could not release "
-             "the native handle. Execution can continue, but the handle may "
-             "remain until process exit. error="_view
-          << close_error;
+  const auto describe = [&](Diagnostics::Message& message) {
+    message << "Process::Thread finished its callback but could not release "
+               "the native handle. Execution can continue, but the handle may "
+               "remain until process exit. error="_view
+            << close_error;
+  };
+
+  Diagnostics::Message::write<256>(
+      Diagnostics::Log::Level::Error, describe, Diagnostics::Source(location));
 }
 
 #endif
