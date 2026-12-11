@@ -115,7 +115,7 @@ class Chunk {
 
 constexpr Storage::Bytes<8> png_signature = {{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}};
 
-// Length, type and CRC32 each contribute four bytes (U32) to the chunk payload.
+// The length, type and CRC fields each add four bytes around the payload.
 constexpr Count chunk_metadata_size = 12;
 constexpr Count chunk_header_size = 8;
 
@@ -354,8 +354,8 @@ auto score_row(View::Bytes current_row, View::Bytes previous_row) -> FilterType 
   auto current_row_data = current_row.get_data();
   auto previous_row_data = previous_row.get_data();
 
-  // The first pixel has no left neighbor. Sub therefore matches None, while
-  // row dependent filters use only the sample above.
+  // The first pixel has no left neighbor, so Sub matches None. On later rows
+  // Up and Paeth use the sample above, while Average uses half its value.
   for (Count i = 0; i < channel_count; i++) {
     scores[U8(FilterType::None)] += residual_magnitude(current_row_data[i]);
     scores[U8(FilterType::Sub)] += residual_magnitude(current_row_data[i]);
@@ -484,8 +484,7 @@ constexpr auto apply_row_filter(
   }
 }
 
-// Applies adaptive PNG filtering to the source pixels, scoring all five filter
-// types per row and selecting the option with the lowest residual.
+// Scores the available PNG filters and writes the residual with the lowest score for each row.
 constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image) -> Thread::Bytes {
   const auto row_stride = Count(image.get_extent(0)) * Formats::Rgba8::get_byte_count();
   const auto output_size = Count(image.get_extent(1)) * (1 + row_stride);
@@ -728,9 +727,16 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
   // PNG requires IHDR to be the first chunk. Reading any other payload as
   // ImageInfo would assign dimensions and encoding from unrelated bytes.
   constexpr auto header_tag = "IHDR"_view;
-  auto chunk_tag = source.slice(png_signature.get_size() + sizeof(U32), header_tag.get_size());
-  if (chunk_tag != "IHDR"_view) [[unlikely]] {
+  constexpr Count header_offset = png_signature.get_size();
+  const auto chunk_tag = source.slice(header_offset + sizeof(U32), header_tag.get_size());
+  if (chunk_tag != header_tag) [[unlikely]] {
     log_unexpected_header(chunk_tag);
+    return ImageInfo();
+  }
+
+  const U32 length = Data::read<Data::ByteOrder::Big, U32>(source.get_data() + header_offset);
+  if (length != ImageInfo::size) [[unlikely]] {
+    Diagnostics::Log::error("Png: IHDR must contain 13 bytes"_view);
     return ImageInfo();
   }
 
@@ -738,8 +744,7 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
   // aligned storage without reading the native structure's trailing padding.
   ImageInfo image_info;
   Data::copy(
-      Data::cast<U8>(&image_info),
-      source.get_data() + png_signature.get_size() + sizeof(U32) + header_tag.get_size(),
+      Data::cast<U8>(&image_info), source.get_data() + header_offset + chunk_header_size,
       ImageInfo::size);
 
   // Rgba8 output supports only 8 bit samples. Other PNG depths require separate
@@ -889,6 +894,33 @@ constexpr auto
       .visit(value_visitor, error_visitor);
 }
 
+// Inflation needs contiguous input. The chunk scan measures the total payload and checks CRCs
+// in Debug, so this pass can allocate once and copy each payload in order.
+[[clang::noinline]] static auto process_split_data(
+    const ImageInfo info,
+    Count scanline_size,
+    View::Bytes chunks,
+    Count binary_size,
+    View::Bytes palette) -> Storage::Option<Matrix<Formats::Rgba8>> {
+  Thread::Bytes merged_data;
+  merged_data.forgetful_resize(binary_size);
+
+  auto output = merged_data.get_access();
+  Count written = 0;
+  for (Count offset = 0; offset < chunks.get_size();) {
+    const auto chunk = read_chunk<False>(chunks, offset);
+    if (chunk.get_type() == "IDAT"_view) {
+      const auto data = chunk.get_data();
+      Data::copy(output.get_data() + written, data.get_data(), data.get_size());
+      written += data.get_size();
+    }
+
+    offset += chunk_metadata_size + chunk.get_length();
+  }
+
+  return process_data(info, scanline_size, merged_data.get_view(), palette);
+}
+
 auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
   // `read_header` uses zero dimensions as its failure state. PNG also forbids
   // an empty dimension, so both cases produce the same empty result.
@@ -945,31 +977,15 @@ auto Formats::Png::decode(const View::Bytes source) -> Matrix<Formats::Rgba8> {
     return Matrix<Formats::Rgba8>();
   }
 
-  // A single nonempty IDAT can be read directly. For split streams, validate
-  // every chunk before allocating once and copying the payloads in order.
-  Thread::Bytes merged_data;
-  if (binary_size != binary_data.get_size()) {
-    merged_data.forgetful_resize(binary_size);
-
-    auto output = merged_data.get_access();
-    Count written = 0;
-    for (Count offset = first_data_offset; offset < chunk_offset;) {
-      const auto chunk = read_chunk<False>(source, offset);
-      if (chunk.get_type() == "IDAT"_view) {
-        const auto data = chunk.get_data();
-        Data::copy(output.get_data() + written, data.get_data(), data.get_size());
-        written += data.get_size();
-      }
-
-      offset += chunk_metadata_size + chunk.get_length();
-    }
-
-    binary_data = merged_data.get_view();
-  }
-
   auto value_visitor = [](Matrix<Formats::Rgba8>& image) { return Data::take(image); };
 
   auto none_visitor = [] { return Matrix<Formats::Rgba8>(); };
+
+  if (binary_size != binary_data.get_size()) {
+    const auto chunks = source.slice(first_data_offset, chunk_offset - first_data_offset);
+    return process_split_data(info, scanline_size, chunks, binary_size, palette)
+        .visit(value_visitor, none_visitor);
+  }
 
   return process_data(info, scanline_size, binary_data, palette).visit(value_visitor, none_visitor);
 }

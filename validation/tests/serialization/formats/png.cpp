@@ -200,6 +200,31 @@ VALIDATION_TEST(SerializationPng, decode_invalid) {
   EXPECT_EQ(image.get_row_count(), U32(0));
 }
 
+VALIDATION_TEST(SerializationPng, ihdr_length) {
+  constexpr auto signature = "\x89PNG\r\n\x1a\n"_view;
+  constexpr auto short_header =
+      "\0\0\0\x0cIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\xc0\x2d\x97\xf5"_view;
+  constexpr auto long_header =
+      "\0\0\0\x0eIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\xff\x6b\x7b\x2e\x40"_view;
+  constexpr auto tail =
+      "\0\0\0\x0dIDAT\x78\x9c\x63\x60\x60\x60\x60\0\0\0\x05\0\x01"
+      "\xa5\xf6\x45\x40\0\0\0\0IEND\xae\x42\x60\x82"_view;
+
+  const auto expect_rejected = [&](View::Bytes header) {
+    Thread::Bytes source(signature);
+    source.concat(header);
+    source.concat(tail);
+
+    const Count requests = Allocator::Bibliotheca::check_out_requests();
+    EXPECT(Formats::Png::decode(source.get_view()).is_empty());
+    EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
+    EXPECT(Log::error_contains("Png: IHDR must contain 13 bytes"_view));
+  };
+
+  expect_rejected(short_header);
+  expect_rejected(long_header);
+}
+
 // The altered IHDR has a matching CRC so decoding reaches the extent check.
 // It must reject the claimed storage before inflating the tiny source payload.
 
@@ -443,7 +468,6 @@ VALIDATION_TEST(SerializationPng, chunk_header_trunc) {
 }
 
 VALIDATION_TEST(SerializationPng, chunk_length_overrun) {
-  // PNG with a chunk that claims a length of 4294967295 bytes.
   auto source = read_fixture("validation/data/pngs/error_overrun.png"_view);
   ASSERT_NOT(source.is_empty());
 

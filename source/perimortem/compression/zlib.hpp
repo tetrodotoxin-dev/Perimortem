@@ -9,7 +9,7 @@
 
 namespace Perimortem::Compression::Zlib {
 // Checks the wrapper header before a caller reserves decoded storage. Block
-// contents and the payload checksum are checked during inflation.
+// contents are checked during inflation, which also checks the payload checksum when enabled.
 auto validate_header(Core::View::Bytes source) -> Bool;
 
 // Calculates the trailer checksum over the uncompressed payload. The encoder

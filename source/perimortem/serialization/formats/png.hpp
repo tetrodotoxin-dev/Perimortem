@@ -37,10 +37,9 @@ class Png {
   //
   static EXPORTED(PERIMORTEM) auto decode(Core::View::Bytes source) -> Memory::Matrix<Rgba8>;
 
-  // Encodes a two dimensional Rgba8 View to a PNG byte stream. Adaptive
-  // filtering scores each row under all five filter types and writes the lowest
-  // scoring choice. The caller keeps every sample accessible until the
-  // synchronous call returns.
+  // Encodes a two dimensional Rgba8 View to a PNG byte stream. The first row
+  // compares None and Sub. Later rows score all five filters and write the
+  // residual with the lowest score.
   //
   // Returns empty bytes for an invalid or empty View.
   //

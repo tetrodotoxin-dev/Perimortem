@@ -17,9 +17,9 @@ namespace Perimortem::Compression {
 // storage lives directly in the value.
 //
 // Fixed lookup storage supports at most 320 symbols. A code length from one
-// through fifteen selects that symbol, while zero omits it. Deflate validates
-// decoded lengths before construction and its encoder produces the same bounded
-// form. Construction indexes the fixed tables without repeating those checks
+// through fifteen selects that symbol, while zero omits it. Inflation validates
+// decoded lengths before construction. Deflate produces the same bounded form.
+// Construction indexes the fixed tables without repeating those checks
 // for each symbol. Calling it outside that internal contract is undefined.
 class Huffman {
  public:
