@@ -50,6 +50,18 @@ auto perimortem_filesystem_entry_inspect(perimortem_filesystem_view_path path)
   return Filesystem::Entry::inspect(EntryInputPath(path)).visit(observed, failed);
 }
 
+auto perimortem_filesystem_entry_rename(
+    perimortem_filesystem_view_path source,
+    perimortem_filesystem_view_path destination) -> U8 {
+  const Bool valid_source = source.native.data && source.native.size != 0;
+  const Bool valid_destination = destination.native.data && destination.native.size != 0;
+  if (!valid_source || !valid_destination) {
+    return 1;
+  }
+
+  return Filesystem::Entry::rename(EntryInputPath(source), EntryInputPath(destination)) ? 0 : 1;
+}
+
 auto perimortem_filesystem_entry_is_null(perimortem_filesystem_entry entry) -> U8 {
   return Data::bit_cast<Filesystem::Entry>(entry).is_null().value;
 }

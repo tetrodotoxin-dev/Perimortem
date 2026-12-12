@@ -9,6 +9,7 @@
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/allocator/bibliotheca.hpp"
+#include "perimortem/memory/global/bytes.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
@@ -36,9 +37,13 @@ static auto read_fixture(View::Bytes path) -> Global::Bytes {
   const auto missing = []() -> Global::Bytes { return {}; };
 
   const auto read_path = [&](const Filesystem::Path<>& selected) -> Global::Bytes {
-    const auto retain = [](Global::Bytes& bytes) { return Data::take(bytes); };
+    Global::Bytes bytes;
+    const Container::Resizable<Access::Bytes> output(bytes);
+    if (!Filesystem::File::read(selected, output)) {
+      return {};
+    }
 
-    return Filesystem::File::read(selected).visit(retain, missing);
+    return bytes;
   };
 
   return Filesystem::Path<>::decode(text.get_view()).visit(read_path, missing);

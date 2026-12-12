@@ -114,6 +114,23 @@ auto Filesystem::Directory::open_or_create(View::Path path) -> Bool {
   return Entry::inspect(path).visit(is_directory, failed);
 }
 
+auto Filesystem::Directory::remove(View::Path path) -> Bool {
+
+#ifdef TOOLCHAIN_WINDOWS
+
+  return RemoveDirectoryA(path.get_native()) != 0;
+
+#elifdef TOOLCHAIN_LINUX
+
+  return rmdir(path.get_native()) == 0;
+
+#else
+
+  return False;
+
+#endif
+}
+
 class ListedPath final : public Filesystem::View::Path {
  public:
   ListedPath(Perimortem::Core::View::Bytes bytes) : Filesystem::View::Path(bytes) {}

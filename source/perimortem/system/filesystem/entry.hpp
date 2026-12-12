@@ -39,6 +39,10 @@ class Entry {
   static EXPORTED(PERIMORTEM) auto inspect(View::Path path)
       -> Core::Storage::Result<Entry, Failure>;
 
+  // Renames the current entry at source within its filesystem. The destination must be vacant. When
+  // source selects a final symbolic link, the link itself moves.
+  static EXPORTED(PERIMORTEM) auto rename(View::Path source, View::Path destination) -> Bool;
+
   constexpr auto is_null() const -> Bool { return native.is_empty(); }
 
   // The entry must contain an observation before its bytes can be used as a Path.

@@ -190,3 +190,29 @@ U32 perimortem_validation_entry_inspect(
 
   return 0;
 }
+
+U32 perimortem_validation_directory_rename(
+    perimortem_filesystem_view_path source,
+    perimortem_filesystem_view_path destination) {
+  if (perimortem_filesystem_entry_rename(source, destination) != 1) {
+    return 1;
+  }
+
+  if (perimortem_filesystem_directory_remove(source) != 1) {
+    return 2;
+  }
+
+  if (perimortem_filesystem_directory_remove(destination) != 0) {
+    return 3;
+  }
+
+  if (perimortem_filesystem_entry_rename(source, destination) != 0) {
+    return 4;
+  }
+
+  if (perimortem_filesystem_directory_remove(source) != 1) {
+    return 5;
+  }
+
+  return 0;
+}

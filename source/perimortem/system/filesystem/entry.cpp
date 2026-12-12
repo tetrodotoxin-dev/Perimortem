@@ -8,11 +8,17 @@
 #include <errhandlingapi.h>
 #include <fileapi.h>
 #include <sdkddkver.h>
+#include <windef.h>
 #include <winerror.h>
+
+// MoveFileExA with zero flags keeps the operation on one volume and preserves an existing target.
+#include <winbase.h>
 
 #elifdef TOOLCHAIN_LINUX
 
 #include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
 #include <sys/stat.h>
 
 #endif
@@ -61,6 +67,25 @@ auto Filesystem::Entry::inspect(View::Path path) -> Storage::Result<Entry, Failu
 #else
 
   return Failure(Failure::Reason::UnsupportedHost, 0);
+
+#endif
+}
+
+auto Filesystem::Entry::rename(View::Path source, View::Path destination) -> Bool {
+
+#ifdef TOOLCHAIN_WINDOWS
+
+  return MoveFileExA(source.get_native(), destination.get_native(), 0) != 0;
+
+#elifdef TOOLCHAIN_LINUX
+
+  const S32 renamed = renameat2(
+      AT_FDCWD, source.get_native(), AT_FDCWD, destination.get_native(), RENAME_NOREPLACE);
+  return renamed == 0;
+
+#else
+
+  return False;
 
 #endif
 }

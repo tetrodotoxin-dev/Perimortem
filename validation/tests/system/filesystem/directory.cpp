@@ -143,6 +143,37 @@ VALIDATION_TEST(SystemDirectory, tree) {
   with_directory(exercise, result);
 }
 
+VALIDATION_TEST(SystemDirectory, rename) {
+  const auto exercise = [&](const Filesystem::Path<>& directory) {
+    auto source = directory;
+    auto destination = directory;
+    ASSERT(source.append("source"_view));
+    ASSERT(destination.append("destination"_view));
+    ASSERT(Filesystem::Directory::create(source));
+    ASSERT(Filesystem::Directory::create(destination));
+    auto child = source;
+    ASSERT(child.append("child"_view));
+    ASSERT(Filesystem::File::write("content"_view, child));
+
+    const auto source_native = source.get_view().get_view();
+    const auto destination_native = destination.get_view().get_view();
+    const perimortem_filesystem_view_path source_record(
+        perimortem_view_bytes(source_native.get_data(), source_native.get_size()));
+    const perimortem_filesystem_view_path destination_record(
+        perimortem_view_bytes(destination_native.get_data(), destination_native.get_size()));
+    ASSERT_EQ(perimortem_validation_directory_rename(source_record, destination_record), U32(0));
+
+    auto moved_child = destination;
+    Global::Bytes contents;
+    const Container::Resizable<Access::Bytes> output(contents);
+    ASSERT(moved_child.append("child"_view));
+    ASSERT(Filesystem::File::read(moved_child, output));
+    EXPECT_EQ(contents.get_view(), "content"_view);
+  };
+
+  with_directory(exercise, result);
+}
+
 VALIDATION_TEST(SystemDirectory, list_abi) {
   const auto exercise = [&](const Filesystem::Path<>& directory) {
     Global::Bytes bytes;
@@ -247,7 +278,7 @@ VALIDATION_TEST(SystemDirectory, changes) {
     ASSERT(gone.append("gone"_view));
 
     ASSERT(Filesystem::Directory::create(gone));
-    ASSERT(remove_directory(gone));
+    ASSERT(Filesystem::Directory::remove(gone));
     bytes.resize(8);
 
     const auto unexpected = [&](const Filesystem::Entry&) { EXPECT(False); };
@@ -335,13 +366,10 @@ VALIDATION_TEST(SystemDirectory, links) {
 
     Filesystem::Entry::inspect(link).visit(inspect_link, rejected);
 
-    const auto inspect = [&](const Global::Bytes& bytes) {
-      EXPECT_EQ(bytes.get_view(), "target"_view);
-    };
-
-    const auto missing = [&] { EXPECT(False); };
-
-    Filesystem::File::read(link).visit(inspect, missing);
+    Global::Bytes bytes;
+    const Container::Resizable<Access::Bytes> file_output(bytes);
+    EXPECT(Filesystem::File::read(link, file_output));
+    EXPECT_EQ(bytes.get_view(), "target"_view);
     EXPECT(Filesystem::File::remove(link));
     const auto inspect_source = [&](const Filesystem::Entry& entry) {
       EXPECT_EQ(entry.get_kind(), Filesystem::Entry::Kind::File);

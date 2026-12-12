@@ -5,16 +5,6 @@
 
 #include <stdio.h>
 
-#ifdef TOOLCHAIN_WINDOWS
-
-#include <direct.h>
-
-#elifdef TOOLCHAIN_LINUX
-
-#include <unistd.h>
-
-#endif
-
 #include "perimortem/core/data.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/filesystem/directory.hpp"
@@ -47,19 +37,6 @@ auto Perimortem::Tests::create_directory(Toolchain::Validation::Test::TestResult
   return directory;
 }
 
-auto Perimortem::Tests::remove_directory(Filesystem::View::Path path) -> Bool {
-
-#ifdef TOOLCHAIN_WINDOWS
-
-  return _rmdir(path.get_native()) == 0;
-
-#else
-
-  return rmdir(path.get_native()) == 0;
-
-#endif
-}
-
 auto Perimortem::Tests::remove_tree(Filesystem::View::Path path) -> Bool {
   Memory::Thread::Bytes storage;
   const Memory::Container::Resizable<Access::Bytes> output(storage);
@@ -85,7 +62,7 @@ auto Perimortem::Tests::remove_tree(Filesystem::View::Path path) -> Bool {
     return False;
   }
 
-  return remove_directory(path);
+  return Filesystem::Directory::remove(path);
 }
 
 #endif

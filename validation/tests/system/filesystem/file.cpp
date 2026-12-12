@@ -22,10 +22,14 @@
 #endif
 
 #include "perimortem/core/data.hpp"
+#include "perimortem/core/storage/bytes.hpp"
+#include "perimortem/memory/allocator/limits.hpp"
+#include "perimortem/memory/global/bytes.hpp"
 #include "perimortem/memory/managed/bytes.hpp"
 #include "perimortem/system/filesystem/directory.hpp"
 #include "perimortem/system/filesystem/entry.hpp"
 #include "validation/tests/log.hpp"
+#include "validation/tests/system/filesystem/file_c.h"
 #include "validation/tests/system/filesystem/temporary.hpp"
 
 using namespace Perimortem::Core;
@@ -44,9 +48,8 @@ static Harness SystemFile = {
 
 static constexpr auto contents = "{\"value\":42}\0\xff"_view;
 
-template <typename value_type>
 static auto expect_contents(
-    Storage::Option<value_type>&& observed,
+    Storage::Option<View::Bytes> observed,
     View::Bytes expected,
     Test::TestResult& result) -> void {
   const auto inspect = [&](View::Bytes bytes) { EXPECT_EQ(bytes, expected); };
@@ -111,14 +114,17 @@ VALIDATION_TEST(SystemFile, lifecycle) {
   const auto exercise = [&](const Filesystem::Path<>& directory) {
     Allocator::Arena arena;
     Filesystem::Path<Managed::Bytes> source(directory, arena);
+    Global::Bytes bytes;
+    Managed::Bytes managed_bytes(arena);
+    const Container::Resizable<Access::Bytes> output(bytes);
+    const Container::Resizable<Access::Bytes> managed_output(managed_bytes);
     auto destination = directory;
     ASSERT(source.append("\xf0\x9f\x90\xa1.bin"_view));
     ASSERT(destination.append("copy.bin"_view));
     ASSERT(Filesystem::File::write(contents, source));
     expect_native(source, contents, result);
-    expect_contents(Filesystem::File::read(source), contents, result);
-
-    expect_contents(Filesystem::File::read(arena, source), contents, result);
+    expect_contents(Filesystem::File::read(source, output), contents, result);
+    expect_contents(Filesystem::File::read(source, managed_output), contents, result);
 
     expect_entry(source, Filesystem::Entry::Kind::File, result);
 
@@ -129,14 +135,80 @@ VALIDATION_TEST(SystemFile, lifecycle) {
     expect_native(source, contents, result);
 
     ASSERT(Filesystem::File::write({}, source));
-    expect_contents(Filesystem::File::read(source), {}, result);
-    expect_contents(Filesystem::File::read(arena, source), {}, result);
+    expect_contents(Filesystem::File::read(source, output), {}, result);
+    expect_contents(Filesystem::File::read(source, managed_output), {}, result);
+    EXPECT(bytes.is_empty());
+    EXPECT(managed_bytes.is_empty());
     expect_entry(source, Filesystem::Entry::Kind::File, result);
     ASSERT(Filesystem::File::copy(source, destination));
     expect_native(destination, {}, result);
     EXPECT(Filesystem::File::remove(source));
     EXPECT_NOT(Filesystem::File::remove(source));
     expect_missing(source, result);
+  };
+
+  with_directory(exercise, result);
+}
+
+VALIDATION_TEST(SystemFile, c_abi) {
+  const auto exercise = [&](const Filesystem::Path<>& directory) {
+    auto source = directory;
+    auto destination = directory;
+    ASSERT(source.append("source.bin"_view));
+    ASSERT(destination.append("copy.bin"_view));
+
+    const auto input = source.get_view().get_view();
+    const auto output = destination.get_view().get_view();
+    const perimortem_filesystem_view_path source_record(
+        perimortem_view_bytes(input.get_data(), input.get_size()));
+    const perimortem_filesystem_view_path destination_record(
+        perimortem_view_bytes(output.get_data(), output.get_size()));
+    const perimortem_view_bytes data(contents.get_data(), contents.get_size());
+
+    ASSERT_EQ(perimortem_validation_file_io(source_record, destination_record, data), U32(0));
+    expect_missing(source, result);
+    expect_native(destination, contents, result);
+
+    ASSERT(Filesystem::File::append("\n\0"_view, destination));
+    expect_native(destination, "{\"value\":42}\0\xff\n\0"_view, result);
+    ASSERT(Filesystem::Entry::rename(destination, source));
+    expect_missing(destination, result);
+    expect_native(source, "{\"value\":42}\0\xff\n\0"_view, result);
+  };
+
+  with_directory(exercise, result);
+}
+
+VALIDATION_TEST(SystemFile, short_read) {
+  const auto exercise = [&](const Filesystem::Path<>& directory) {
+    auto file = directory;
+    ASSERT(file.append("short.bin"_view));
+    const Storage::Bytes<8192> contents;
+    ASSERT(Filesystem::File::write(contents.get_view(), file));
+
+    class ReadStorage {
+     public:
+      Filesystem::View::Path file;
+      Global::Bytes bytes;
+      Bool truncated = False;
+    };
+
+    ReadStorage storage(file, Global::Bytes());
+    const auto resize = [](void* context, Count size) -> Access::Bytes {
+      auto& output = *Data::cast<ReadStorage>(context);
+      if (size != 0) {
+        output.truncated = Filesystem::File::write({}, output.file);
+      }
+
+      output.bytes.forgetful_resize(size);
+      return output.bytes.get_access();
+    };
+
+    const Container::Resizable<Access::Bytes> output(&storage, resize, resize);
+    EXPECT_NOT(Filesystem::File::read(file, output));
+    EXPECT(storage.truncated);
+    EXPECT(storage.bytes.is_empty());
+    EXPECT(Log::warning_contains("reason=eof"_view));
   };
 
   with_directory(exercise, result);
@@ -150,15 +222,16 @@ VALIDATION_TEST(SystemFile, failures) {
     ASSERT(destination.append("preserved.txt"_view));
     ASSERT(Filesystem::File::write(contents, destination));
 
-    EXPECT_NOT(Filesystem::File::read(absent));
+    Global::Bytes bytes(contents);
+    const Container::Resizable<Access::Bytes> output(bytes);
+    EXPECT_NOT(Filesystem::File::read(absent, output));
+    EXPECT_EQ(bytes.get_view(), contents);
     EXPECT(Log::warning_contains("read failed. path="_view));
     const auto location = absent.get_view().get_view();
     EXPECT(Log::warning_contains(location.slice(0, location.get_size() - 1)));
     EXPECT(Log::warning_contains("stage=open errno="_view));
 
-    Allocator::Arena arena;
-    EXPECT_NOT(Filesystem::File::read(arena, absent));
-    EXPECT_NOT(Filesystem::File::read(directory));
+    EXPECT_NOT(Filesystem::File::read(directory, output));
     EXPECT_NOT(Filesystem::File::write(contents, directory));
     EXPECT_NOT(Filesystem::File::copy(absent, destination));
     expect_native(destination, contents, result);
@@ -207,7 +280,9 @@ VALIDATION_TEST(SystemFile, long_paths) {
     expect_native(file, contents, result);
 
     Allocator::Arena arena;
-    expect_contents(Filesystem::File::read(arena, file), contents, result);
+    Managed::Bytes bytes(arena);
+    const Container::Resizable<Access::Bytes> file_output(bytes);
+    expect_contents(Filesystem::File::read(file, file_output), contents, result);
     expect_entry(file, Filesystem::Entry::Kind::File, result);
 
     Global::Bytes children;
@@ -271,31 +346,16 @@ VALIDATION_TEST(SystemFile, limit) {
     auto file = directory;
     ASSERT(file.append("large"_view));
     ASSERT(Filesystem::File::write({}, file));
-    constexpr Count first_oversize = (Count(1) << 35) + 1;
+    constexpr Count first_oversize =
+        Allocator::largest_block_size - Allocator::Arena::arena_alignment + 1;
     if (!resize_sparse(file, first_oversize)) {
       SKIP("The host cannot create the sparse size-limit fixture."_view);
     }
 
-    EXPECT_NOT(Filesystem::File::read(file));
-    EXPECT(Log::warning_contains("stage=size value=34359738369 limit=34359738368"_view));
-  };
-
-  with_directory(exercise, result);
-}
-
-VALIDATION_TEST(SystemFile, arena_limit) {
-  const auto exercise = [&](const Filesystem::Path<>& directory) {
-    auto file = directory;
-    ASSERT(file.append("large"_view));
-    ASSERT(Filesystem::File::write({}, file));
-    constexpr Count block_size = Count(1) << 35;
-    constexpr Count first_oversize = block_size - Allocator::Arena::arena_alignment + 1;
-    if (!resize_sparse(file, first_oversize)) {
-      SKIP("The host cannot create the sparse size-limit fixture."_view);
-    }
-
-    Allocator::Arena arena;
-    EXPECT_NOT(Filesystem::File::read(arena, file));
+    Global::Bytes bytes(contents);
+    const Container::Resizable<Access::Bytes> output(bytes);
+    EXPECT_NOT(Filesystem::File::read(file, output));
+    EXPECT_EQ(bytes.get_view(), contents);
     EXPECT(Log::warning_contains("stage=size value=34359738361 limit=34359738360"_view));
   };
 

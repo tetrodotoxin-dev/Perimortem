@@ -29,6 +29,9 @@ class Directory {
   // entry fails. Parent links retain host behavior.
   static EXPORTED(PERIMORTEM) auto open_or_create(View::Path path) -> Bool;
 
+  // Removes one empty directory. The host handles links according to its directory removal rules.
+  static EXPORTED(PERIMORTEM) auto remove(View::Path path) -> Bool;
+
   // Lists immediate children in host order. A directory with no observed children returns a null
   // Entry. Every error leaves output empty. Keep the input Path separate from output. The entries
   // and their Paths remain valid until output is resized, moved, reused or released. Align output

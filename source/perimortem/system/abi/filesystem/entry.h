@@ -54,6 +54,13 @@ C_LINKAGE EXPORTED(PERIMORTEM)
 perimortem_filesystem_entry_result perimortem_filesystem_entry_inspect(
     perimortem_filesystem_view_path path);
 
+// Renames the entry at source to a vacant destination within the same filesystem. Returns zero on
+// success and one on failure.
+C_LINKAGE EXPORTED(PERIMORTEM)
+U8 perimortem_filesystem_entry_rename(
+    perimortem_filesystem_view_path source,
+    perimortem_filesystem_view_path destination);
+
 C_LINKAGE EXPORTED(PERIMORTEM)
 U8 perimortem_filesystem_entry_is_null(perimortem_filesystem_entry entry);
 

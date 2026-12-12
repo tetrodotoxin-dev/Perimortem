@@ -37,17 +37,14 @@ static auto load_json(View::Bytes source_path) -> void {
 
   auto path = Filesystem::Path<>::decode(location.get_view());
   const auto load_source = [](const Filesystem::Path<>& selected) {
-    auto source = Filesystem::File::read(selected);
-    auto value_visitor = [](const Global::Bytes& contents) {
-      json_text.set_pointer(0);
-      json_text << contents;
-    };
-
-    auto none_visitor = [] {
+    Thread::Bytes bytes;
+    const Container::Resizable<Access::Bytes> output(bytes);
+    if (!Filesystem::File::read(selected, output)) {
       Diagnostics::Log::fatal("Unable to load JSON benchmark source."_view);
-    };
+    }
 
-    source.visit(value_visitor, none_visitor);
+    json_text.set_pointer(0);
+    json_text << bytes.get_view();
   };
 
   const auto invalid_path = [] {

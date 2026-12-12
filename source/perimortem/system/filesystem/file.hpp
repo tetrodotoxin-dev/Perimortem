@@ -3,10 +3,10 @@
 
 #pragma once
 
+#include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/view/bytes.hpp"
-#include "perimortem/memory/allocator/arena.hpp"
-#include "perimortem/memory/global/bytes.hpp"
+#include "perimortem/memory/container/resizable.hpp"
 #include "perimortem/system/filesystem/view/path.hpp"
 
 namespace Perimortem::System::Filesystem {
@@ -15,16 +15,15 @@ namespace Perimortem::System::Filesystem {
 // into memory which can make File operations increadibly expensive.
 class File {
  public:
-  // Reads the opened file into a new Global Bytes allocation. Reads require a seekable stream and
-  // use the platform's largest Bibliotheca block as the size limit. A shorter transfer fails and
-  // later growth is left unread.
-  static EXPORTED(PERIMORTEM) auto read(View::Path path)
-      -> Core::Storage::Option<Memory::Global::Bytes>;
-
-  // Reads into the caller Arena and returns a View to the allocated bytes. Stream sizing, transfer
-  // and closure follow the Global Bytes overload. The file must fit in one Arena allocation after
-  // reserving its page link.
-  static EXPORTED(PERIMORTEM) auto read(Memory::Allocator::Arena& arena, View::Path path)
+  // Reads a seekable file into caller storage and returns a View valid until that storage changes.
+  // Keep the Path separate from output. The measured size must fit in the largest Bibliotheca block
+  // after allowing for an Arena page link, so the same limit works with Managed storage.
+  //
+  // Opening, sizing and storage refusal leave output intact. The read fills the measured extent
+  // even if the file grows. If transfer or closure fails after resizing, output is cleared.
+  static EXPORTED(PERIMORTEM) auto read(
+      View::Path path,
+      Memory::Container::Resizable<Core::Access::Bytes> output)
       -> Core::Storage::Option<Core::View::Bytes>;
 
   // Creates or truncates the selected file and writes the complete source. Success includes stream
@@ -32,11 +31,14 @@ class File {
   // or close failure.
   static EXPORTED(PERIMORTEM) auto write(Core::View::Bytes data, View::Path path) -> Bool;
 
+  // Appends bytes to the file and creates it if missing. An empty append leaves existing contents
+  // intact. A failed transfer or close can leave some of the new bytes written.
+  static EXPORTED(PERIMORTEM) auto append(Core::View::Bytes data, View::Path path) -> Bool;
+
   // Copies the complete source content before opening the destination for replacement. A read
   // failure leaves the destination untouched. A write failure may leave partial destination
   // content, as write documents. Copying the same location is valid because source bytes are
-  // retained through the write. Metadata is not copied. Copy uses the Arena read overload and
-  // retains its temporary allocation until return.
+  // retained through the write. Metadata is not copied.
   static EXPORTED(PERIMORTEM) auto copy(View::Path source, View::Path destination) -> Bool;
 
   // Delegates removal to the host without preclassifying the selected filesystem object. This

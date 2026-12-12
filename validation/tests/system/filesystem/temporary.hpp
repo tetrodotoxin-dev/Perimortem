@@ -13,7 +13,6 @@
 
 namespace Perimortem::Tests {
 
-auto remove_directory(System::Filesystem::View::Path path) -> Bool;
 auto remove_tree(System::Filesystem::View::Path path) -> Bool;
 auto create_directory(Toolchain::Validation::Test::TestResult& result)
     -> Core::Storage::Option<System::Filesystem::Path<>>;

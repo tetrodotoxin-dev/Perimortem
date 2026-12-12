@@ -6,17 +6,17 @@
 #include <errno.h>
 #include <stdio.h>
 
-#include "perimortem/core/data.hpp"
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/diagnostics/message.hpp"
+#include "perimortem/memory/allocator/arena.hpp"
 #include "perimortem/memory/allocator/limits.hpp"
-#include "perimortem/memory/managed/bytes.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Perimortem::System;
 
-static constexpr Count arena_read_limit =
+static constexpr Count read_limit =
     Allocator::largest_block_size - Allocator::Arena::arena_alignment;
 
 static auto describe_failure(
@@ -110,7 +110,7 @@ static auto close_file(
   return closed == 0;
 }
 
-static auto read_size(FILE* file, Filesystem::View::Path path, Count limit, Count& size) -> Bool {
+static auto read_size(FILE* file, Filesystem::View::Path path, Count& size) -> Bool {
   // Size and content come from the same opened stream. A separate Entry query could observe a
   // replacement at this path while this stream still reads the previous file. This still permits
   // concurrent changes to that file.
@@ -136,8 +136,8 @@ static auto read_size(FILE* file, Filesystem::View::Path path, Count limit, Coun
     return False;
   }
 
-  if (Count(measured) > limit) [[unlikely]] {
-    log_size_limit(path, measured, limit);
+  if (Count(measured) > read_limit) [[unlikely]] {
+    log_size_limit(path, measured, read_limit);
     return False;
   }
 
@@ -175,64 +175,45 @@ static auto read_file(FILE* file, Filesystem::View::Path path, Access::Bytes dat
   return complete;
 }
 
-auto Filesystem::File::read(View::Path path) -> Storage::Option<Global::Bytes> {
+auto Filesystem::File::read(View::Path path, Container::Resizable<Access::Bytes> output)
+    -> Storage::Option<Perimortem::Core::View::Bytes> {
   FILE* file = open_read(path);
   if (!file) [[unlikely]] {
     return {};
   }
 
   Count size = 0;
-  const Bool sized = read_size(file, path, Allocator::largest_block_size, size);
+  const Bool sized = read_size(file, path, size);
   if (!sized) {
     close_file(file, path, "read"_view);
     return {};
   }
 
-  Global::Bytes data;
-  data.forgetful_resize(size);
-
-  const Bool complete = read_file(file, path, data.get_access());
-
-  const Bool closed = close_file(file, path, "read"_view);
-  if (!complete || !closed) {
-    return {};
-  }
-
-  return Data::take(data);
-}
-
-auto Filesystem::File::read(Allocator::Arena& arena, View::Path path)
-    -> Storage::Option<Perimortem::Core::View::Bytes> {
-  FILE* file = open_read(path);
-  if (!file) {
-    return {};
-  }
-
-  Count size = 0;
-  const Bool sized = read_size(file, path, arena_read_limit, size);
-  if (!sized) {
+  const auto data = output.forgetful_resize(size);
+  if (data.get_size() != size) [[unlikely]] {
     close_file(file, path, "read"_view);
     return {};
   }
 
-  Managed::Bytes data(arena);
-  data.forgetful_resize(size);
-
-  const Bool complete = read_file(file, path, data.get_access());
-
+  const Bool complete = read_file(file, path, data);
   const Bool closed = close_file(file, path, "read"_view);
   if (!complete || !closed) {
+    output.forgetful_resize(0);
     return {};
   }
 
   return data.get_view();
 }
 
-auto Filesystem::File::write(Perimortem::Core::View::Bytes data, View::Path path) -> Bool {
-  FILE* file = fopen(path.get_native(), "wb");
+static auto write_file(
+    Perimortem::Core::View::Bytes data,
+    Filesystem::View::Path path,
+    const char* mode,
+    Perimortem::Core::View::Bytes operation) -> Bool {
+  FILE* file = fopen(path.get_native(), mode);
 
   if (!file) {
-    log_failure(path, "write"_view, "open"_view, errno);
+    log_failure(path, operation, "open"_view, errno);
     return False;
   }
 
@@ -248,25 +229,33 @@ auto Filesystem::File::write(Perimortem::Core::View::Bytes data, View::Path path
     written = transferred == size && !stream_error;
     if (!written) [[unlikely]] {
       log_transfer_failure(
-          path, "write"_view, Count(transferred), Count(size), stream_error, False, transfer_error);
+          path, operation, Count(transferred), Count(size), stream_error, False, transfer_error);
     }
   }
 
-  const Bool closed = close_file(file, path, "write"_view);
+  const Bool closed = close_file(file, path, operation);
   return written && closed;
+}
+
+auto Filesystem::File::write(Perimortem::Core::View::Bytes data, View::Path path) -> Bool {
+  return write_file(data, path, "wb", "write"_view);
+}
+
+auto Filesystem::File::append(Perimortem::Core::View::Bytes data, View::Path path) -> Bool {
+  return write_file(data, path, "ab", "append"_view);
 }
 
 auto Filesystem::File::copy(View::Path source, View::Path destination) -> Bool {
   // Retain all source bytes before truncating the destination. This permits copying onto the same
   // file and preserves the destination if reading fails.
-  Allocator::Arena arena;
+  Thread::Bytes scratch;
   const auto write_copy = [&](Perimortem::Core::View::Bytes data) -> Bool {
     return write(data, destination);
   };
 
   const auto failed = []() -> Bool { return False; };
 
-  return read(arena, source).visit(write_copy, failed);
+  return read(source, Container::Resizable<Access::Bytes>(scratch)).visit(write_copy, failed);
 }
 
 auto Filesystem::File::remove(View::Path path) -> Bool {

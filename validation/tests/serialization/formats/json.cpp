@@ -6,6 +6,7 @@
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/managed/bytes.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/serialization/formats/json/blueprint.hpp"
 #include "perimortem/serialization/formats/json/node.hpp"
 #include "perimortem/serialization/stream/textual.hpp"
@@ -681,22 +682,19 @@ VALIDATION_TEST(SerializationJson, construct_nested) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationJson, round_trip_init_rpc) {
-  const auto read_source = [](const Filesystem::Path<>& path) {
-    return Filesystem::File::read(path);
+  Thread::Bytes bytes;
+  const Container::Resizable<Access::Bytes> output(bytes);
+  const auto read_source = [&](const Filesystem::Path<>& path) {
+    return Filesystem::File::read(path, output);
   };
 
-  const auto missing_path = []() -> Storage::Option<Global::Bytes> { return {}; };
+  const auto missing_path = []() -> Storage::Option<View::Bytes> { return {}; };
 
   auto source = Filesystem::Path<>::decode("[work]:/validation/data/json/init_rpc.json"_view)
                     .visit(read_source, missing_path);
   ASSERT(source);
 
-  View::Bytes source_view;
-  auto value_visitor = [&](const Global::Bytes& bytes) { source_view = bytes.get_view(); };
-
-  auto none_visitor = []() {};
-
-  source.visit(value_visitor, none_visitor);
+  const auto source_view = bytes.get_view();
   ASSERT_NOT(source_view.is_empty());
 
   Allocator::Arena arena;
@@ -805,22 +803,19 @@ VALIDATION_TEST(SerializationJson, format_null) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationJson, rpc_from_parsed) {
-  const auto read_source = [](const Filesystem::Path<>& path) {
-    return Filesystem::File::read(path);
+  Thread::Bytes bytes;
+  const Container::Resizable<Access::Bytes> output(bytes);
+  const auto read_source = [&](const Filesystem::Path<>& path) {
+    return Filesystem::File::read(path, output);
   };
 
-  const auto missing_path = []() -> Storage::Option<Global::Bytes> { return {}; };
+  const auto missing_path = []() -> Storage::Option<View::Bytes> { return {}; };
 
   auto source = Filesystem::Path<>::decode("[work]:/validation/data/json/init_rpc.json"_view)
                     .visit(read_source, missing_path);
   ASSERT(source);
 
-  View::Bytes source_view;
-  auto value_visitor = [&](const Global::Bytes& bytes) { source_view = bytes.get_view(); };
-
-  auto none_visitor = []() {};
-
-  source.visit(value_visitor, none_visitor);
+  const auto source_view = bytes.get_view();
   ASSERT_NOT(source_view.is_empty());
 
   Allocator::Arena arena;

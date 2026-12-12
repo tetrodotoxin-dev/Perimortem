@@ -59,6 +59,14 @@ auto perimortem_filesystem_directory_open_or_create(perimortem_filesystem_view_p
   return Filesystem::Directory::open_or_create(DirectoryInputPath(path)).value;
 }
 
+auto perimortem_filesystem_directory_remove(perimortem_filesystem_view_path path) -> U8 {
+  if (!path.native.data || path.native.size == 0) {
+    return 1;
+  }
+
+  return Filesystem::Directory::remove(DirectoryInputPath(path)) ? 0 : 1;
+}
+
 auto perimortem_filesystem_directory_list(
     perimortem_filesystem_view_path path,
     perimortem_resizable_bytes output) -> perimortem_filesystem_directory_result {

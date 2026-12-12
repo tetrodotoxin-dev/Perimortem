@@ -8,6 +8,9 @@
 
 C_LINKAGE U32 perimortem_validation_directory_list(perimortem_filesystem_view_path path);
 C_LINKAGE U32 perimortem_validation_directory_null(perimortem_filesystem_view_path path);
+C_LINKAGE U32 perimortem_validation_directory_rename(
+    perimortem_filesystem_view_path source,
+    perimortem_filesystem_view_path destination);
 C_LINKAGE U32 perimortem_validation_entry_inspect(
     perimortem_filesystem_view_path path,
     perimortem_filesystem_view_path missing,

@@ -15,6 +15,10 @@ U8 perimortem_filesystem_directory_create(perimortem_filesystem_view_path path);
 C_LINKAGE EXPORTED(PERIMORTEM)
 U8 perimortem_filesystem_directory_open_or_create(perimortem_filesystem_view_path path);
 
+// Returns zero after removing an empty directory and one if the host refuses removal.
+C_LINKAGE EXPORTED(PERIMORTEM)
+U8 perimortem_filesystem_directory_remove(perimortem_filesystem_view_path path);
+
 enum perimortem_filesystem_directory_error {
   PERIMORTEM_FILESYSTEM_DIRECTORY_HOST_ERROR,
   PERIMORTEM_FILESYSTEM_DIRECTORY_UNSUPPORTED_HOST,

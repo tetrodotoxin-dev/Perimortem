@@ -10,6 +10,7 @@
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/view/vector.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
 
@@ -158,43 +159,32 @@ VALIDATION_TEST(SerializationBase64, padded_vector_tail) {
 
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
+static auto read_fixture(View::Bytes location, Thread::Bytes& bytes) -> Bool {
+  const Container::Resizable<Access::Bytes> output(bytes);
+  const auto read = [&](const Filesystem::Path<>& path) {
+    return Bool(Filesystem::File::read(path, output));
+  };
+
+  const auto missing = [] { return False; };
+
+  return Filesystem::Path<>::decode(location).visit(read, missing);
+}
+
 VALIDATION_TEST(SerializationBase64, decode_image) {
-  const auto read_source = [](const Filesystem::Path<>& path) {
-    return Filesystem::File::read(path);
-  };
+  Thread::Bytes source;
+  Thread::Bytes base64;
+  ASSERT(read_fixture("[work]:/validation/data/pngs/perimortem_icon.png"_view, source));
+  ASSERT(read_fixture("[work]:/validation/data/base64/perimortem_icon.base64"_view, base64));
+  ASSERT_NOT(source.is_empty());
+  ASSERT_NOT(base64.is_empty());
+  ASSERT(base64.get_view()[base64.get_size() - 1] == '\n');
 
-  const auto missing_path = []() -> Storage::Option<Global::Bytes> { return {}; };
+  const auto encoded = base64.get_view().slice(0, base64.get_size() - 1);
 
-  auto source = Filesystem::Path<>::decode("[work]:/validation/data/pngs/perimortem_icon.png"_view)
-                    .visit(read_source, missing_path);
-  auto base64 =
-      Filesystem::Path<>::decode("[work]:/validation/data/base64/perimortem_icon.base64"_view)
-          .visit(read_source, missing_path);
-  ASSERT(source);
-  ASSERT(base64);
-
-  auto value_visitor = [&](Global::Bytes& source_bytes) {
-    auto value_visitor = [&](Global::Bytes& base64_bytes) {
-      ASSERT_NOT(source_bytes.is_empty());
-      ASSERT_NOT(base64_bytes.is_empty());
-      ASSERT(base64_bytes.get_view()[base64_bytes.get_size() - 1] == '\n');
-
-      const View::Bytes encoded = base64_bytes.get_view().slice(0, base64_bytes.get_size() - 1);
-
-      // This binary fixture is independent of the evolving TTX source grammar. Regenerate the
-      // golden encoding only when intentionally replacing the PNG.
-      const auto decoded_bytes = decode(encoded, result);
-      EXPECT(decoded_bytes.get_view() == source_bytes.get_view());
-    };
-
-    auto missing_value_visitor = []() {};
-
-    base64.visit(value_visitor, missing_value_visitor);
-  };
-
-  auto missing_value_visitor = []() {};
-
-  source.visit(value_visitor, missing_value_visitor);
+  // This binary fixture is independent of the evolving TTX source grammar. Regenerate the golden
+  // encoding only when intentionally replacing the PNG.
+  const auto decoded = decode(encoded, result);
+  EXPECT_EQ(decoded.get_view(), source.get_view());
 }
 
 #endif
@@ -217,42 +207,17 @@ VALIDATION_TEST(SerializationBase64, encode_simple) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 VALIDATION_TEST(SerializationBase64, encode_image) {
-  const auto read_source = [](const Filesystem::Path<>& path) {
-    return Filesystem::File::read(path);
-  };
+  Thread::Bytes source;
+  Thread::Bytes base64;
+  ASSERT(read_fixture("[work]:/validation/data/pngs/perimortem_icon.png"_view, source));
+  ASSERT(read_fixture("[work]:/validation/data/base64/perimortem_icon.base64"_view, base64));
+  ASSERT_NOT(source.is_empty());
+  ASSERT_NOT(base64.is_empty());
+  ASSERT(base64.get_view()[base64.get_size() - 1] == '\n');
 
-  const auto missing_path = []() -> Storage::Option<Global::Bytes> { return {}; };
-
-  auto source = Filesystem::Path<>::decode("[work]:/validation/data/pngs/perimortem_icon.png"_view)
-                    .visit(read_source, missing_path);
-  auto base64 =
-      Filesystem::Path<>::decode("[work]:/validation/data/base64/perimortem_icon.base64"_view)
-          .visit(read_source, missing_path);
-  ASSERT(source);
-  ASSERT(base64);
-
-  auto value_visitor = [&](Global::Bytes& source_bytes) {
-    auto value_visitor = [&](Global::Bytes& base64_bytes) {
-      ASSERT_NOT(source_bytes.is_empty());
-      ASSERT_NOT(base64_bytes.is_empty());
-      ASSERT(base64_bytes.get_view()[base64_bytes.get_size() - 1] == '\n');
-
-      const View::Bytes encoded = base64_bytes.get_view().slice(0, base64_bytes.get_size() - 1);
-
-      // This binary fixture is independent of the evolving TTX source grammar. Regenerate the
-      // golden encoding only when intentionally replacing the PNG.
-      const auto encoded_bytes = Encodings::Base64::encode(source_bytes.get_view());
-      EXPECT_TEXT(encoded_bytes.get_view(), encoded);
-    };
-
-    auto missing_value_visitor = []() {};
-
-    base64.visit(value_visitor, missing_value_visitor);
-  };
-
-  auto missing_value_visitor = []() {};
-
-  source.visit(value_visitor, missing_value_visitor);
+  const auto expected = base64.get_view().slice(0, base64.get_size() - 1);
+  const auto encoded = Encodings::Base64::encode(source.get_view());
+  EXPECT_TEXT(encoded.get_view(), expected);
 }
 
 #endif
