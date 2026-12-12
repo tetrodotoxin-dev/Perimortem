@@ -683,9 +683,8 @@ VALIDATION_TEST(SerializationJson, construct_nested) {
 
 VALIDATION_TEST(SerializationJson, round_trip_init_rpc) {
   Thread::Bytes bytes;
-  const Container::Resizable<Access::Bytes> output(bytes);
   const auto read_source = [&](const Filesystem::Path<>& path) {
-    return Filesystem::File::read(path, output);
+    return Filesystem::File::read(path, bytes);
   };
 
   const auto missing_path = []() -> Storage::Option<View::Bytes> { return {}; };
@@ -804,9 +803,8 @@ VALIDATION_TEST(SerializationJson, format_null) {
 
 VALIDATION_TEST(SerializationJson, rpc_from_parsed) {
   Thread::Bytes bytes;
-  const Container::Resizable<Access::Bytes> output(bytes);
   const auto read_source = [&](const Filesystem::Path<>& path) {
-    return Filesystem::File::read(path, output);
+    return Filesystem::File::read(path, bytes);
   };
 
   const auto missing_path = []() -> Storage::Option<View::Bytes> { return {}; };

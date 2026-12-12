@@ -39,7 +39,6 @@ auto Perimortem::Tests::create_directory(Toolchain::Validation::Test::TestResult
 
 auto Perimortem::Tests::remove_tree(Filesystem::View::Path path) -> Bool {
   Memory::Thread::Bytes storage;
-  const Memory::Container::Resizable<Access::Bytes> output(storage);
   const auto remove = [](const Filesystem::Entry& first) -> Bool {
     for (auto entry = first; !entry.is_null(); entry = entry.get_next()) {
       const auto child = entry.get_path();
@@ -57,7 +56,7 @@ auto Perimortem::Tests::remove_tree(Filesystem::View::Path path) -> Bool {
 
   const auto failed = [](Filesystem::Directory::Error) { return False; };
 
-  const Bool cleared = Filesystem::Directory::list(path, output).visit(remove, failed);
+  const Bool cleared = Filesystem::Directory::list(path, storage).visit(remove, failed);
   if (!cleared) {
     return False;
   }

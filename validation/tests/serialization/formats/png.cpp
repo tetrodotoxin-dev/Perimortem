@@ -38,8 +38,7 @@ static auto read_fixture(View::Bytes path) -> Global::Bytes {
 
   const auto read_path = [&](const Filesystem::Path<>& selected) -> Global::Bytes {
     Global::Bytes bytes;
-    const Container::Resizable<Access::Bytes> output(bytes);
-    if (!Filesystem::File::read(selected, output)) {
+    if (!Filesystem::File::read(selected, bytes)) {
       return {};
     }
 

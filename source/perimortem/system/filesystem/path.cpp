@@ -485,14 +485,12 @@ auto Filesystem::Path<bytes_type>::decode(Core::View::Bytes source, Access::Byte
 
 template <typename bytes_type>
 auto Filesystem::Path<bytes_type>::append(Core::View::Bytes relative) -> Bool {
-  const Memory::Container::Resizable<Access::Bytes> storage(native);
-  return append_path(native.get_view(), storage, relative);
+  return append_path(native.get_view(), native, relative);
 }
 
 template <typename bytes_type>
 auto Filesystem::Path<bytes_type>::detach(Count layers) -> void {
-  const Memory::Container::Resizable<Access::Bytes> storage(native);
-  detach_path(native.get_view(), storage, layers);
+  detach_path(native.get_view(), native, layers);
 }
 
 #ifdef TOOLCHAIN_WINDOWS

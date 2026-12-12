@@ -116,15 +116,13 @@ VALIDATION_TEST(SystemFile, lifecycle) {
     Filesystem::Path<Managed::Bytes> source(directory, arena);
     Global::Bytes bytes;
     Managed::Bytes managed_bytes(arena);
-    const Container::Resizable<Access::Bytes> output(bytes);
-    const Container::Resizable<Access::Bytes> managed_output(managed_bytes);
     auto destination = directory;
     ASSERT(source.append("\xf0\x9f\x90\xa1.bin"_view));
     ASSERT(destination.append("copy.bin"_view));
     ASSERT(Filesystem::File::write(contents, source));
     expect_native(source, contents, result);
-    expect_contents(Filesystem::File::read(source, output), contents, result);
-    expect_contents(Filesystem::File::read(source, managed_output), contents, result);
+    expect_contents(Filesystem::File::read(source, bytes), contents, result);
+    expect_contents(Filesystem::File::read(source, managed_bytes), contents, result);
 
     expect_entry(source, Filesystem::Entry::Kind::File, result);
 
@@ -135,8 +133,8 @@ VALIDATION_TEST(SystemFile, lifecycle) {
     expect_native(source, contents, result);
 
     ASSERT(Filesystem::File::write({}, source));
-    expect_contents(Filesystem::File::read(source, output), {}, result);
-    expect_contents(Filesystem::File::read(source, managed_output), {}, result);
+    expect_contents(Filesystem::File::read(source, bytes), {}, result);
+    expect_contents(Filesystem::File::read(source, managed_bytes), {}, result);
     EXPECT(bytes.is_empty());
     EXPECT(managed_bytes.is_empty());
     expect_entry(source, Filesystem::Entry::Kind::File, result);
@@ -223,15 +221,14 @@ VALIDATION_TEST(SystemFile, failures) {
     ASSERT(Filesystem::File::write(contents, destination));
 
     Global::Bytes bytes(contents);
-    const Container::Resizable<Access::Bytes> output(bytes);
-    EXPECT_NOT(Filesystem::File::read(absent, output));
+    EXPECT_NOT(Filesystem::File::read(absent, bytes));
     EXPECT_EQ(bytes.get_view(), contents);
     EXPECT(Log::warning_contains("read failed. path="_view));
     const auto location = absent.get_view().get_view();
     EXPECT(Log::warning_contains(location.slice(0, location.get_size() - 1)));
     EXPECT(Log::warning_contains("stage=open errno="_view));
 
-    EXPECT_NOT(Filesystem::File::read(directory, output));
+    EXPECT_NOT(Filesystem::File::read(directory, bytes));
     EXPECT_NOT(Filesystem::File::write(contents, directory));
     EXPECT_NOT(Filesystem::File::copy(absent, destination));
     expect_native(destination, contents, result);
@@ -281,12 +278,10 @@ VALIDATION_TEST(SystemFile, long_paths) {
 
     Allocator::Arena arena;
     Managed::Bytes bytes(arena);
-    const Container::Resizable<Access::Bytes> file_output(bytes);
-    expect_contents(Filesystem::File::read(file, file_output), contents, result);
+    expect_contents(Filesystem::File::read(file, bytes), contents, result);
     expect_entry(file, Filesystem::Entry::Kind::File, result);
 
     Global::Bytes children;
-    const Container::Resizable<Access::Bytes> output(children);
     const auto visit = [&](const Filesystem::Entry& entry) {
       ASSERT_NOT(entry.is_null());
       const auto path = entry.get_path();
@@ -297,7 +292,7 @@ VALIDATION_TEST(SystemFile, long_paths) {
 
     const auto missing = [&](Filesystem::Directory::Error) { EXPECT(False); };
 
-    Filesystem::Directory::list(location, output).visit(visit, missing);
+    Filesystem::Directory::list(location, children).visit(visit, missing);
   };
 
   with_directory(exercise, result);
@@ -353,8 +348,7 @@ VALIDATION_TEST(SystemFile, limit) {
     }
 
     Global::Bytes bytes(contents);
-    const Container::Resizable<Access::Bytes> output(bytes);
-    EXPECT_NOT(Filesystem::File::read(file, output));
+    EXPECT_NOT(Filesystem::File::read(file, bytes));
     EXPECT_EQ(bytes.get_view(), contents);
     EXPECT(Log::warning_contains("stage=size value=34359738361 limit=34359738360"_view));
   };

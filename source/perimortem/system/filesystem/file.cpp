@@ -255,7 +255,7 @@ auto Filesystem::File::copy(View::Path source, View::Path destination) -> Bool {
 
   const auto failed = []() -> Bool { return False; };
 
-  return read(source, Container::Resizable<Access::Bytes>(scratch)).visit(write_copy, failed);
+  return read(source, scratch).visit(write_copy, failed);
 }
 
 auto Filesystem::File::remove(View::Path path) -> Bool {

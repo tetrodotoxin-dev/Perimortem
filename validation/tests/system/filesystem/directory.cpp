@@ -45,7 +45,6 @@ static Harness SystemDirectory = {
 VALIDATION_TEST(SystemDirectory, tree) {
   Allocator::Arena arena;
   Managed::Bytes retained(arena);
-  const Container::Resizable<Access::Bytes> output(retained);
 
   const auto exercise = [&](const Filesystem::Path<>& directory) {
     const auto missing = [&](Filesystem::Directory::Error) { EXPECT(False); };
@@ -54,7 +53,7 @@ VALIDATION_TEST(SystemDirectory, tree) {
 
     EXPECT_NOT(Filesystem::Directory::create(directory));
     EXPECT(Filesystem::Directory::open_or_create(directory));
-    Filesystem::Directory::list(directory, output).visit(empty, missing);
+    Filesystem::Directory::list(directory, retained).visit(empty, missing);
     EXPECT(retained.is_empty());
 
     // The scan must keep its place when the host fills one query buffer and supplies more records
@@ -120,15 +119,14 @@ VALIDATION_TEST(SystemDirectory, tree) {
         ++branches;
 
         Global::Bytes children;
-        const Container::Resizable<Access::Bytes> nested(children);
         const auto before = path.get_name();
 
-        Filesystem::Directory::list(path, nested).visit(leaf, missing);
+        Filesystem::Directory::list(path, children).visit(leaf, missing);
         EXPECT_EQ(entry.get_path().get_name(), before);
       }
     };
 
-    Filesystem::Directory::list(directory, output).visit(inspect, missing);
+    Filesystem::Directory::list(directory, retained).visit(inspect, missing);
     EXPECT_EQ(observed.get_size(), file_count + 3);
     EXPECT_EQ(branches, Count(3));
     EXPECT_EQ(leaves, Count(3));
@@ -165,9 +163,8 @@ VALIDATION_TEST(SystemDirectory, rename) {
 
     auto moved_child = destination;
     Global::Bytes contents;
-    const Container::Resizable<Access::Bytes> output(contents);
     ASSERT(moved_child.append("child"_view));
-    ASSERT(Filesystem::File::read(moved_child, output));
+    ASSERT(Filesystem::File::read(moved_child, contents));
     EXPECT_EQ(contents.get_view(), "content"_view);
   };
 
@@ -177,7 +174,6 @@ VALIDATION_TEST(SystemDirectory, rename) {
 VALIDATION_TEST(SystemDirectory, list_abi) {
   const auto exercise = [&](const Filesystem::Path<>& directory) {
     Global::Bytes bytes;
-    const Container::Resizable<Access::Bytes> output(bytes);
     const auto empty = [&](const Filesystem::Entry& entry) {
       EXPECT(entry.is_null());
       EXPECT(entry.get_next().get_next().is_null());
@@ -185,7 +181,7 @@ VALIDATION_TEST(SystemDirectory, list_abi) {
 
     const auto failed = [&](Filesystem::Directory::Error) { EXPECT(False); };
 
-    Filesystem::Directory::list(directory, output).visit(empty, failed);
+    Filesystem::Directory::list(directory, bytes).visit(empty, failed);
     EXPECT(bytes.is_empty());
 
     const auto native = directory.get_view().get_view();
@@ -254,7 +250,6 @@ VALIDATION_TEST(SystemDirectory, changes) {
     }
 
     Global::Bytes bytes;
-    const Container::Resizable<Access::Bytes> output(bytes);
     Count removed = 0;
     const auto remove = [&](const Filesystem::Entry& first) {
       ASSERT_NOT(first.is_null());
@@ -266,12 +261,12 @@ VALIDATION_TEST(SystemDirectory, changes) {
 
     const auto failed = [&](Filesystem::Directory::Error) { EXPECT(False); };
 
-    Filesystem::Directory::list(directory, output).visit(remove, failed);
+    Filesystem::Directory::list(directory, bytes).visit(remove, failed);
     EXPECT_EQ(removed, Count(16));
 
     const auto empty = [&](const Filesystem::Entry& entry) { EXPECT(entry.is_null()); };
 
-    Filesystem::Directory::list(directory, output).visit(empty, failed);
+    Filesystem::Directory::list(directory, bytes).visit(empty, failed);
     EXPECT(bytes.is_empty());
 
     auto gone = directory;
@@ -287,7 +282,7 @@ VALIDATION_TEST(SystemDirectory, changes) {
       EXPECT_EQ(error, Filesystem::Directory::Error::HostError);
     };
 
-    Filesystem::Directory::list(gone, output).visit(unexpected, host_error);
+    Filesystem::Directory::list(gone, bytes).visit(unexpected, host_error);
     EXPECT(bytes.is_empty());
     EXPECT(Log::error_contains("stage=open"_view));
     const auto location = gone.get_view().get_view();
@@ -300,7 +295,7 @@ VALIDATION_TEST(SystemDirectory, changes) {
     ASSERT(ordinary.append("ordinary"_view));
     ASSERT(Filesystem::File::write({}, ordinary));
     EXPECT_NOT(Filesystem::Directory::open_or_create(ordinary));
-    Filesystem::Directory::list(ordinary, output).visit(unexpected, host_error);
+    Filesystem::Directory::list(ordinary, bytes).visit(unexpected, host_error);
   };
 
   with_directory(exercise, result);
@@ -367,8 +362,7 @@ VALIDATION_TEST(SystemDirectory, links) {
     Filesystem::Entry::inspect(link).visit(inspect_link, rejected);
 
     Global::Bytes bytes;
-    const Container::Resizable<Access::Bytes> file_output(bytes);
-    EXPECT(Filesystem::File::read(link, file_output));
+    EXPECT(Filesystem::File::read(link, bytes));
     EXPECT_EQ(bytes.get_view(), "target"_view);
     EXPECT(Filesystem::File::remove(link));
     const auto inspect_source = [&](const Filesystem::Entry& entry) {
@@ -386,12 +380,11 @@ VALIDATION_TEST(SystemDirectory, links) {
     ASSERT_EQ(symlink("target", link.get_view().get_native()), 0);
 
     Global::Bytes children;
-    const Container::Resizable<Access::Bytes> output(children);
     const auto visit_target = [&](const Filesystem::Entry& entry) { EXPECT(entry.is_null()); };
 
     const auto list_failed = [&](Filesystem::Directory::Error) { EXPECT(False); };
 
-    Filesystem::Directory::list(link, output).visit(visit_target, list_failed);
+    Filesystem::Directory::list(link, children).visit(visit_target, list_failed);
     EXPECT_NOT(Filesystem::Directory::open_or_create(link));
 
     auto cycle = directory;
@@ -420,7 +413,7 @@ VALIDATION_TEST(SystemDirectory, links) {
       }
     };
 
-    Filesystem::Directory::list(directory, output).visit(observe, list_failed);
+    Filesystem::Directory::list(directory, children).visit(observe, list_failed);
     EXPECT_EQ(links, Count(1));
   };
 

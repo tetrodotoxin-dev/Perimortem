@@ -9,9 +9,9 @@
 
 namespace Perimortem::Memory::Container {
 // Resizable lets an algorithm change a container's size and write into the resulting range. The
-// Access type preserves the distinction between byte storage and typed values. The container keeps
-// its allocation policy. Keep the container alive at the same address while the interface is in
-// use. Resizing can invalidate earlier ranges into the container.
+// caller can pass a writable container directly. The Access type preserves the distinction between
+// byte storage and typed values, and the container keeps its allocation policy. Keep the container
+// alive at the same address while the interface is in use. Resizing can invalidate earlier ranges.
 template <typename access_type>
 class Resizable {
  public:
@@ -26,14 +26,12 @@ class Resizable {
 
   template <typename container_type>
     requires requires(container_type& container, Count size) {
+      requires __is_convertible(container_type*, void*);
       container.resize(size);
       container.forgetful_resize(size);
       requires __is_same(access_type, decltype(container.get_access()));
     }
-
-  // Explicit construction prevents an implicit conversion from granting access to resize a
-  // container. The container must support both operations and supply the selected Access type.
-  explicit Resizable(container_type& container)
+  Resizable(container_type& container)
       : context(&container),
         resize_callback(resize_container<container_type>),
         forgetful_resize_callback(forgetful_resize_container<container_type>) {}

@@ -160,9 +160,8 @@ VALIDATION_TEST(SerializationBase64, padded_vector_tail) {
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
 static auto read_fixture(View::Bytes location, Thread::Bytes& bytes) -> Bool {
-  const Container::Resizable<Access::Bytes> output(bytes);
   const auto read = [&](const Filesystem::Path<>& path) {
-    return Bool(Filesystem::File::read(path, output));
+    return Bool(Filesystem::File::read(path, bytes));
   };
 
   const auto missing = [] { return False; };
