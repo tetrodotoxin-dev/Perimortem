@@ -122,3 +122,7 @@ VALIDATION_TEST(CoreAbi, c_records) {
 VALIDATION_TEST(CoreAbi, c_exports) {
   EXPECT_EQ(perimortem_test_core_exports(), U32(0));
 }
+
+VALIDATION_TEST(CoreAbi, c_vectors) {
+  EXPECT_EQ(perimortem_test_vector_exports(), U32(0));
+}

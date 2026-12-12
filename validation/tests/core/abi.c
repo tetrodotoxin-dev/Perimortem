@@ -3,6 +3,8 @@
 
 #include "validation/tests/core/abi.h"
 
+#include "perimortem/core/abi/access/vector.h"
+
 C_LINKAGE perimortem_view_bytes perimortem_test_view(const U8* data, Count size) {
   return (perimortem_view_bytes){data, size};
 }
@@ -104,3 +106,57 @@ U32 perimortem_test_core_exports(void) {
 
   return test_uuid_exports();
 }
+
+#define CHECK_VECTOR(type, suffix, value)                                                         \
+  do {                                                                                            \
+    type elements[] = {0, 1, 2};                                                                  \
+    const perimortem_access_vector_##suffix access =                                              \
+        perimortem_access_vector_##suffix##_create(elements, 3);                                  \
+    const perimortem_access_vector_##suffix tail =                                                \
+        perimortem_access_vector_##suffix##_slice(access, 1, 3);                                  \
+    type* selected = perimortem_access_vector_##suffix##_get(tail, 1);                            \
+    if (tail.data != elements + 1 || tail.size != 2 || selected != elements + 2) {                \
+      return __LINE__;                                                                            \
+    }                                                                                             \
+    const perimortem_view_vector_##suffix view =                                                  \
+        perimortem_access_vector_##suffix##_get_view(tail);                                       \
+    const perimortem_view_vector_##suffix expected =                                              \
+        perimortem_view_vector_##suffix##_create(elements + 1, 2);                                \
+    *selected = value;                                                                            \
+    const type last = perimortem_view_vector_##suffix##_get(view, 1);                             \
+    const type outside = perimortem_view_vector_##suffix##_get(view, 2);                          \
+    const U8 equal = perimortem_view_vector_##suffix##_equal(view, expected);                     \
+    if (view.data != elements + 1 || view.size != 2 || last != value || outside != 0 || !equal) { \
+      return __LINE__;                                                                            \
+    }                                                                                             \
+  } while (0)
+
+U32 perimortem_test_vector_exports(void) {
+  CHECK_VECTOR(U8, u8, 250);
+  CHECK_VECTOR(U16, u16, 60'000);
+  CHECK_VECTOR(U32, u32, 4'000'000'000);
+  CHECK_VECTOR(U64, u64, 0xFEDCBA9876543210ULL);
+  CHECK_VECTOR(S8, s8, -120);
+  CHECK_VECTOR(S16, s16, -30'000);
+  CHECK_VECTOR(S32, s32, -2'000'000'000);
+  CHECK_VECTOR(S64, s64, -8'000'000'000'000'000'000LL);
+  CHECK_VECTOR(R32, r32, -1.25f);
+  CHECK_VECTOR(R64, r64, -2.125);
+
+  U32 storage = 0;
+  const perimortem_access_vector_u32 empty_access =
+      perimortem_access_vector_u32_create(&storage, 0);
+  const perimortem_access_vector_u32 absent_access = perimortem_access_vector_u32_create(0, 1);
+  const perimortem_view_vector_u32 empty_view = perimortem_access_vector_u32_get_view(empty_access);
+  const perimortem_view_vector_u32 absent_view = perimortem_view_vector_u32_create(0, 1);
+  const U8 access_is_empty = perimortem_access_vector_u32_is_empty(empty_access);
+  const U32* missing = perimortem_access_vector_u32_get(empty_access, 0);
+  if (!access_is_empty || empty_access.data != &storage || missing || absent_access.data ||
+      empty_view.data || empty_view.size || absent_view.data || !absent_view.size) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+#undef CHECK_VECTOR
