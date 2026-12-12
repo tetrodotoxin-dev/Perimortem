@@ -15,6 +15,15 @@ namespace Perimortem::Memory::Container {
 template <typename access_type>
 class Resizable {
  public:
+  // Adapts storage supplied through function pointers. Both callbacks use the same context and
+  // return the resized range. A failed request leaves the container unchanged and returns empty
+  // access. The context is available through every resize call.
+  constexpr Resizable(
+      void* context,
+      access_type (*resize)(void* context, Count size),
+      access_type (*forgetful_resize)(void* context, Count size))
+      : context(context), resize_callback(resize), forgetful_resize_callback(forgetful_resize) {}
+
   template <typename container_type>
     requires requires(container_type& container, Count size) {
       container.resize(size);

@@ -39,11 +39,7 @@ auto Filesystem::Entry::inspect(View::Path path) -> Storage::Result<Entry, Failu
                     : attributes & FILE_ATTRIBUTE_DEVICE      ? Kind::Other
                                                               : Kind::File;
 
-  // Windows leaves directory size undefined, so report zero for those records.
-  const Count size = attributes & FILE_ATTRIBUTE_DIRECTORY
-                         ? Count(0)
-                         : (Count(status.nFileSizeHigh) << 32) | Count(status.nFileSizeLow);
-  return Entry(kind, size);
+  return Entry(path, kind);
 
 #elifdef TOOLCHAIN_LINUX
 
@@ -60,8 +56,7 @@ auto Filesystem::Entry::inspect(View::Path path) -> Storage::Result<Entry, Failu
                     : S_ISDIR(status.st_mode) ? Kind::Directory
                     : S_ISREG(status.st_mode) ? Kind::File
                                               : Kind::Other;
-  const Count size = status.st_size > 0 ? Count(status.st_size) : Count(0);
-  return Entry(kind, size);
+  return Entry(path, kind);
 
 #else
 

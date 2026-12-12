@@ -16,6 +16,7 @@
 #endif
 
 #include "perimortem/core/data.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/filesystem/directory.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/random.hpp"
@@ -60,15 +61,26 @@ auto Perimortem::Tests::remove_directory(Filesystem::View::Path path) -> Bool {
 }
 
 auto Perimortem::Tests::remove_tree(Filesystem::View::Path path) -> Bool {
-  const auto remove = [](Filesystem::View::Path child, const Filesystem::Entry& entry) -> Bool {
-    if (entry.get_kind() == Filesystem::Entry::Kind::Directory) {
-      return remove_tree(child);
+  Memory::Thread::Bytes storage;
+  const Memory::Container::Resizable<Access::Bytes> output(storage);
+  const auto remove = [](const Filesystem::Entry& first) -> Bool {
+    for (auto entry = first; !entry.is_null(); entry = entry.get_next()) {
+      const auto child = entry.get_path();
+      const auto kind = entry.get_kind();
+      const Bool removed = kind == Filesystem::Entry::Kind::Directory
+                               ? remove_tree(child)
+                               : Filesystem::File::remove(child);
+      if (!removed) {
+        return False;
+      }
     }
 
-    return Filesystem::File::remove(child);
+    return True;
   };
 
-  const Bool cleared = Filesystem::Directory::enumerate(path, remove);
+  const auto failed = [](Filesystem::Directory::Error) { return False; };
+
+  const Bool cleared = Filesystem::Directory::list(path, output).visit(remove, failed);
   if (!cleared) {
     return False;
   }

@@ -7,14 +7,11 @@
 #include "perimortem/system/filesystem/view/path.hpp"
 
 namespace Perimortem::System::Filesystem {
-// Entry records the kind and byte size reported for a filesystem path. Unknown means no entry type
-// was established. Size reports the host's byte count wherever available and is zero otherwise. A
-// directory's metadata size is not the sum of its contents.
+// Entry pairs a Path View with the kind observed by the host.
 //
-// Directory supplies Entry with each child so filtering and size queries reuse metadata the host
-// already returned. Public construction preserves that observation without another query. `inspect`
-// obtains a host observation for a Path selected independently and reports any failure separately.
-// Manually constructed entries are as reliable as the metadata used to create them.
+// Directory can link observations in scan order. Copying an Entry shares its Path and successor.
+// Default construction produces a null Entry. A standalone inspection has a Path and no successor.
+// Public construction lets Directory reuse metadata from its scan.
 //
 // Inspection reports the final symbolic link itself. Windows reparse entries also report Link
 // because they can redirect access. Parent components use the host's normal link behavior. Later
@@ -32,20 +29,35 @@ class Entry {
     U32 native_code;
   };
 
-  constexpr Entry(Kind kind = Kind::Unknown, Count size = 0) : kind(kind), size(size) {}
+  constexpr Entry() = default;
 
-  // Reads metadata synchronously. On failure, native_code holds GetLastError on Windows, errno on
-  // Linux, or zero when the host provides no inspection.
+  constexpr Entry(View::Path path, Kind kind, const Entry* next = nullptr)
+      : native(path.get_view()), next(next), kind(kind) {}
+
+  // Reads metadata synchronously and shares the supplied Path. On failure, native_code holds
+  // GetLastError on Windows, errno on Linux, or zero when the host provides no inspection.
   static EXPORTED(PERIMORTEM) auto inspect(View::Path path)
       -> Core::Storage::Result<Entry, Failure>;
 
+  constexpr auto is_null() const -> Bool { return native.is_empty(); }
+
+  // The entry must contain an observation before its bytes can be used as a Path.
+  auto get_path() const -> View::Path { return Native(native); }
+
   constexpr auto get_kind() const -> Kind { return kind; }
 
-  constexpr auto get_size() const -> Count { return size; }
+  // Copies the successor. Traversal stays at a null Entry after reaching the end of the list.
+  constexpr auto get_next() const -> Entry { return next ? *next : Entry(); }
 
  private:
-  Kind kind;
-  Count size;
+  class Native final : public View::Path {
+   public:
+    Native(Core::View::Bytes location) : View::Path(location) {}
+  };
+
+  Core::View::Bytes native;
+  const Entry* next = nullptr;
+  Kind kind = Kind::Unknown;
 };
 
 }  // namespace Perimortem::System::Filesystem

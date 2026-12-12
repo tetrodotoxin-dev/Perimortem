@@ -59,11 +59,10 @@ static auto expect_contents(
 static auto expect_entry(
     Filesystem::View::Path path,
     Filesystem::Entry::Kind kind,
-    Count size,
     Test::TestResult& result) -> void {
   const auto inspect = [&](const Filesystem::Entry& entry) {
     EXPECT_EQ(entry.get_kind(), kind);
-    EXPECT_EQ(entry.get_size(), size);
+    EXPECT_EQ(entry.get_path(), path);
   };
 
   const auto failed = [&](Filesystem::Entry::Failure) { EXPECT(False); };
@@ -121,7 +120,7 @@ VALIDATION_TEST(SystemFile, lifecycle) {
 
     expect_contents(Filesystem::File::read(arena, source), contents, result);
 
-    expect_entry(source, Filesystem::Entry::Kind::File, contents.get_size(), result);
+    expect_entry(source, Filesystem::Entry::Kind::File, result);
 
     ASSERT(Filesystem::File::write("previous"_view, destination));
     ASSERT(Filesystem::File::copy(source, destination));
@@ -132,7 +131,7 @@ VALIDATION_TEST(SystemFile, lifecycle) {
     ASSERT(Filesystem::File::write({}, source));
     expect_contents(Filesystem::File::read(source), {}, result);
     expect_contents(Filesystem::File::read(arena, source), {}, result);
-    expect_entry(source, Filesystem::Entry::Kind::File, 0, result);
+    expect_entry(source, Filesystem::Entry::Kind::File, result);
     ASSERT(Filesystem::File::copy(source, destination));
     expect_native(destination, {}, result);
     EXPECT(Filesystem::File::remove(source));
@@ -209,21 +208,21 @@ VALIDATION_TEST(SystemFile, long_paths) {
 
     Allocator::Arena arena;
     expect_contents(Filesystem::File::read(arena, file), contents, result);
-    expect_entry(file, Filesystem::Entry::Kind::File, contents.get_size(), result);
+    expect_entry(file, Filesystem::Entry::Kind::File, result);
 
-    Count seen = 0;
-    Bool matches = True;
-    const auto visit = [&](Filesystem::View::Path path, const Filesystem::Entry&) -> Bool {
-      const Bool same_path = path == file.get_view();
-      const Bool same_name = path.get_name() == name.get_view();
-      matches = matches && same_path && same_name;
-      ++seen;
-      return True;
+    Global::Bytes children;
+    const Container::Resizable<Access::Bytes> output(children);
+    const auto visit = [&](const Filesystem::Entry& entry) {
+      ASSERT_NOT(entry.is_null());
+      const auto path = entry.get_path();
+      EXPECT_EQ(path, file.get_view());
+      EXPECT_EQ(path.get_name(), name.get_view());
+      EXPECT(entry.get_next().is_null());
     };
 
-    EXPECT(Filesystem::Directory::enumerate(location, visit));
-    EXPECT(matches);
-    EXPECT_EQ(seen, Count(1));
+    const auto missing = [&](Filesystem::Directory::Error) { EXPECT(False); };
+
+    Filesystem::Directory::list(location, output).visit(visit, missing);
   };
 
   with_directory(exercise, result);

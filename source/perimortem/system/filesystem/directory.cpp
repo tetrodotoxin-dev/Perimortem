@@ -3,16 +3,24 @@
 
 #include "perimortem/system/filesystem/directory.hpp"
 
+#include "toolchain/memory/lifetime.hpp"
+
+#include "perimortem/core/data.hpp"
 #include "perimortem/core/diagnostics/message.hpp"
+#include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/serialization/encodings/utf8.hpp"
+#include "perimortem/system/filesystem/path.hpp"
 
 #ifdef TOOLCHAIN_LINUX
 
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <stddef.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #elifdef TOOLCHAIN_WINDOWS
 
@@ -106,7 +114,92 @@ auto Filesystem::Directory::open_or_create(View::Path path) -> Bool {
   return Entry::inspect(path).visit(is_directory, failed);
 }
 
-auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callback) -> Bool {
+class ListedPath final : public Filesystem::View::Path {
+ public:
+  ListedPath(Perimortem::Core::View::Bytes bytes) : Filesystem::View::Path(bytes) {}
+};
+
+template <typename callback_type>
+static auto scan_directory(Filesystem::View::Path path, const callback_type& collect)
+    -> Storage::Option<Filesystem::Directory::Error>;
+
+auto Filesystem::Directory::list(
+    View::Path path,
+    Memory::Container::Resizable<Access::Bytes> output) -> Storage::Result<Entry, Error> {
+  static_assert(__is_trivially_destructible(Entry));
+
+  const auto clear = [&](Error error) -> Storage::Result<Entry, Error> {
+    output.resize(0);
+    return error;
+  };
+
+  // Store the entry slots before the path bytes. The extra slot holds the null entry at the end.
+  Count slots = sizeof(Entry);
+  Count paths = 0;
+  const auto measure = [&](const Entry& entry) -> Bool {
+    constexpr Count limit = CppSize(-1);
+    const Count path_size = entry.get_path().get_view().get_size();
+    const Count remaining = limit - slots - paths;
+    if (remaining < sizeof(Entry) || path_size > remaining - sizeof(Entry)) {
+      return False;
+    }
+
+    slots += sizeof(Entry);
+    paths += path_size;
+    return True;
+  };
+
+  const auto populate = [&]() -> Storage::Result<Entry, Error> {
+    if (paths == 0) {
+      output.resize(0);
+      return Entry();
+    }
+
+    const Count total_size = slots + paths;
+    auto buffer = output.resize(total_size);
+    U8* data = buffer.get_data();
+    const Bool aligned = Data::bit_cast<CppSize>(data) % alignof(Entry) == 0;
+    if (buffer.get_size() != total_size || !aligned) {
+      return clear(Error::OutputStorage);
+    }
+
+    auto& first = Toolchain::Memory::Lifetime::construct<Entry>(data);
+    auto* current = &first;
+    Count entry_offset = 0;
+    Count path_offset = slots;
+    const auto write = [&](const Entry& entry) -> Bool {
+      const auto native = entry.get_path().get_view();
+      const Count path_size = native.get_size();
+      if (entry_offset == slots - sizeof(Entry) || path_size > total_size - path_offset) {
+        return False;
+      }
+
+      Data::copy(data + path_offset, native.get_data(), path_size);
+
+      const ListedPath path_in_list(Core::View::Bytes(data[path_offset], path_size));
+      entry_offset += sizeof(Entry);
+
+      // Construct a null successor before linking to it. If the scan ends here, it terminates the
+      // list. Otherwise the next child takes its place.
+      auto& next = Toolchain::Memory::Lifetime::construct<Entry>(data + entry_offset);
+      *current = Entry(path_in_list, entry.get_kind(), &next);
+      current = &next;
+      path_offset += path_size;
+      return True;
+    };
+
+    const auto finish = [&]() -> Storage::Result<Entry, Error> { return first; };
+
+    return scan_directory(path, write).visit(clear, finish);
+  };
+
+  return scan_directory(path, measure).visit(clear, populate);
+}
+
+template <typename callback_type>
+static auto scan_directory(Filesystem::View::Path path, const callback_type& collect)
+    -> Storage::Option<Filesystem::Directory::Error> {
+  using enum Filesystem::Directory::Error;
 
 #ifdef TOOLCHAIN_WINDOWS
 
@@ -117,7 +210,7 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
   if (handle == INVALID_HANDLE_VALUE) [[unlikely]] {
     const U32 error = GetLastError();
     log_failure(path, "open"_view, "win32"_view, error);
-    return False;
+    return HostError;
   }
 
   constexpr Count buffer_size = 4096;
@@ -126,23 +219,13 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
   static_assert(sizeof(FILE_FULL_DIR_INFO::FileName[0]) == sizeof(U16));
   alignas(FILE_FULL_DIR_INFO) U16 buffer[buffer_size / sizeof(U16)];
 
-  // Recursive callbacks can leave unread records in this call's query buffer, so that buffer must
-  // stay on the stack which eats up 4KB per stack frame. The converted name however is copied into
-  // the child Path before the callback runs. A nested enumeration can then overwrite this thread's
-  // UTF-8 buffer without changing the parent's child Path.
-  //
-  // Keeping the 6 KB UTF-8 buffer per thread removes it from every recursive frame, but retains it
-  // until thread exit. The former 10 KB of buffers alone could fill a 1 MB stack after about ~100
-  // levels. With a 4 KB query buffer per frame, that buffer-only limit is about ~250 levels.
-  // Callbacks and other locals reduce the actual depth. The output reserves three bytes per UTF-16
-  // code unit for the largest UTF-8 expansion.
+  // Output resize can start another scan. Keep unread host records on the stack and copy each name
+  // into the child Path before allowing the thread's UTF-8 buffer to be reused. Three bytes per
+  // UTF-16 code unit cover the largest expansion.
   static thread_local U8 name_buffer[buffer_size * 3 / 2];
 
-  // Reuse one child Path and its capacity across siblings. Each recursive call owns another Path,
-  // so a callback cannot overwrite its parent's path.
-  Path<Memory::Thread::Bytes> child(path);
-  Bool succeeded = True;
-  Bool active = True;
+  Filesystem::Path<Perimortem::Memory::Thread::Bytes> child(path);
+  Storage::Option<Filesystem::Directory::Error> failure;
   while (True) {
     const Bool received =
         GetFileInformationByHandleEx(handle, FileFullDirectoryInfo, buffer, U32(sizeof(buffer)));
@@ -150,7 +233,7 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
       const U32 error = GetLastError();
       if (error != ERROR_NO_MORE_FILES) [[unlikely]] {
         log_failure(path, "read"_view, "win32"_view, error);
-        succeeded = False;
+        failure = HostError;
       }
 
       break;
@@ -160,8 +243,7 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
     while (True) {
       if (offset > buffer_size - header_size || offset % sizeof(U16) != 0) [[unlikely]] {
         log_failure(path, "read"_view, "record_offset"_view, S64(offset));
-        succeeded = False;
-        active = False;
+        failure = HostError;
         break;
       }
 
@@ -175,8 +257,7 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
       if (name_bytes == 0 || name_bytes % sizeof(U16) != 0 || name_bytes > buffer_size - name_start)
           [[unlikely]] {
         log_failure(path, "decode_name"_view, "utf16_bytes"_view, name_bytes);
-        succeeded = False;
-        active = False;
+        failure = InvalidName;
         break;
       }
 
@@ -189,20 +270,19 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
         return text.get_view();
       };
 
-      const auto rejected = [&](Encodings::Utf8::Failure failure) -> Perimortem::Core::View::Bytes {
-        if (failure == Encodings::Utf8::Failure::InvalidUtf16) {
+      const auto rejected = [&](Encodings::Utf8::Failure error) -> Perimortem::Core::View::Bytes {
+        if (error == Encodings::Utf8::Failure::InvalidUtf16) {
           log_failure(path, "decode_name"_view, "utf16_bytes"_view, name_bytes);
         } else {
           log_failure(path, "encode_name"_view, "buffer_bytes"_view, sizeof(name_buffer));
         }
 
-        succeeded = False;
+        failure = InvalidName;
         return {};
       };
 
       const Perimortem::Core::View::Bytes name = encoded.visit(selected, rejected);
-      if (!succeeded) [[unlikely]] {
-        active = False;
+      if (failure) [[unlikely]] {
         break;
       }
 
@@ -210,23 +290,21 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
       if (!navigation) {
         if (!child.append(name)) [[unlikely]] {
           log_failure(path, "append"_view, "name_bytes"_view, name.get_size(), name);
-          succeeded = False;
-          active = False;
+          failure = InvalidName;
           break;
         }
 
         const U32 attributes = entry.FileAttributes;
-        const Entry::Kind kind = attributes & FILE_ATTRIBUTE_REPARSE_POINT ? Entry::Kind::Link
-                                 : attributes & FILE_ATTRIBUTE_DIRECTORY   ? Entry::Kind::Directory
-                                 : attributes & FILE_ATTRIBUTE_DEVICE      ? Entry::Kind::Other
-                                                                           : Entry::Kind::File;
-        const Count size =
-            attributes & FILE_ATTRIBUTE_DIRECTORY ? Count(0) : Count(entry.EndOfFile.QuadPart);
-        const Entry observed(kind, size);
-        const Bool continued = callback.invoke(child, observed);
+        const auto kind = attributes & FILE_ATTRIBUTE_REPARSE_POINT ? Filesystem::Entry::Kind::Link
+                          : attributes & FILE_ATTRIBUTE_DIRECTORY
+                              ? Filesystem::Entry::Kind::Directory
+                          : attributes & FILE_ATTRIBUTE_DEVICE ? Filesystem::Entry::Kind::Other
+                                                               : Filesystem::Entry::Kind::File;
+        const Filesystem::Entry observed(child, kind);
+        const Bool retained = collect(observed);
         child.detach(1);
-        if (!continued) {
-          active = False;
+        if (!retained) {
+          failure = OutputStorage;
           break;
         }
       }
@@ -238,7 +316,7 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
       offset += entry.NextEntryOffset;
     }
 
-    if (!active || !succeeded) {
+    if (failure) {
       break;
     }
   }
@@ -247,42 +325,80 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
   if (!closed) [[unlikely]] {
     const U32 error = GetLastError();
     log_failure(path, "close"_view, "win32"_view, error);
-    return False;
+    return HostError;
   }
 
-  return succeeded;
+  return failure;
 
 #elifdef TOOLCHAIN_LINUX
 
-  auto* handle = opendir(path.get_native());
-  if (!handle) [[unlikely]] {
+  const S32 handle = open(path.get_native(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (handle < 0) [[unlikely]] {
     const S32 error = errno;
     log_failure(path, "open"_view, "errno"_view, error);
-    return False;
+    return HostError;
   }
 
-  // Reuse one child Path and its capacity across siblings. Each recursive call owns another Path,
-  // so a callback cannot overwrite its parent's path.
-  Path<Memory::Thread::Bytes> child(path);
-  Bool succeeded = True;
+  Filesystem::Path<Perimortem::Memory::Thread::Bytes> child(path);
+  Storage::Option<Filesystem::Directory::Error> failure;
+  constexpr Count name_offset = offsetof(dirent64, d_name);
+  constexpr Count length_offset = offsetof(dirent64, d_reclen);
+  alignas(U64) U8 buffer[4096];
+  Count offset = 0;
+  Count end = 0;
   while (true) {
-    // `readdir` uses null for both completion and failure. A callback may have changed `errno`, so
-    // clear it immediately before each host read.
-    errno = 0;
-
-    const auto* entry = readdir(handle);
-    if (!entry) {
-      if (errno != 0) [[unlikely]] {
-        const S32 error = errno;
-        log_failure(path, "read"_view, "errno"_view, error);
-        succeeded = False;
+    if (offset == end) {
+      // Read into this scan's buffer so glibc does not allocate a DIR stream.
+      const S64 received = getdents64(handle, buffer, sizeof(buffer));
+      if (received == 0) {
+        break;
       }
 
+      if (received < 0) {
+        const S32 error = errno;
+        if (error == EINTR) {
+          continue;
+        }
+
+        // Linux reports ENOENT when the opened directory is removed during the scan. Match the host
+        // stream behavior and treat that as completion.
+        if (error != ENOENT) [[unlikely]] {
+          log_failure(path, "read"_view, "errno"_view, error);
+          failure = HostError;
+        }
+
+        break;
+      }
+
+      offset = 0;
+      end = Count(received);
+    }
+
+    const Count remaining = end - offset;
+    if (remaining <= name_offset) [[unlikely]] {
+      log_failure(path, "read"_view, "record_bytes"_view, S64(remaining));
+      failure = HostError;
       break;
     }
 
-    const auto name =
-        Perimortem::Core::View::NullTerminated(entry->d_name, sizeof(entry->d_name)).get_view();
+    U16 length;
+    Data::copy(Data::cast<U8>(&length), buffer + offset + length_offset, sizeof(length));
+    if (length <= name_offset || length > remaining) [[unlikely]] {
+      log_failure(path, "read"_view, "record_bytes"_view, length);
+      failure = HostError;
+      break;
+    }
+
+    const auto* text = Data::cast<const char>(buffer + offset + name_offset);
+    const Count capacity = length - name_offset;
+    const auto name = Perimortem::Core::View::NullTerminated(text, capacity).get_view();
+    offset += length;
+    if (name.is_empty() || name.get_size() == capacity) [[unlikely]] {
+      log_failure(path, "read"_view, "name_bytes"_view, S64(capacity));
+      failure = InvalidName;
+      break;
+    }
+
     const Bool navigation = name == "."_view || name == ".."_view;
     if (navigation) {
       continue;
@@ -300,51 +416,57 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
 
     if (!representable) [[unlikely]] {
       log_failure(path, "filename"_view, "name_bytes"_view, name.get_size(), name);
-      succeeded = False;
+      failure = InvalidName;
       break;
     }
 
     if (!child.append(name)) [[unlikely]] {
       log_failure(path, "append"_view, "name_bytes"_view, name.get_size(), name);
-      succeeded = False;
+      failure = InvalidName;
       break;
     }
 
-    // `readdir` does not supply byte size or a reliable kind on every filesystem. Observe without
-    // following the final link. Deletion between these calls can be skipped without failing the
-    // directory.
-    const auto visit = [&](const Entry& observed) { return callback.invoke(child, observed); };
-
-    const auto failed = [&](Entry::Failure failure) {
-      if (failure.reason == Entry::Failure::Reason::Missing) {
-        return True;
+    // Directory records may omit the kind. Inspect the final link itself and skip children that
+    // disappear between reading the directory and inspecting the entry.
+    const auto visit =
+        [&](const Filesystem::Entry& observed) -> Storage::Option<Filesystem::Directory::Error> {
+      if (!collect(observed)) {
+        return OutputStorage;
       }
 
-      log_failure(child, "inspect"_view, "errno"_view, failure.native_code);
-      succeeded = False;
-      return False;
+      return {};
     };
 
-    const Bool continued = Entry::inspect(child).visit(visit, failed);
+    const auto failed =
+        [&](Filesystem::Entry::Failure error) -> Storage::Option<Filesystem::Directory::Error> {
+      if (error.reason == Filesystem::Entry::Failure::Reason::Missing) {
+        return {};
+      }
+
+      log_failure(child, "inspect"_view, "errno"_view, error.native_code);
+      return HostError;
+    };
+
+    failure = Filesystem::Entry::inspect(child).visit(visit, failed);
     child.detach(1);
-    if (!continued) {
+    if (failure) {
       break;
     }
   }
 
-  const S32 closed = closedir(handle);
+  const S32 closed = close(handle);
   if (closed != 0) [[unlikely]] {
     const S32 error = errno;
     log_failure(path, "close"_view, "errno"_view, error);
-    return False;
+    return HostError;
   }
 
-  return succeeded;
+  return failure;
 
 #else
 
   log_failure(path, "unsupported_host"_view);
-  return False;
+  return UnsupportedHost;
 
 #endif
 }

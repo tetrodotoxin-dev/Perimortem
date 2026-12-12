@@ -10,22 +10,20 @@
 #ifdef TOOLCHAIN_WINDOWS
 
 #include <processenv.h>
+#include <winerror.h>
 
 #elifdef TOOLCHAIN_LINUX
 
 #include <errno.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #endif
 
 #include "perimortem/memory/global/set.hpp"
 #include "perimortem/memory/managed/bytes.hpp"
-#include "perimortem/memory/managed/vector.hpp"
-#include "perimortem/memory/thread/bytes.hpp"
-#include "perimortem/memory/thread/vector.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "validation/tests/log.hpp"
+#include "validation/tests/system/filesystem/directory_c.h"
 #include "validation/tests/system/filesystem/temporary.hpp"
 
 using namespace Perimortem::Core;
@@ -36,6 +34,8 @@ using namespace Toolchain::Validation;
 
 #if defined(TOOLCHAIN_WINDOWS) || defined(TOOLCHAIN_LINUX)
 
+static_assert(Filesystem::Entry().get_next().get_next().is_null());
+
 static Harness SystemDirectory = {
   .name = "System::Filesystem::Directory",
   .setup = Log::begin,
@@ -43,19 +43,22 @@ static Harness SystemDirectory = {
 };
 
 VALIDATION_TEST(SystemDirectory, tree) {
-  Thread::Vector<Filesystem::Path<>> retained;
-
   Allocator::Arena arena;
-  Managed::Vector<Filesystem::Path<Managed::Bytes>> managed(arena);
+  Managed::Bytes retained(arena);
+  const Container::Resizable<Access::Bytes> output(retained);
 
   const auto exercise = [&](const Filesystem::Path<>& directory) {
+    const auto missing = [&](Filesystem::Directory::Error) { EXPECT(False); };
+
+    const auto empty = [&](const Filesystem::Entry& entry) { EXPECT(entry.is_null()); };
+
     EXPECT_NOT(Filesystem::Directory::create(directory));
     EXPECT(Filesystem::Directory::open_or_create(directory));
-    EXPECT(Filesystem::Directory::list(directory, retained));
+    Filesystem::Directory::list(directory, output).visit(empty, missing);
     EXPECT(retained.is_empty());
 
-    // Branches precede enough files to refill Windows' 4 KB query buffer. Recursing while parent
-    // records remain also exercises its shared scratch.
+    // The scan must keep its place when the host fills one query buffer and supplies more records
+    // in the next read.
     for (Count index = 0; index < 3; ++index) {
       auto branch = directory;
       char name[32];
@@ -80,21 +83,9 @@ VALIDATION_TEST(SystemDirectory, tree) {
       ASSERT(Filesystem::File::write({}, file));
     }
 
-#ifdef TOOLCHAIN_WINDOWS
-
-    const Count expected_size = 0;
-
-#else
-
-    struct stat native_entry;
-    ASSERT_EQ(lstat(directory.get_view().get_native(), &native_entry), 0);
-    const Count expected_size = Count(native_entry.st_size);
-
-#endif
-
     const auto inspect_root = [&](const Filesystem::Entry& entry) {
       EXPECT_EQ(entry.get_kind(), Filesystem::Entry::Kind::Directory);
-      EXPECT_EQ(entry.get_size(), expected_size);
+      EXPECT_EQ(entry.get_path(), directory.get_view());
     };
 
     const auto rejected = [&](Filesystem::Entry::Failure) { EXPECT(False); };
@@ -104,54 +95,40 @@ VALIDATION_TEST(SystemDirectory, tree) {
     Global::Set<Global::Bytes> observed;
     Count branches = 0;
     Count leaves = 0;
-    Bool unique_names = True;
-    Bool file_sizes_match = True;
-    Bool children_match = True;
-    Bool paths_stable = True;
-    Bool kinds_match = True;
-    const auto inspect = [&](Filesystem::View::Path path, const Filesystem::Entry& entry) -> Bool {
-      const Bool unique = observed.insert(Global::Bytes(path.get_name()));
-      unique_names = unique && unique_names;
-      if (entry.get_kind() == Filesystem::Entry::Kind::File) {
-        const Bool empty = entry.get_size() == 0;
-        file_sizes_match = empty && file_sizes_match;
-        return True;
-      }
-
-      if (entry.get_kind() != Filesystem::Entry::Kind::Directory) {
-        kinds_match = False;
-        return False;
-      }
-
-      ++branches;
-
-      const Filesystem::Path<Thread::Bytes> retained_path(path);
-      const auto leaf = [&](Filesystem::View::Path file,
-                            const Filesystem::Entry& metadata) -> Bool {
-        const Bool name_matches = file.get_name() == "\xf0\x9f\x90\xa1.txt"_view;
-        const Bool kind_matches = metadata.get_kind() == Filesystem::Entry::Kind::File;
-        const Bool size_matches = metadata.get_size() == 1;
-        children_match = children_match && name_matches && kind_matches && size_matches;
-        ++leaves;
-        return True;
-      };
-
-      const Bool complete = Filesystem::Directory::enumerate(path, leaf);
-      children_match = complete && children_match;
-
-      const Bool unchanged = path == retained_path.get_view();
-      const Bool same_kind = entry.get_kind() == Filesystem::Entry::Kind::Directory;
-      paths_stable = unchanged && paths_stable;
-      kinds_match = same_kind && kinds_match;
-      return True;
+    const auto leaf = [&](const Filesystem::Entry& entry) {
+      ASSERT_NOT(entry.is_null());
+      EXPECT_EQ(entry.get_path().get_name(), "\xf0\x9f\x90\xa1.txt"_view);
+      EXPECT_EQ(entry.get_kind(), Filesystem::Entry::Kind::File);
+      EXPECT(entry.get_next().is_null());
+      ++leaves;
     };
 
-    EXPECT(Filesystem::Directory::enumerate(directory, inspect));
-    EXPECT(unique_names);
-    EXPECT(file_sizes_match);
-    EXPECT(children_match);
-    EXPECT(paths_stable);
-    EXPECT(kinds_match);
+    const auto inspect = [&](const Filesystem::Entry& first) {
+      ASSERT_NOT(first.is_null());
+      for (auto entry = first; !entry.is_null(); entry = entry.get_next()) {
+        const auto path = entry.get_path();
+        EXPECT(observed.insert(Global::Bytes(path.get_name())));
+
+        auto parent = Filesystem::Path<>(path);
+        parent.detach(1);
+        EXPECT_EQ(parent, directory);
+        if (entry.get_kind() == Filesystem::Entry::Kind::File) {
+          continue;
+        }
+
+        ASSERT_EQ(entry.get_kind(), Filesystem::Entry::Kind::Directory);
+        ++branches;
+
+        Global::Bytes children;
+        const Container::Resizable<Access::Bytes> nested(children);
+        const auto before = path.get_name();
+
+        Filesystem::Directory::list(path, nested).visit(leaf, missing);
+        EXPECT_EQ(entry.get_path().get_name(), before);
+      }
+    };
+
+    Filesystem::Directory::list(directory, output).visit(inspect, missing);
     EXPECT_EQ(observed.get_size(), file_count + 3);
     EXPECT_EQ(branches, Count(3));
     EXPECT_EQ(leaves, Count(3));
@@ -161,49 +138,80 @@ VALIDATION_TEST(SystemDirectory, tree) {
       ASSERT(size > 0);
       EXPECT(observed.contains(Global::Bytes(View::Bytes(name[0], Count(size)))));
     }
-
-    Count stopped = 0;
-    const auto stop = [&](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
-      ++stopped;
-      return False;
-    };
-
-    EXPECT(Filesystem::Directory::enumerate(directory, stop));
-    EXPECT_EQ(stopped, Count(1));
-
-    retained.insert(directory);
-    ASSERT(Filesystem::Directory::list(directory, retained));
-    EXPECT_EQ(retained.get_size(), file_count + 4);
-    EXPECT_EQ(retained.get_view().get_data()[0], directory);
-
-    Global::Set<Global::Bytes> listed;
-    for (Count index = 1; index < retained.get_size(); ++index) {
-      const auto name = retained.get_view().get_data()[index].get_view().get_name();
-      EXPECT(listed.insert(Global::Bytes(name)));
-      EXPECT(observed.contains(Global::Bytes(name)));
-    }
-
-    const Filesystem::Path<Managed::Bytes> managed_root(directory, arena);
-    ASSERT(Filesystem::Directory::list(managed_root, managed, arena));
-    ASSERT_EQ(managed.get_size(), file_count + 3);
-    EXPECT_EQ(&managed.get_view().get_data()[0].get_arena(), &arena);
   };
 
   with_directory(exercise, result);
-  ASSERT_EQ(retained.get_size(), Count(100));
-  for (Count index = 1; index < retained.get_size(); ++index) {
-    auto parent = retained.get_view().get_data()[index];
-    parent.detach(1);
-    EXPECT_EQ(parent, retained.get_view().get_data()[0]);
-  }
+}
 
-  ASSERT_EQ(managed.get_size(), Count(99));
-  EXPECT_NOT(managed.get_view().get_data()[0].get_view().get_name().is_empty());
+VALIDATION_TEST(SystemDirectory, list_abi) {
+  const auto exercise = [&](const Filesystem::Path<>& directory) {
+    Global::Bytes bytes;
+    const Container::Resizable<Access::Bytes> output(bytes);
+    const auto empty = [&](const Filesystem::Entry& entry) {
+      EXPECT(entry.is_null());
+      EXPECT(entry.get_next().get_next().is_null());
+    };
+
+    const auto failed = [&](Filesystem::Directory::Error) { EXPECT(False); };
+
+    Filesystem::Directory::list(directory, output).visit(empty, failed);
+    EXPECT(bytes.is_empty());
+
+    const auto native = directory.get_view().get_view();
+    const perimortem_filesystem_view_path record(
+        perimortem_view_bytes(native.get_data(), native.get_size()));
+    EXPECT_EQ(perimortem_validation_directory_null(record), U32(0));
+
+    auto first = directory;
+    auto second = directory;
+    auto file = directory;
+    ASSERT(first.append("first"_view));
+    ASSERT(second.append("second"_view));
+    ASSERT(file.append("\xf0\x9f\x90\xa1.txt"_view));
+    ASSERT(Filesystem::Directory::create(first));
+    ASSERT(Filesystem::Directory::create(second));
+    ASSERT(Filesystem::File::write("data"_view, file));
+
+    EXPECT_EQ(perimortem_validation_directory_list(record), U32(0));
+
+    const auto inspect = [&](const Filesystem::Entry& observed) {
+      EXPECT_EQ(observed.get_path(), file.get_view());
+      EXPECT(observed.get_next().is_null());
+    };
+
+    const auto rejected = [&](Filesystem::Entry::Failure) { EXPECT(False); };
+
+    Filesystem::Entry::inspect(file).visit(inspect, rejected);
+
+    auto missing = directory;
+    ASSERT(missing.append("missing"_view));
+
+    const auto file_native = file.get_view().get_view();
+    const auto missing_native = missing.get_view().get_view();
+    const perimortem_filesystem_view_path file_record(
+        perimortem_view_bytes(file_native.get_data(), file_native.get_size()));
+    const perimortem_filesystem_view_path missing_record(
+        perimortem_view_bytes(missing_native.get_data(), missing_native.get_size()));
+
+#ifdef TOOLCHAIN_WINDOWS
+
+    const U32 missing_code = ERROR_FILE_NOT_FOUND;
+
+#else
+
+    const U32 missing_code = ENOENT;
+
+#endif
+
+    EXPECT_EQ(
+        perimortem_validation_entry_inspect(file_record, missing_record, missing_code), U32(0));
+  };
+
+  with_directory(exercise, result);
 }
 
 VALIDATION_TEST(SystemDirectory, changes) {
   const auto exercise = [&](const Filesystem::Path<>& directory) {
-    Thread::Vector<Filesystem::Path<>> files;
     for (U32 index = 0; index < 16; ++index) {
       char name[32];
       const S32 size = snprintf(name, sizeof(name), "removed-%u", index);
@@ -212,60 +220,56 @@ VALIDATION_TEST(SystemDirectory, changes) {
       auto file = directory;
       ASSERT(file.append(View::Bytes(name[0], Count(size))));
       ASSERT(Filesystem::File::write({}, file));
-      files.insert(Data::take(file));
     }
 
-    Count callbacks = 0;
-    Bool removed = True;
-    const auto remove = [&](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
-      ++callbacks;
-      if (callbacks == 1) {
-        for (Count index = 0; index < files.get_size(); ++index) {
-          const Bool applied = Filesystem::File::remove(files.get_view().get_data()[index]);
-          removed = applied && removed;
-        }
+    Global::Bytes bytes;
+    const Container::Resizable<Access::Bytes> output(bytes);
+    Count removed = 0;
+    const auto remove = [&](const Filesystem::Entry& first) {
+      ASSERT_NOT(first.is_null());
+      for (auto entry = first; !entry.is_null(); entry = entry.get_next()) {
+        EXPECT(Filesystem::File::remove(entry.get_path()));
+        ++removed;
       }
-
-      return True;
     };
 
-    EXPECT(Filesystem::Directory::enumerate(directory, remove));
-    EXPECT(removed);
-    EXPECT(callbacks >= 1);
-    EXPECT(callbacks <= files.get_size());
+    const auto failed = [&](Filesystem::Directory::Error) { EXPECT(False); };
 
-    Thread::Vector<Filesystem::Path<>> output;
-    EXPECT(Filesystem::Directory::list(directory, output));
-    EXPECT(output.is_empty());
-    output.insert(directory);
+    Filesystem::Directory::list(directory, output).visit(remove, failed);
+    EXPECT_EQ(removed, Count(16));
+
+    const auto empty = [&](const Filesystem::Entry& entry) { EXPECT(entry.is_null()); };
+
+    Filesystem::Directory::list(directory, output).visit(empty, failed);
+    EXPECT(bytes.is_empty());
 
     auto gone = directory;
     ASSERT(gone.append("gone"_view));
 
     ASSERT(Filesystem::Directory::create(gone));
     ASSERT(remove_directory(gone));
-    EXPECT_NOT(Filesystem::Directory::list(gone, output));
-    ASSERT_EQ(output.get_size(), Count(1));
-    EXPECT_EQ(output.get_view().get_data()[0], directory);
+    bytes.resize(8);
+
+    const auto unexpected = [&](const Filesystem::Entry&) { EXPECT(False); };
+
+    const auto host_error = [&](Filesystem::Directory::Error error) {
+      EXPECT_EQ(error, Filesystem::Directory::Error::HostError);
+    };
+
+    Filesystem::Directory::list(gone, output).visit(unexpected, host_error);
+    EXPECT(bytes.is_empty());
     EXPECT(Log::error_contains("stage=open"_view));
     const auto location = gone.get_view().get_view();
     EXPECT(Log::error_contains(location.slice(0, location.get_size() - 1)));
 
-    const auto unexpected = [&](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
-      ++callbacks;
-      return True;
-    };
-
-    callbacks = 0;
-    EXPECT_NOT(Filesystem::Directory::enumerate(gone, unexpected));
     ASSERT(gone.append("child"_view));
     EXPECT_NOT(Filesystem::Directory::create(gone));
 
-    const auto& ordinary = files.get_view().get_data()[0];
+    auto ordinary = directory;
+    ASSERT(ordinary.append("ordinary"_view));
     ASSERT(Filesystem::File::write({}, ordinary));
     EXPECT_NOT(Filesystem::Directory::open_or_create(ordinary));
-    EXPECT_NOT(Filesystem::Directory::enumerate(ordinary, unexpected));
-    EXPECT_EQ(callbacks, Count(0));
+    Filesystem::Directory::list(ordinary, output).visit(unexpected, host_error);
   };
 
   with_directory(exercise, result);
@@ -307,21 +311,6 @@ VALIDATION_TEST(SystemDirectory, anchors) {
   };
 
   with_directory(exercise, result);
-
-  const auto inspect = [&](const Filesystem::Path<>& path) {
-    Count entries = 0;
-    const auto stop = [&](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
-      ++entries;
-      return False;
-    };
-
-    EXPECT(Filesystem::Directory::enumerate(path, stop));
-    EXPECT_EQ(entries, Count(1));
-  };
-
-  const auto missing = [&] { EXPECT(False); };
-
-  Filesystem::Path<>::decode("[root]:/"_view).visit(inspect, missing);
 }
 
 #ifdef TOOLCHAIN_LINUX
@@ -368,11 +357,13 @@ VALIDATION_TEST(SystemDirectory, links) {
 
     ASSERT_EQ(symlink("target", link.get_view().get_native()), 0);
 
-    const auto visit_target = [](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
-      return True;
-    };
+    Global::Bytes children;
+    const Container::Resizable<Access::Bytes> output(children);
+    const auto visit_target = [&](const Filesystem::Entry& entry) { EXPECT(entry.is_null()); };
 
-    EXPECT(Filesystem::Directory::enumerate(link, visit_target));
+    const auto list_failed = [&](Filesystem::Directory::Error) { EXPECT(False); };
+
+    Filesystem::Directory::list(link, output).visit(visit_target, list_failed);
     EXPECT_NOT(Filesystem::Directory::open_or_create(link));
 
     auto cycle = directory;
@@ -392,15 +383,16 @@ VALIDATION_TEST(SystemDirectory, links) {
     EXPECT(Filesystem::File::remove(cycle));
 
     Count links = 0;
-    const auto observe = [&](Filesystem::View::Path, const Filesystem::Entry& entry) -> Bool {
-      if (entry.get_kind() == Filesystem::Entry::Kind::Link) {
-        ++links;
+    const auto observe = [&](const Filesystem::Entry& first) {
+      ASSERT_NOT(first.is_null());
+      for (auto entry = first; !entry.is_null(); entry = entry.get_next()) {
+        if (entry.get_kind() == Filesystem::Entry::Kind::Link) {
+          ++links;
+        }
       }
-
-      return True;
     };
 
-    EXPECT(Filesystem::Directory::enumerate(directory, observe));
+    Filesystem::Directory::list(directory, output).visit(observe, list_failed);
     EXPECT_EQ(links, Count(1));
   };
 
