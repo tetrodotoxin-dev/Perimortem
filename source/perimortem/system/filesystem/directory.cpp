@@ -42,10 +42,11 @@ using namespace Perimortem::System;
     S64 detail = 0,
     Perimortem::Core::View::Bytes name = Perimortem::Core::View::Bytes()) -> void {
   const auto describe = [&](Diagnostics::Message& message) {
-    const auto native = path.get_native().get_view();
-    const auto selected_path = native.slice(0, 512);
+    const auto native = path.get_view();
+    const Count path_size = native.get_size() - 1;
+    const auto selected_path = native.slice(0, path_size < 512 ? path_size : 512);
     message << "System::Filesystem::Directory enumeration failed. path="_view << selected_path;
-    if (selected_path.get_size() != native.get_size()) {
+    if (selected_path.get_size() != path_size) {
       message << "..."_view;
     }
 
@@ -70,16 +71,14 @@ auto Filesystem::Directory::create(View::Path path) -> Bool {
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  const auto native = path.get_native().get_view();
-  const Bool created = CreateDirectoryA(Data::cast<const char>(native.get_data()), nullptr);
+  const Bool created = CreateDirectoryA(path.get_native(), nullptr);
   if (!created) {
     return False;
   }
 
 #elifdef TOOLCHAIN_LINUX
 
-  const auto native = path.get_native().get_view();
-  if (mkdir(Data::cast<const char>(native.get_data()), 0755) != 0) {
+  if (mkdir(path.get_native(), 0755) != 0) {
     return False;
   }
 
@@ -111,9 +110,8 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  const auto native = path.get_native().get_view();
   const auto handle = CreateFileA(
-      Data::cast<const char>(native.get_data()), FILE_LIST_DIRECTORY,
+      path.get_native(), FILE_LIST_DIRECTORY,
       FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
       FILE_FLAG_BACKUP_SEMANTICS, nullptr);
   if (handle == INVALID_HANDLE_VALUE) [[unlikely]] {
@@ -256,8 +254,7 @@ auto Filesystem::Directory::enumerate_entries(View::Path path, Callback& callbac
 
 #elifdef TOOLCHAIN_LINUX
 
-  const auto native = path.get_native().get_view();
-  auto* handle = opendir(Data::cast<const char>(native.get_data()));
+  auto* handle = opendir(path.get_native());
   if (!handle) [[unlikely]] {
     const S32 error = errno;
     log_failure(path, "open"_view, "errno"_view, error);

@@ -44,11 +44,10 @@ constexpr Count max_loader_message_size = 4096;
 
 auto Process::Library::open(Filesystem::View::Path path)
     -> Storage::Result<Library, Thread::Bytes> {
-  const auto native = path.get_native().get_view();
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  auto* handle = LoadLibraryExA(Data::cast<const char>(native.get_data()), nullptr, 0);
+  auto* handle = LoadLibraryExA(path.get_native(), nullptr, 0);
   if (!handle) {
     const U32 error = GetLastError();
     return library_error(error);
@@ -56,7 +55,7 @@ auto Process::Library::open(Filesystem::View::Path path)
 
 #else
 
-  auto* handle = dlopen(Data::cast<const char>(native.get_data()), RTLD_NOW | RTLD_LOCAL);
+  auto* handle = dlopen(path.get_native(), RTLD_NOW | RTLD_LOCAL);
   if (!handle) {
     return Thread::Bytes(
         Perimortem::Core::View::NullTerminated(dlerror(), max_loader_message_size).get_view());

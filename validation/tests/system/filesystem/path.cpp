@@ -28,7 +28,6 @@ static_assert(!__is_convertible_to(const Filesystem::Path<>&, View::Bytes));
 static_assert(!__is_convertible_to(Filesystem::View::Path, View::Bytes));
 static_assert(sizeof(Filesystem::Path<Managed::Bytes>) == sizeof(Managed::Bytes));
 static_assert(sizeof(Filesystem::Path<>) == sizeof(Global::Bytes));
-static_assert(sizeof(Filesystem::View::Path) == sizeof(perimortem_filesystem_view_path));
 
 template <typename path_type>
 static constexpr auto has_default_decode() -> Bool {
@@ -42,12 +41,22 @@ static_assert(!has_default_decode<Filesystem::Path<Managed::Bytes>>());
 
 VALIDATION_TEST(SystemPath, c_abi) {
   const auto inspect = [&](const Filesystem::Path<>& path) {
-    EXPECT_EQ(perimortem_validation_path_c(path.get_view().get_abi()), U32(0));
+    const auto native = path.get_view().get_view();
+    const perimortem_filesystem_view_path record(
+        perimortem_view_bytes(native.get_data(), native.get_size()));
+    EXPECT_EQ(perimortem_validation_path_c(record), U32(0));
   };
 
   const auto missing = [&] { EXPECT(False); };
 
   Filesystem::Path<>::decode("[work]:/folder/🐡.txt"_view).visit(inspect, missing);
+}
+
+VALIDATION_TEST(SystemPath, c_owners) {
+  Allocator::Arena arena;
+  void* storage = &arena;
+  auto* record = Data::cast<perimortem_arena>(storage);
+  EXPECT_EQ(perimortem_validation_path_owners(record), U32(0));
 }
 
 VALIDATION_TEST(SystemPath, storage) {
@@ -72,9 +81,7 @@ VALIDATION_TEST(SystemPath, storage) {
     EXPECT_EQ(source.get_view().get_name(), "file.cpp"_view);
 
     auto copied = source;
-    EXPECT(
-        copied.get_view().get_native().get_view().get_data() !=
-        source.get_view().get_native().get_view().get_data());
+    EXPECT(copied.get_view().get_view().get_data() != source.get_view().get_view().get_data());
 
     Filesystem::Path<> moved(Data::take(copied));
     EXPECT_EQ(moved, source);
@@ -90,9 +97,7 @@ VALIDATION_TEST(SystemPath, storage) {
     EXPECT_EQ(&managed.get_arena(), &arena);
 
     const Filesystem::View::Path view = managed;
-    EXPECT_EQ(
-        view.get_native().get_view().get_data(),
-        managed.get_view().get_native().get_view().get_data());
+    EXPECT_EQ(view.get_view().get_data(), managed.get_view().get_view().get_data());
     EXPECT_EQ(view.get_name(), source.get_view().get_name());
 
     Filesystem::Path<> independent(managed);
@@ -103,6 +108,27 @@ VALIDATION_TEST(SystemPath, storage) {
   const auto missing = [&] { EXPECT(False); };
 
   retained.visit(inspect, missing);
+}
+
+VALIDATION_TEST(SystemPath, capacity) {
+  constexpr auto input = "[root]:/file.cpp"_view;
+  constexpr auto suffix = "directory-with-a-name-longer-than-thirty-two-bytes"_view;
+  constexpr Count capacity = 256;
+  Allocator::Arena arena;
+
+  const auto inspect = [&](auto& path) {
+    const auto address = Data::bit_cast<CppSize>(path.get_view().get_view().get_data());
+    EXPECT_EQ(path.get_view().get_name(), "file.cpp"_view);
+    ASSERT(path.append(suffix));
+    EXPECT_EQ(path.get_view().get_name(), suffix);
+    EXPECT_EQ(Data::bit_cast<CppSize>(path.get_view().get_view().get_data()), address);
+  };
+
+  const auto missing = [&] { EXPECT(False); };
+
+  Filesystem::Path<>::decode(input, capacity).visit(inspect, missing);
+  Filesystem::Path<Thread::Bytes>::decode(input, capacity).visit(inspect, missing);
+  Filesystem::Path<Managed::Bytes>::decode(input, arena, capacity).visit(inspect, missing);
 }
 
 VALIDATION_TEST(SystemPath, arenas) {
@@ -213,9 +239,9 @@ VALIDATION_TEST(SystemPath, encode) {
   const auto missing = [&] { EXPECT(False); };
 
   const auto inspect = [&](Filesystem::Path<>& path) {
-    const auto native = path.get_view().get_native().get_view();
+    const auto native = path.get_view().get_view();
     EXPECT(Encodings::Utf8::decode(native));
-    EXPECT_EQ(native.get_data()[native.get_size()], U8(0));
+    EXPECT_EQ(native[native.get_size() - 1], U8(0));
 
 #ifdef TOOLCHAIN_WINDOWS
 
@@ -229,9 +255,13 @@ VALIDATION_TEST(SystemPath, encode) {
 
     ASSERT(path.append("folder/\xf0\x9f\x90\xa1.txt"_view));
 
+    const auto view = path.get_view();
+    const Count size = view.calculate_encode_size();
     U8 storage[1024];
+    ASSERT(size > 0 && size < sizeof(storage));
     const auto check = [&](View::Bytes encoded) {
       EXPECT_EQ(encoded.get_data(), storage);
+      EXPECT_EQ(encoded.get_size(), size);
       for (Count index = 0; index < encoded.get_size(); ++index) {
         EXPECT(encoded[index] != '\\');
       }
@@ -239,14 +269,14 @@ VALIDATION_TEST(SystemPath, encode) {
       const auto compare = [&](const Filesystem::Path<>& decoded) { EXPECT_EQ(decoded, path); };
 
       Filesystem::Path<>::decode(encoded).visit(compare, missing);
-
-      const Count size = encoded.get_size();
-      storage[size] = 0xa5;
-      EXPECT(path.get_view().encode(Access::Bytes(storage, size)));
-      EXPECT_EQ(storage[size], U8(0xa5));
     };
 
-    path.get_view().encode(Access::Bytes(storage)).visit(check, missing);
+    storage[size - 1] = 0xa5;
+    storage[size] = 0xa5;
+    EXPECT_NOT(view.encode(Access::Bytes(storage, size - 1)));
+    EXPECT_EQ(storage[size - 1], U8(0xa5));
+    view.encode(Access::Bytes(storage, size)).visit(check, missing);
+    EXPECT_EQ(storage[size], U8(0xa5));
 
     U8 small[7] = {1, 1, 1, 1, 1, 1, 1};
 
@@ -311,11 +341,11 @@ VALIDATION_TEST(SystemPath, append) {
       EXPECT_EQ(path, original);
     }
 
-    const auto* storage = path.get_view().get_native().get_view().get_data();
+    const auto* storage = path.get_view().get_view().get_data();
     EXPECT(path.append({}));
     EXPECT(path.append("///"_view));
     EXPECT_EQ(path, original);
-    EXPECT_EQ(path.get_view().get_native().get_view().get_data(), storage);
+    EXPECT_EQ(path.get_view().get_view().get_data(), storage);
   };
 
   const auto invalid = [&] { EXPECT(False); };
@@ -327,7 +357,7 @@ VALIDATION_TEST(SystemPath, append) {
 VALIDATION_TEST(SystemPath, detach) {
   const auto inspect = [&](const Filesystem::Path<>& path) {
     auto selected = path;
-    const auto* storage = selected.get_view().get_native().get_view().get_data();
+    const auto* storage = selected.get_view().get_view().get_data();
     selected.detach(0);
     EXPECT_EQ(selected, path);
 
@@ -345,11 +375,11 @@ VALIDATION_TEST(SystemPath, detach) {
     EXPECT_EQ(selected, root);
     selected.detach(1);
     EXPECT_EQ(selected, root);
-    EXPECT_EQ(selected.get_view().get_native().get_view().get_data(), storage);
+    EXPECT_EQ(selected.get_view().get_view().get_data(), storage);
 
     ASSERT(selected.append("again"_view));
     EXPECT_EQ(selected.get_view().get_name(), "again"_view);
-    EXPECT_EQ(selected.get_view().get_native().get_view().get_data(), storage);
+    EXPECT_EQ(selected.get_view().get_view().get_data(), storage);
   };
 
   const auto invalid = [&] { EXPECT(False); };
@@ -366,11 +396,11 @@ VALIDATION_TEST(SystemPath, rejected) {
 
   const auto inspect = [&](Filesystem::Path<>& path) {
     const auto original = path;
-    const auto* storage = path.get_view().get_native().get_view().get_data();
+    const auto* storage = path.get_view().get_view().get_data();
     for (const auto input : inputs) {
       EXPECT_NOT(path.append(input));
       EXPECT_EQ(path, original);
-      EXPECT_EQ(path.get_view().get_native().get_view().get_data(), storage);
+      EXPECT_EQ(path.get_view().get_view().get_data(), storage);
     }
   };
 
@@ -420,6 +450,25 @@ VALIDATION_TEST(SystemPath, extensions) {
 
 VALIDATION_TEST(SystemPath, unsupported) {
   EXPECT_NOT(Filesystem::Path<>::decode("[work]:/"_view));
+
+  constexpr auto source = "[work]:/"_view;
+  const perimortem_view_bytes input(source.get_data(), source.get_size());
+  U8 storage[] = {7};
+
+  const perimortem_access_bytes destination(storage, sizeof(storage));
+  const auto decoded = perimortem_filesystem_path_static_decode(input, destination);
+  EXPECT_EQ(decoded.native.size, Count(0));
+  EXPECT_EQ(storage[0], U8(7));
+
+  perimortem_filesystem_path_global global;
+  perimortem_filesystem_path_thread thread;
+  perimortem_filesystem_path_managed managed;
+  Allocator::Arena arena;
+  void* arena_address = &arena;
+  auto* arena_record = Data::cast<perimortem_arena>(arena_address);
+  EXPECT_EQ(perimortem_filesystem_path_global_decode(input, &global), U8(0));
+  EXPECT_EQ(perimortem_filesystem_path_thread_decode(input, &thread), U8(0));
+  EXPECT_EQ(perimortem_filesystem_path_managed_decode(input, arena_record, &managed), U8(0));
 }
 
 #endif

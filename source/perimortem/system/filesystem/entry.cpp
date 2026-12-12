@@ -24,10 +24,8 @@ auto Filesystem::Entry::inspect(View::Path path) -> Storage::Result<Entry, Failu
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  const auto native = path.get_native().get_view();
   WIN32_FILE_ATTRIBUTE_DATA status;
-  const Bool inspected = GetFileAttributesExA(
-      Data::cast<const char>(native.get_data()), GetFileExInfoStandard, &status);
+  const Bool inspected = GetFileAttributesExA(path.get_native(), GetFileExInfoStandard, &status);
   if (!inspected) [[unlikely]] {
     const U32 error = GetLastError();
     const Bool missing = error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
@@ -49,9 +47,8 @@ auto Filesystem::Entry::inspect(View::Path path) -> Storage::Result<Entry, Failu
 
 #elifdef TOOLCHAIN_LINUX
 
-  const auto native = path.get_native().get_view();
   struct stat status;
-  const S32 inspected = lstat(Data::cast<const char>(native.get_data()), &status);
+  const S32 inspected = lstat(path.get_native(), &status);
   if (inspected != 0) [[unlikely]] {
     const S32 error = errno;
     const Bool missing = error == ENOENT || error == ENOTDIR;

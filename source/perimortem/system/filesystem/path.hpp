@@ -5,8 +5,11 @@
 
 #include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/storage/pair.hpp"
+#include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/allocator/arena.hpp"
 #include "perimortem/memory/global/bytes.hpp"
-#include "perimortem/system/filesystem/path.h"
+#include "perimortem/memory/managed/bytes.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/filesystem/view/path.hpp"
 
 namespace Perimortem::System::Filesystem {
@@ -18,14 +21,16 @@ namespace Perimortem::System::Filesystem {
 //
 // Decoding uses one of these portable roots followed by a relative suffix:
 //
-// * `[root]:/` -> Drive Root
+// * `[root]:/` -> Filesystem root, on the application's drive on Windows
 // * `[temp]:/` -> User's temp folder
 // * `[home]:/` -> User's home directory
 // * `[work]:/` -> Working directory
 // * `[exec]:/` -> Executable's location
 //
-// Paths own the full native location. Their Views expose inspection and encode the longest matching
-// anchor into caller supplied storage.
+// Paths own the full native location and its terminator. Their Views let host calls use the
+// location directly. Encoding selects the longest matching anchor. The `[root]:/` fallback
+// preserves the location relative to its root. On Windows it resolves on the application's drive
+// the next time it is decoded.
 //
 // Moving a Path can leave the source without a location. Assign it a valid Path before using the
 // source for filesystem operations, comparison or conversion to a View.
@@ -75,10 +80,7 @@ class Path {
   explicit Path(View::Path source, allocation_type&... allocation)
     requires(__is_constructible(bytes_type, allocation_type&...))
       : native(allocation...) {
-    const auto source_bytes = source.get_abi().native;
-    native.ensure_capacity(source_bytes.size + 1);
-    native.concat(Core::View::Bytes(source_bytes));
-    native.append(0);
+    native.copy(source.get_view());
   }
 
   // Arena containers use this constructor to materialize a Path in their own Arena before the
@@ -88,32 +90,28 @@ class Path {
   Path(configuration_type& configuration, const Path& source)
       : native(configuration, source.native) {}
 
-  // Resolves an anchored path using the supplied Bytes configuration. Invalid input is rejected
-  // before allocating storage for the native location.
-  template <typename... configuration_type>
-    requires(__is_constructible(bytes_type, configuration_type&...))
-  static auto decode(Core::View::Bytes source, configuration_type&... configuration)
-      -> Core::Storage::Option<Path> {
-    const auto parts = perimortem_filesystem_path_prepare(source);
-    if (!parts.root.data) {
-      return {};
-    }
+  // Resolves an anchored path in Global or Thread storage. After validation, the Path reserves at
+  // least `reserved_capacity` bytes so later appends can reuse the allocation.
+  static EXPORTED(PERIMORTEM) auto decode(Core::View::Bytes source, Count reserved_capacity = 0)
+      -> Core::Storage::Option<Path>
+    requires(
+        __is_same(bytes_type, Memory::Global::Bytes) ||
+        __is_same(bytes_type, Memory::Thread::Bytes));
 
-    // Preparation keeps ranges into the input and captured anchor, so the chosen allocator only
-    // reserves storage after validation has succeeded.
-    bytes_type native(configuration...);
-    native.forgetful_resize(parts.root.size + parts.suffix.size + 2);
+  // Resolves an anchored path in the supplied Arena with the same capacity rule.
+  static EXPORTED(PERIMORTEM) auto
+      decode(Core::View::Bytes source, Memory::Allocator::Arena& arena, Count reserved_capacity = 0)
+          -> Core::Storage::Option<Path>
+    requires(__is_same(bytes_type, Memory::Managed::Bytes));
 
-    const auto path = perimortem_filesystem_path_write(parts, native.get_access());
-    native.resize(path.native.size + 1);
-    return Path(Core::Data::take(native));
-  }
+  // Decodes directly into caller storage. Keep source and destination disjoint. Invalid input or
+  // insufficient capacity leaves the destination intact.
+  static EXPORTED(PERIMORTEM) auto decode(Core::View::Bytes source, Core::Access::Bytes destination)
+      -> Core::Storage::Option<View::Path>;
 
   // Returns the validated location as a filesystem View. The container retains its storage, so the
   // conversion does not copy or allocate bytes.
-  auto get_view() const -> View::Path {
-    return View::Path({native.get_view().slice(0, native.get_size() - 1)});
-  }
+  auto get_view() const -> View::Path { return Native(native.get_view()); }
 
   operator View::Path() const { return get_view(); }
 
@@ -129,43 +127,11 @@ class Path {
   //
   // Returns False if the resulting path would be invalid and leaves the path unchanged. Empty input
   // succeeds without changing the path. The suffix may refer to this Path.
-  auto append(Core::View::Bytes relative) -> Bool {
-    auto parts = perimortem_filesystem_path_prepare_append(get_view().get_abi(), relative);
-    if (!parts.root.data) {
-      return False;
-    }
+  EXPORTED(PERIMORTEM) auto append(Core::View::Bytes relative) -> Bool;
 
-    if (parts.suffix.size == 0) {
-      return True;
-    }
-
-    const Count root_size = parts.root.size;
-    const U8 last = native.get_view()[root_size - 1];
-    const Bool separator = last != '/' && last != '\\';
-    native.resize(root_size);
-    if (separator) {
-      native.append('/');
-    }
-
-    const Count start = native.get_size();
-    native.concat(Core::View::Bytes(parts.suffix));
-    native.append(0);
-
-    // `concat` preserves aliased suffixes across growth. Reacquire both ranges afterward so the
-    // shared writer sees the container's current allocation.
-    parts.root = native.get_view().slice(0, root_size);
-    parts.suffix = native.get_view().slice(start, native.get_size() - start - 1);
-    perimortem_filesystem_path_write(parts, native.get_access());
-    return True;
-  }
-
-  // Removes up to `layers` from the path, including files and directories. `Count(-1)` moves
-  // directly to the filesystem root. Detatching always stops at the filesystem root and calls at
-  // the root leave it unchanged. The allocated buffer is retained for later appends.
-  auto detach(Count layers) -> void {
-    const auto path = perimortem_filesystem_path_detach(native.get_access(), layers);
-    native.resize(path.native.size + 1);
-  }
+  // Removes up to `layers` from the path. `Count(-1)` moves directly to the filesystem root. Detach
+  // stops at the root and keeps the buffer for later appends.
+  EXPORTED(PERIMORTEM) auto detach(Count layers) -> void;
 
   template <typename other_bytes_type>
   auto operator==(const Path<other_bytes_type>& other) const -> Bool {
@@ -173,6 +139,12 @@ class Path {
   }
 
  private:
+  // Allow constructing Views with out View::Path being generally constructable from View::Bytes.
+  class Native final : public View::Path {
+   public:
+    Native(Core::View::Bytes native) : View::Path(native) {}
+  };
+
   Path(bytes_type&& native) : native(Core::Data::take(native)) {}
 
   bytes_type native;

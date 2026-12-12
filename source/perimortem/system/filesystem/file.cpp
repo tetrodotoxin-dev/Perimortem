@@ -24,10 +24,11 @@ static auto describe_failure(
     Filesystem::View::Path path,
     Perimortem::Core::View::Bytes operation,
     Perimortem::Core::View::Bytes stage) -> void {
-  const auto native = path.get_native().get_view();
-  const auto selected = native.slice(0, 512);
+  const auto native = path.get_view();
+  const Count size = native.get_size() - 1;
+  const auto selected = native.slice(0, size < 512 ? size : 512);
   warning << "System::Filesystem::File "_view << operation << " failed. path="_view << selected;
-  if (selected.get_size() != native.get_size()) {
+  if (selected.get_size() != size) {
     warning << "..."_view;
   }
 
@@ -86,8 +87,7 @@ static auto open_read(Filesystem::View::Path path) -> FILE* {
   // On Windows it's up to users to set their codepage to UTF-8 if they need support beyond ASCII.
   // Perimortem doesn't perform constant UTF-16 jumps just to support Windows. Linux is fine since
   // file paths are just some arbitrary byte view already so we can just forward whatever we have.
-  const auto native = path.get_native().get_view();
-  FILE* file = fopen(Data::cast<const char>(native.get_data()), "rb");
+  FILE* file = fopen(path.get_native(), "rb");
 
   if (!file) [[unlikely]] {
     log_failure(path, "read"_view, "open"_view, errno);
@@ -229,9 +229,7 @@ auto Filesystem::File::read(Allocator::Arena& arena, View::Path path)
 }
 
 auto Filesystem::File::write(Perimortem::Core::View::Bytes data, View::Path path) -> Bool {
-  const auto native = path.get_native().get_view();
-
-  FILE* file = fopen(Data::cast<const char>(native.get_data()), "wb");
+  FILE* file = fopen(path.get_native(), "wb");
 
   if (!file) {
     log_failure(path, "write"_view, "open"_view, errno);
@@ -272,7 +270,5 @@ auto Filesystem::File::copy(View::Path source, View::Path destination) -> Bool {
 }
 
 auto Filesystem::File::remove(View::Path path) -> Bool {
-  const auto native = path.get_native().get_view();
-
-  return ::remove(Data::cast<const char>(native.get_data())) == 0;
+  return ::remove(path.get_native()) == 0;
 }

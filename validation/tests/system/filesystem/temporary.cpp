@@ -50,13 +50,11 @@ auto Perimortem::Tests::remove_directory(Filesystem::View::Path path) -> Bool {
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  const auto native = path.get_native().get_view();
-  return _rmdir(Data::cast<const char>(native.get_data())) == 0;
+  return _rmdir(path.get_native()) == 0;
 
 #else
 
-  const auto native = path.get_native().get_view();
-  return rmdir(Data::cast<const char>(native.get_data())) == 0;
+  return rmdir(path.get_native()) == 0;
 
 #endif
 }

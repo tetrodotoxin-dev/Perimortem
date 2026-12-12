@@ -5,8 +5,6 @@
 
 #include <stdlib.h>
 
-#include "perimortem/core/storage/table.hpp"
-
 #ifdef TOOLCHAIN_LINUX
 
 #include <pwd.h>
@@ -21,34 +19,45 @@
 
 #endif
 
-#include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/vector.hpp"
+#include "perimortem/memory/container/resizable.hpp"
+#include "perimortem/memory/managed/bytes.hpp"
+#include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/serialization/encodings/utf8.hpp"
 
 using namespace Perimortem::Core;
+using namespace Perimortem::Memory;
+using namespace Perimortem::Serialization;
 using namespace Perimortem::System;
 
-// Local separators keep Path's public headers independent of host spelling. Keep this value aligned
-// with `view/path.cpp`.
-
-#ifdef TOOLCHAIN_WINDOWS
-
-static constexpr U8 native_separator = '\\';
-
-#else
-
-static constexpr U8 native_separator = '/';
-
-#endif
-
-using namespace Perimortem::Serialization;
-
-static constexpr auto is_separator(U8 value) -> Bool {
-  return value == '/' || value == '\\';
+static constexpr auto is_separator(U8 byte) -> Bool {
+  return byte == '/' || byte == '\\';
 }
 
-static auto valid_components(Perimortem::Core::View::Bytes source) -> Bool {
+static auto trim_separators(Perimortem::Core::View::Bytes source) -> Perimortem::Core::View::Bytes {
+  Count end = source.get_size();
+  while (end > 0 && is_separator(source[end - 1])) {
+    --end;
+  }
+
+  Count start = 0;
+  while (start < end && is_separator(source[start])) {
+    ++start;
+  }
+
+  return source.slice(start, end - start);
+}
+
+static auto valid_components(View::Bytes source) -> Bool {
+  if (source.is_empty()) {
+    return True;
+  }
+
+  if (!Encodings::Utf8::decode(source)) {
+    return False;
+  }
+
   // This is portable path syntax, not a host filename query. Colons could select Windows streams,
   // and dot navigation would require resolving the location again after each append or detach.
   const Count size = source.get_size();
@@ -76,7 +85,145 @@ static auto valid_components(Perimortem::Core::View::Bytes source) -> Bool {
   return True;
 }
 
+static auto decode_path(
+    View::Bytes source,
+    Access::Bytes destination,
+    const Container::Resizable<Access::Bytes>* storage,
+    Count reserved_capacity = 0) -> Count {
+  if (!is_separator(source[7])) {
+    return 0;
+  }
+
+  const auto prefix = source.slice(0, 7);
+  Perimortem::Core::View::Bytes root;
+  for (const auto& anchor : Filesystem::Path<>::anchor_prefixes) {
+    if (anchor.key == prefix) {
+      root = Filesystem::View::Path::get_anchor(anchor.value);
+      break;
+    }
+  }
+
+  const auto tail = source.slice(8);
+  const auto suffix = trim_separators(tail);
+  const Bool leading_separator = is_separator(tail[0]);
+  if (root.is_empty() || (!suffix.is_empty() && leading_separator)) {
+    return 0;
+  }
+
+  if (!valid_components(suffix)) {
+    return 0;
+  }
+
+  const Count root_size = root.get_size();
+  const U8 separator = root[0];
+  const Bool join = !suffix.is_empty() && root[root_size - 1] != separator;
+  const Count start = root_size + Count(bool(join));
+  const Count size = start + suffix.get_size() + 1;
+  if (storage) {
+    if (reserved_capacity > size) {
+      storage->forgetful_resize(reserved_capacity);
+      destination = storage->resize(size);
+    } else {
+      destination = storage->forgetful_resize(size);
+    }
+  }
+
+  if (destination.get_size() < size) {
+    return 0;
+  }
+
+  U8* output = destination.get_data();
+  Data::copy(output, root.get_data(), root_size);
+  if (join) {
+    output[root_size] = separator;
+  }
+
+  for (Count index = 0; index < suffix.get_size(); ++index) {
+    const U8 byte = suffix[index];
+    output[start + index] = is_separator(byte) ? separator : byte;
+  }
+
+  output[size - 1] = 0;
+  return size;
+}
+
+static auto append_path(
+    View::Bytes location,
+    Container::Resizable<Access::Bytes> storage,
+    View::Bytes relative) -> Bool {
+  const auto suffix = trim_separators(relative);
+  if (suffix.is_empty()) {
+    return True;
+  }
+
+  if (!valid_components(suffix)) {
+    return False;
+  }
+
+  const Count size = location.get_size() - 1;
+  const U8 separator = location[0];
+  const Bool join = location[size - 1] != separator;
+  const Count start = size + Count(bool(join));
+  const Count suffix_size = suffix.get_size();
+  if (suffix_size >= Count(-1) - start) {
+    return False;
+  }
+
+  // Resize preserves the path prefix. Save the offset of an aliased suffix so it can be read from
+  // the new allocation if the buffer grows.
+  const auto base = Data::bit_cast<CppSize>(location.get_data());
+  const auto address = Data::bit_cast<CppSize>(suffix.get_data());
+  const Count offset = Count(address - base);
+  const Bool aliases = offset < size;
+  auto resized = storage.resize(start + suffix_size + 1);
+  U8* output = resized.get_data();
+  const U8* source = aliases ? output + offset : suffix.get_data();
+  if (join) {
+    output[size] = separator;
+  }
+
+  for (Count index = 0; index < suffix_size; ++index) {
+    const U8 byte = source[index];
+    output[start + index] = is_separator(byte) ? separator : byte;
+  }
+
+  output[start + suffix_size] = 0;
+  return True;
+}
+
+static auto detach_path(
+    View::Bytes location,
+    Container::Resizable<Access::Bytes> storage,
+    Count layers) -> void {
+  const Count root_size = Filesystem::View::Path::get_root(location).get_size();
+  const U8 separator = location[0];
+  Count size = location.get_size() - 1;
+  if (layers == Count(-1)) {
+    size = root_size;
+  }
+
+  while (size > root_size && layers > 0) {
+    --size;
+    if (location[size] == separator) {
+      --layers;
+    }
+  }
+
+  auto shortened = storage.resize(size + 1);
+  shortened.get_data()[size] = 0;
+}
+
 #if defined(TOOLCHAIN_WINDOWS) || defined(TOOLCHAIN_LINUX)
+
+#ifdef TOOLCHAIN_WINDOWS
+
+static constexpr U8 host_separator = '\\';
+
+#else
+
+static constexpr U8 host_separator = '/';
+
+#endif
 
 // Captured anchors have a bounded spelling. Reject overflow instead of retaining a truncated
 // location that could select a different filesystem object.
@@ -84,10 +231,6 @@ static auto save_anchor(Perimortem::Core::View::Bytes source, Storage::Bytes<512
     -> void {
   const Count capacity = destination.get_size();
   if (source.is_empty()) {
-    return;
-  }
-
-  if (!Encodings::Utf8::decode(source)) {
     return;
   }
 
@@ -111,9 +254,7 @@ static auto save_anchor(Perimortem::Core::View::Bytes source, Storage::Bytes<512
   }
 
   const auto relative = source.slice(start + 3, size - start - 3);
-  const Bool empty = relative.is_empty();
-  const Bool valid = empty || valid_components(relative);
-  if (!valid) {
+  if (!valid_components(relative)) {
     return;
   }
 
@@ -128,7 +269,7 @@ static auto save_anchor(Perimortem::Core::View::Bytes source, Storage::Bytes<512
   }
 
   for (Count index = 0; index < size; ++index) {
-    output[prefix_size + index] = is_separator(source[index]) ? native_separator : source[index];
+    output[prefix_size + index] = is_separator(source[index]) ? host_separator : source[index];
   }
 
   output[prefix_size + size] = 0;
@@ -153,9 +294,7 @@ static auto save_anchor(Perimortem::Core::View::Bytes source, Storage::Bytes<512
   }
 
   const auto relative = source.slice(1, size - 1);
-  const Bool empty = relative.is_empty();
-  const Bool valid = empty || valid_components(relative);
-  if (!valid) {
+  if (!valid_components(relative)) {
     return;
   }
 
@@ -169,11 +308,11 @@ static auto save_anchor(Perimortem::Core::View::Bytes source, Storage::Bytes<512
 #endif
 }
 
-static auto get_directory(Perimortem::Core::View::Bytes source) -> Perimortem::Core::View::Bytes {
+static auto get_directory(Perimortem::Core::View::Bytes source, Count root_size)
+    -> Perimortem::Core::View::Bytes {
   for (Count index = source.get_size(); index > 0; --index) {
-    if (source[index - 1] == native_separator) {
-      const Bool root = index == 1 || (index == 3 && source[1] == ':');
-      return source.slice(0, root ? index : index - 1);
+    if (source[index - 1] == host_separator) {
+      return source.slice(0, index == root_size ? index : index - 1);
     }
   }
 
@@ -207,7 +346,6 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
     save_anchor(buffer.slice(0, size), work);
   }
 
-  save_anchor(Filesystem::View::Path::get_root(get_text(work)), root);
   size = GetTempPathA(capacity, data);
   if (size > 0 && size < capacity) {
     save_anchor(buffer.slice(0, size), temporary);
@@ -229,8 +367,18 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
   }
 
   size = GetModuleFileNameA(nullptr, data, capacity);
-  if (size > 0 && size < capacity) {
-    save_anchor(get_directory(buffer.slice(0, size)), executable_directory);
+  if (size > 0) {
+    // GetModuleFileNameA retains the start of the path when its buffer is too small.
+    const auto executable = buffer.slice(0, size);
+    const Bool extended = executable.slice(0, 4) == "\\\\?\\"_view;
+    const Count root_size = extended ? Count(7) : Count(3);
+    const Count drive = root_size - 3;
+    if (executable[drive + 1] == ':') {
+      save_anchor(executable.slice(0, root_size), root);
+      if (size < capacity) {
+        save_anchor(get_directory(executable, root_size), executable_directory);
+      }
+    }
   }
 
 #elifdef TOOLCHAIN_LINUX
@@ -281,7 +429,7 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
   const Count measured = Count(size);
   const Count capacity = buffer.get_size();
   if (size > 0 && measured < capacity) {
-    save_anchor(get_directory(buffer.get_view().slice(0, Count(size))), executable_directory);
+    save_anchor(get_directory(buffer.get_view().slice(0, Count(size)), 1), executable_directory);
   }
 
 #endif
@@ -290,180 +438,76 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
 }
 
 auto Filesystem::View::Path::get_anchor(U8 index) -> Perimortem::Core::View::Bytes {
-  // Keeping capture outside the owning template gives every allocator type the same roots. First
-  // use avoids startup work for unused filesystem code. Later working directory or environment
-  // changes do not retarget old Paths.
   static const auto anchors = capture_anchors();
   return get_text(anchors[index]);
 }
 
-static auto trim_trailing_separators(Perimortem::Core::View::Bytes source)
-    -> Perimortem::Core::View::Bytes {
-  Count size = source.get_size();
-  while (size > 0 && is_separator(source[size - 1])) {
-    --size;
+template <typename bytes_type>
+auto Filesystem::Path<bytes_type>::decode(Core::View::Bytes source, Count reserved_capacity)
+    -> Storage::Option<Path>
+  requires(__is_same(bytes_type, Global::Bytes) || __is_same(bytes_type, Thread::Bytes))
+{
+  bytes_type native;
+  const Container::Resizable<Access::Bytes> destination(native);
+  if (!decode_path(source, {}, &destination, reserved_capacity)) {
+    return {};
   }
 
-  return source.slice(0, size);
+  return Path(Data::take(native));
 }
 
-auto perimortem_filesystem_path_prepare(perimortem_view_bytes input)
-    -> perimortem_filesystem_path_parts {
-  const Perimortem::Core::View::Bytes source(input);
-
-  // All supported prefixes have seven bytes before their separator. Bytes indexing returns zero
-  // outside its range, so short inputs fail this check before anchor capture or allocation is
-  // needed.
-  if (!is_separator(source[7])) {
+template <typename bytes_type>
+auto Filesystem::Path<bytes_type>::decode(
+    Core::View::Bytes source,
+    Allocator::Arena& arena,
+    Count reserved_capacity) -> Storage::Option<Path>
+  requires(__is_same(bytes_type, Managed::Bytes))
+{
+  bytes_type native(arena);
+  const Container::Resizable<Access::Bytes> destination(native);
+  if (!decode_path(source, {}, &destination, reserved_capacity)) {
     return {};
   }
 
-  const auto selected =
-      Storage::Table<U8, Filesystem::Path<>::anchor_prefixes>::find(source.slice(0, 7));
-  const auto found = [](const U8& index) { return index; };
-
-  const auto missing = [] { return U8(-1); };
-
-  const U8 index = selected.visit(found, missing);
-  if (index == U8(-1)) {
-    return {};
-  }
-
-  if (!Encodings::Utf8::decode(source)) {
-    return {};
-  }
-
-  // UTF-8 text can contain zero, but the native APIs consume a terminated string. Reject it here so
-  // a host call cannot silently select a shorter path.
-  for (Count index = 0; index < source.get_size(); ++index) {
-    if (source[index] == 0) {
-      return {};
-    }
-  }
-
-  const auto base = Filesystem::View::Path::get_anchor(index);
-  if (base.is_empty()) {
-    return {};
-  }
-
-  const auto components = trim_trailing_separators(source.slice(8));
-  const Bool empty = components.is_empty();
-  const Bool valid = empty || valid_components(components);
-  if (!valid) {
-    return {};
-  }
-
-  return perimortem_filesystem_path_parts(base, components);
+  return Path(Data::take(native));
 }
 
-static auto prepare_suffix(Perimortem::Core::View::Bytes relative)
-    -> Storage::Option<Perimortem::Core::View::Bytes> {
-  relative = trim_trailing_separators(relative);
-  while (is_separator(relative[0])) {
-    relative = relative.slice(1);
-  }
-
-  if (relative.is_empty()) {
-    return relative;
-  }
-
-  if (!Encodings::Utf8::decode(relative)) {
+template <typename bytes_type>
+auto Filesystem::Path<bytes_type>::decode(Core::View::Bytes source, Access::Bytes destination)
+    -> Storage::Option<View::Path> {
+  const Count size = decode_path(source, destination, nullptr);
+  if (size == 0) {
     return {};
   }
 
-  if (!valid_components(relative)) {
-    return {};
-  }
-
-  return relative;
+  return Native(Core::View::Bytes(destination.get_data()[0], size));
 }
 
-auto perimortem_filesystem_path_prepare_append(
-    perimortem_filesystem_view_path path,
-    perimortem_view_bytes input) -> perimortem_filesystem_path_parts {
-  const Perimortem::Core::View::Bytes root(path.native);
-  if (root.is_empty()) {
-    return {};
-  }
-
-  const auto selected = [&](Perimortem::Core::View::Bytes suffix) {
-    return perimortem_filesystem_path_parts(root, suffix);
-  };
-
-  const auto invalid = []() -> perimortem_filesystem_path_parts { return {}; };
-
-  return prepare_suffix(Perimortem::Core::View::Bytes(input)).visit(selected, invalid);
+template <typename bytes_type>
+auto Filesystem::Path<bytes_type>::append(Core::View::Bytes relative) -> Bool {
+  const Memory::Container::Resizable<Access::Bytes> storage(native);
+  return append_path(native.get_view(), storage, relative);
 }
 
-auto perimortem_filesystem_path_write(
-    perimortem_filesystem_path_parts parts,
-    perimortem_access_bytes output) -> perimortem_filesystem_view_path {
-  const Perimortem::Core::View::Bytes root(parts.root);
-  const Perimortem::Core::View::Bytes suffix(parts.suffix);
-  Access::Bytes destination(output);
-  const Count root_size = root.get_size();
-  const Count capacity = destination.get_size();
-  if (root_size == 0 || root_size >= capacity) {
-    return {};
-  }
-
-  const Count suffix_size = suffix.get_size();
-  const Bool separator = suffix_size != 0 && root[root_size - 1] != native_separator;
-  const Count start = root_size + (separator ? Count(1) : Count(0));
-  if (suffix_size >= capacity - start) {
-    return {};
-  }
-
-  // Native storage is reserved before writing, so this pass only copies and converts separators.
-  // Root may already occupy the destination, and append may place its suffix at the final position.
-  // Neither case needs a new buffer.
-  U8* data = destination.get_data();
-  if (data != root.get_data()) {
-    Data::move(data, root.get_data(), root_size);
-  }
-
-  if (separator) {
-    data[root_size] = native_separator;
-  }
-
-  for (Count index = 0; index < suffix_size; ++index) {
-    const U8 byte = suffix[index];
-    data[start + index] = is_separator(byte) ? native_separator : byte;
-  }
-
-  data[start + suffix_size] = 0;
-  return {destination.get_view().slice(0, start + suffix_size)};
+template <typename bytes_type>
+auto Filesystem::Path<bytes_type>::detach(Count layers) -> void {
+  const Memory::Container::Resizable<Access::Bytes> storage(native);
+  detach_path(native.get_view(), storage, layers);
 }
 
-static auto get_parent_size(Perimortem::Core::View::Bytes location, Count layers) -> Count {
-  const Count root_size = Filesystem::View::Path::get_root(location).get_size();
-  Count size = location.get_size();
+#ifdef TOOLCHAIN_WINDOWS
 
-  // The documented fast path for setting the path to root. Seemed simpiler to support than adding
-  // an entire clunky `clear` API or `set_to_root`.
-  if (layers == Count(-1)) {
-    size = root_size;
-  }
+#define PATH_INSTANTIATION
 
-  while (size > root_size && layers > 0) {
-    --size;
-    if (location[size] == native_separator) {
-      --layers;
-    }
-  }
+#else
 
-  return size;
-}
+#define PATH_INSTANTIATION EXPORTED(PERIMORTEM)
 
-auto perimortem_filesystem_path_detach(perimortem_access_bytes input, Count layers)
-    -> perimortem_filesystem_view_path {
-  Access::Bytes storage(input);
-  if (storage.is_empty()) {
-    return {};
-  }
+#endif
 
-  const auto location = storage.get_view().slice(0, storage.get_size() - 1);
-  const Count size = get_parent_size(location, layers);
-  storage.get_data()[size] = 0;
-  return {location.slice(0, size)};
-}
+// ELF needs visibility on the Path types to export the operations instantiated with them.
+template class PATH_INSTANTIATION Filesystem::Path<Global::Bytes>;
+template class PATH_INSTANTIATION Filesystem::Path<Thread::Bytes>;
+template class PATH_INSTANTIATION Filesystem::Path<Managed::Bytes>;
+
+#undef PATH_INSTANTIATION

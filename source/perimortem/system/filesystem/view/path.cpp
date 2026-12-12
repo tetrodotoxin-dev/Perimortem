@@ -8,24 +8,25 @@
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
 
-// Local separators keep Path's public headers independent of host spelling. Keep this value aligned
-// with `filesystem/path.cpp`.
-
 #ifdef TOOLCHAIN_WINDOWS
 
-static constexpr U8 native_separator = '\\';
+static constexpr U8 host_separator = '\\';
 
 #else
 
-static constexpr U8 native_separator = '/';
+static constexpr U8 host_separator = '/';
 
 #endif
 
-auto perimortem_filesystem_view_path_encode(
-    perimortem_filesystem_view_path path,
-    perimortem_access_bytes storage) -> perimortem_view_bytes {
-  const Perimortem::Core::View::Bytes location(path.native);
-  Access::Bytes destination(storage);
+class PathEncoding {
+ public:
+  Perimortem::Core::View::Bytes prefix;
+  Perimortem::Core::View::Bytes suffix;
+  auto get_size() const -> Count { return prefix.get_size() + 1 + suffix.get_size(); }
+};
+
+static auto select_anchor(Perimortem::Core::View::Bytes location) -> PathEncoding {
+  const Count location_size = location.get_size();
   U8 selected = U8(-1);
   Count selected_size = 0;
 
@@ -35,7 +36,6 @@ auto perimortem_filesystem_view_path_encode(
   for (const U8 index : Filesystem::Path<>::encoding_order) {
     const auto root = Filesystem::View::Path::get_anchor(index);
     const Count size = root.get_size();
-    const Count location_size = location.get_size();
     if (size == 0 || size > location_size || size <= selected_size) {
       continue;
     }
@@ -46,7 +46,7 @@ auto perimortem_filesystem_view_path_encode(
 
     // A byte prefix alone would encode a sibling such as `/tmp2` beneath `/tmp`. A root ending in a
     // separator already establishes the boundary.
-    const U8 separator = native_separator;
+    const U8 separator = host_separator;
     if (location_size > size && root[size - 1] != separator && location[size] != separator) {
       continue;
     }
@@ -56,18 +56,27 @@ auto perimortem_filesystem_view_path_encode(
   }
 
   if (selected == U8(-1)) {
-    return {};
+    selected = 0;
+    selected_size = Filesystem::View::Path::get_root(location).get_size();
   }
 
   // Captured directories omit a trailing separator, while filesystem roots keep theirs. The
   // portable anchor contributes exactly one '/' in both cases.
-  Count start = selected_size;
-  if (location[start] == native_separator) {
-    ++start;
-  }
+  const Count start = selected_size + Count(location[selected_size] == host_separator);
+  return PathEncoding(Filesystem::Path<>::anchor_prefixes[selected].key, location.slice(start));
+}
 
-  const Count prefix_size = Filesystem::Path<>::anchor_prefixes[selected].key.get_size() + 1;
-  const Count size = prefix_size + location.get_size() - start;
+auto Filesystem::View::Path::calculate_encode_size() const -> Count {
+  const auto location = native.slice(0, native.get_size() - 1);
+  const auto anchor = select_anchor(location);
+  return anchor.get_size();
+}
+
+auto Filesystem::View::Path::encode(Access::Bytes destination) const
+    -> Storage::Option<Perimortem::Core::View::Bytes> {
+  const auto location = native.slice(0, native.get_size() - 1);
+  const auto anchor = select_anchor(location);
+  const Count size = anchor.get_size();
   if (size > destination.get_size()) {
     return {};
   }
@@ -79,35 +88,31 @@ auto perimortem_filesystem_view_path_encode(
   // Encoding produces a portable path for Perimortem APIs. C/C++ filesystem calls use the native
   // path instead, so this View needs no null terminator.
   U8* output = destination.get_data();
-  Data::copy(output, Filesystem::Path<>::anchor_prefixes[selected].key.get_data(), prefix_size - 1);
-  output[prefix_size - 1] = '/';
-  for (Count index = start; index < location.get_size(); ++index) {
-    output[prefix_size + index - start] =
-        location[index] == native_separator ? U8('/') : location[index];
+  Count start = anchor.prefix.get_size();
+  Data::copy(output, anchor.prefix.get_data(), start);
+  output[start++] = '/';
+
+  for (Count index = 0; index < anchor.suffix.get_size(); ++index) {
+    const U8 byte = anchor.suffix[index];
+    output[start + index] = byte == host_separator ? U8('/') : byte;
   }
 
   return destination.get_view().slice(0, size);
 }
 
-auto perimortem_filesystem_view_path_get_name(perimortem_filesystem_view_path path)
-    -> perimortem_view_bytes {
-  const Perimortem::Core::View::Bytes location(path.native);
-  const Count root_size = Filesystem::View::Path::get_root(location).get_size();
-  if (location.get_size() == root_size) {
-    return {};
-  }
-
-  Count start = location.get_size();
-  while (start > root_size && location[start - 1] != native_separator) {
+auto Filesystem::View::Path::get_name() const -> Perimortem::Core::View::Bytes {
+  const Count size = native.get_size() - 1;
+  const Count root_size = get_root(native).get_size();
+  Count start = size;
+  while (start > root_size && native[start - 1] != host_separator) {
     --start;
   }
 
-  return location.slice(start);
+  return native.slice(start, size - start);
 }
 
-auto perimortem_filesystem_view_path_get_extension(perimortem_filesystem_view_path path)
-    -> perimortem_view_bytes {
-  const Perimortem::Core::View::Bytes name(perimortem_filesystem_view_path_get_name(path));
+auto Filesystem::View::Path::get_extension() const -> Perimortem::Core::View::Bytes {
+  const auto name = get_name();
   const Count size = name.get_size();
   for (Count index = size; index > 1; --index) {
     if (name[index - 1] == '.') {

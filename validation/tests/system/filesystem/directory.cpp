@@ -87,8 +87,7 @@ VALIDATION_TEST(SystemDirectory, tree) {
 #else
 
     struct stat native_entry;
-    const auto native = directory.get_view().get_native().get_view();
-    ASSERT_EQ(lstat(Data::cast<const char>(native.get_data()), &native_entry), 0);
+    ASSERT_EQ(lstat(directory.get_view().get_native(), &native_entry), 0);
     const Count expected_size = Count(native_entry.st_size);
 
 #endif
@@ -249,7 +248,8 @@ VALIDATION_TEST(SystemDirectory, changes) {
     ASSERT_EQ(output.get_size(), Count(1));
     EXPECT_EQ(output.get_view().get_data()[0], directory);
     EXPECT(Log::error_contains("stage=open"_view));
-    EXPECT(Log::error_contains(gone.get_view().get_native().get_view()));
+    const auto location = gone.get_view().get_view();
+    EXPECT(Log::error_contains(location.slice(0, location.get_size() - 1)));
 
     const auto unexpected = [&](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
       ++callbacks;
@@ -272,15 +272,14 @@ VALIDATION_TEST(SystemDirectory, changes) {
 }
 
 static auto change_directory(Filesystem::View::Path path) -> Bool {
-  const auto native = path.get_native().get_view();
 
 #ifdef TOOLCHAIN_WINDOWS
 
-  return SetCurrentDirectoryA(Data::cast<const char>(native.get_data())) != 0;
+  return SetCurrentDirectoryA(path.get_native()) != 0;
 
 #else
 
-  return chdir(Data::cast<const char>(native.get_data())) == 0;
+  return chdir(path.get_native()) == 0;
 
 #endif
 }
@@ -335,8 +334,7 @@ VALIDATION_TEST(SystemDirectory, links) {
     ASSERT(link.append("link.txt"_view));
     ASSERT(Filesystem::File::write("target"_view, source));
 
-    const auto native = link.get_view().get_native().get_view();
-    if (symlink("source.txt", Data::cast<const char>(native.get_data())) != 0) {
+    if (symlink("source.txt", link.get_view().get_native()) != 0) {
       SKIP("The temporary filesystem cannot create symbolic links."_view);
     }
 
@@ -368,8 +366,7 @@ VALIDATION_TEST(SystemDirectory, links) {
     link = directory;
     ASSERT(link.append("directory-link"_view));
 
-    const auto link_native = link.get_view().get_native().get_view();
-    ASSERT_EQ(symlink("target", Data::cast<const char>(link_native.get_data())), 0);
+    ASSERT_EQ(symlink("target", link.get_view().get_native()), 0);
 
     const auto visit_target = [](Filesystem::View::Path, const Filesystem::Entry&) -> Bool {
       return True;
@@ -380,8 +377,7 @@ VALIDATION_TEST(SystemDirectory, links) {
 
     auto cycle = directory;
     ASSERT(cycle.append("cycle"_view));
-    const auto cycle_native = cycle.get_view().get_native().get_view();
-    ASSERT_EQ(symlink("cycle", Data::cast<const char>(cycle_native.get_data())), 0);
+    ASSERT_EQ(symlink("cycle", cycle.get_view().get_native()), 0);
     ASSERT(cycle.append("child"_view));
 
     const auto unexpected = [&](const Filesystem::Entry&) { EXPECT(False); };

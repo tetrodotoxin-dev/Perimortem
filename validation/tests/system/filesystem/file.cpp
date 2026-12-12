@@ -96,8 +96,7 @@ static auto expect_native(
     Filesystem::View::Path path,
     View::Bytes expected,
     Test::TestResult& result) -> void {
-  const auto native = path.get_native().get_view();
-  FILE* stream = fopen(Data::cast<const char>(native.get_data()), "rb");
+  FILE* stream = fopen(path.get_native(), "rb");
   ASSERT(stream);
 
   U8 buffer[64];
@@ -154,7 +153,8 @@ VALIDATION_TEST(SystemFile, failures) {
 
     EXPECT_NOT(Filesystem::File::read(absent));
     EXPECT(Log::warning_contains("read failed. path="_view));
-    EXPECT(Log::warning_contains(absent.get_view().get_native().get_view()));
+    const auto location = absent.get_view().get_view();
+    EXPECT(Log::warning_contains(location.slice(0, location.get_size() - 1)));
     EXPECT(Log::warning_contains("stage=open errno="_view));
 
     Allocator::Arena arena;
@@ -178,7 +178,7 @@ VALIDATION_TEST(SystemFile, failures) {
 VALIDATION_TEST(SystemFile, long_paths) {
   const auto exercise = [&](const Filesystem::Path<>& directory) {
     auto location = directory;
-    while (location.get_view().get_native().get_view().get_size() < 300) {
+    while (location.get_view().get_view().get_size() <= 300) {
       ASSERT(location.append("abcdefghijklmnopqrstuvwxyz"_view));
       ASSERT(Filesystem::Directory::create(location));
     }
@@ -230,13 +230,11 @@ VALIDATION_TEST(SystemFile, long_paths) {
 }
 
 static auto resize_sparse(Filesystem::View::Path path, Count size) -> Bool {
-  const auto native = path.get_native().get_view();
 
 #ifdef TOOLCHAIN_WINDOWS
 
   const auto handle = CreateFileA(
-      Data::cast<const char>(native.get_data()), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
-      FILE_ATTRIBUTE_NORMAL, nullptr);
+      path.get_native(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (handle == INVALID_HANDLE_VALUE) {
     return False;
   }
@@ -264,7 +262,7 @@ static auto resize_sparse(Filesystem::View::Path path, Count size) -> Bool {
 
 #else
 
-  return truncate(Data::cast<const char>(native.get_data()), S64(size)) == 0;
+  return truncate(path.get_native(), S64(size)) == 0;
 
 #endif
 }
@@ -319,7 +317,8 @@ VALIDATION_TEST(SystemFile, full) {
 
     EXPECT_NOT(Filesystem::File::write(contents, path));
     EXPECT(Log::warning_contains("stage=close errno="_view));
-    EXPECT(Log::warning_contains(path.get_view().get_native().get_view()));
+    const auto location = path.get_view().get_view();
+    EXPECT(Log::warning_contains(location.slice(0, location.get_size() - 1)));
 
     Storage::Bytes<8192> direct;
     EXPECT_NOT(Filesystem::File::write(direct.get_view(), path));
