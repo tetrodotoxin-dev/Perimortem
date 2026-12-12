@@ -45,7 +45,7 @@ class Uuid {
       return Core::Identity::Uuid();
     }
 
-    perimortem_uuid result = perimortem_uuid();
+    Core::Identity::Uuid::Words result = Core::Identity::Uuid::Words();
 
     for (Count index = 0; index < 16; index++) {
       result.high |= ascii_to_nibble(source[index]) << (60 - index * 4);
@@ -55,7 +55,7 @@ class Uuid {
       result.low |= ascii_to_nibble(source[index + 16]) << (60 - index * 4);
     }
 
-    return Core::Identity::Uuid(result);
+    return Core::Identity::Uuid(result.high, result.low);
   }
 
   // Validates and reads dashed hexadecimal with the first sixteen digits in the high word. Invalid
@@ -70,7 +70,7 @@ class Uuid {
       return Core::Identity::Uuid();
     }
 
-    perimortem_uuid result = perimortem_uuid();
+    Core::Identity::Uuid::Words result = Core::Identity::Uuid::Words();
 
     for (Count index = 0; index < 8; index++) {
       result.high |= ascii_to_nibble(source[index]) << (60 - index * 4);
@@ -92,7 +92,7 @@ class Uuid {
       result.low |= ascii_to_nibble(source[index + 24]) << (44 - index * 4);
     }
 
-    return Core::Identity::Uuid(result);
+    return Core::Identity::Uuid(result.high, result.low);
   }
 
   // Reports whether a View contains one complete packed or dashed UUID. Both hexadecimal letter

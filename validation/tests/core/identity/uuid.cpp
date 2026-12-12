@@ -11,15 +11,6 @@ using namespace Toolchain::Validation;
 static_assert(Identity::Uuid() == Identity::Uuid(0, 0));
 static_assert(Identity::Uuid(0, U64(-1)) < Identity::Uuid(1, 0));
 static_assert(Identity::Uuid(1, 0) != Identity::Uuid(0, 1));
-constexpr auto callback = [] {
-  constexpr Identity::Uuid value(0x0123456789abcdefULL, 0xfedcba9876543210ULL);
-
-  constexpr perimortem_uuid record = value;
-  return Identity::Uuid(record) == value;
-};
-
-static_assert(callback());
-
 static Harness CoreUuid = {
   .name = "Core::Identity::Uuid",
 };
@@ -73,18 +64,4 @@ VALIDATION_TEST(CoreUuid, comparison) {
   EXPECT_NOT(maximum < maximum);
   EXPECT(Identity::Uuid(1, 2) != Identity::Uuid(1, 3));
   EXPECT(Identity::Uuid(1, 2) != Identity::Uuid(2, 2));
-}
-
-VALIDATION_TEST(CoreUuid, c_record_copy) {
-  perimortem_uuid source(U64(-1), U64(-1));
-
-  const Identity::Uuid uuid(source);
-  source.high = 0;
-  source.low = 0;
-
-  const perimortem_uuid record = uuid;
-  EXPECT_EQ(record.high, U64(-1));
-  EXPECT_EQ(record.low, U64(-1));
-  EXPECT(uuid == Identity::Uuid(record));
-  EXPECT(uuid != Identity::Uuid(source));
 }

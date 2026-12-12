@@ -55,7 +55,6 @@ VALIDATION_TEST(CoreAccess, bounds_vector) {
   Access::Vector<S32> empty(empty_value, 0);
   EXPECT(empty.get_data() == &empty_value);
   EXPECT_NOT(empty[0]);
-
   EXPECT(Access::Vector<S32>(nullptr, 0).is_empty());
   EXPECT(Access::Vector<S32>(nullptr, 3).is_empty());
 }
@@ -81,9 +80,6 @@ VALIDATION_TEST(CoreAccess, bounds_bytes) {
   Access::Bytes empty(empty_value, 0);
   EXPECT(empty.get_data() == &empty_value);
   EXPECT_NOT(empty[0]);
-
-  EXPECT(Access::Bytes(perimortem_access_bytes{nullptr, 0}).is_empty());
-  EXPECT(Access::Bytes(perimortem_access_bytes{nullptr, 3}).is_empty());
 }
 
 VALIDATION_TEST(CoreAccess, embedded_empty_storage) {

@@ -100,7 +100,8 @@ static auto valid_hexadecimal(__m256i ascii) -> Bool {
   return U32(_mm256_movemask_epi8(valid)) == U32(-1);
 }
 
-static constexpr auto deserialize_ascii(__m256i ascii_buffer, perimortem_uuid& value) -> void {
+static constexpr auto deserialize_ascii(__m256i ascii_buffer, Identity::Uuid::Words& value)
+    -> void {
   const auto nibbles = convert_to_nibble(ascii_buffer);
   auto nibble_high = _mm256_slli_epi16(nibbles, 12);
   auto spaced_bytes = _mm256_or_si256(nibbles, nibble_high);
@@ -120,7 +121,7 @@ static constexpr auto deserialize_ascii(__m256i ascii_buffer, perimortem_uuid& v
 #endif
 
 auto Formats::Uuid::parse(const Storage::Bytes<36>& uuid_string) -> Identity::Uuid {
-  perimortem_uuid result = perimortem_uuid();
+  Identity::Uuid::Words result = Identity::Uuid::Words();
 
 #ifdef __AVX2__
 
@@ -163,7 +164,7 @@ auto Formats::Uuid::parse(const Storage::Bytes<36>& uuid_string) -> Identity::Uu
 
 #endif
 
-  return Identity::Uuid(result);
+  return Identity::Uuid(result.high, result.low);
 }
 
 auto Formats::Uuid::validate(View::Bytes source) -> Bool {
@@ -220,7 +221,7 @@ auto Formats::Uuid::validate(View::Bytes source) -> Bool {
 }
 
 auto Formats::Uuid::parse(const Storage::Bytes<32>& uuid_string) -> Identity::Uuid {
-  perimortem_uuid result = perimortem_uuid();
+  Identity::Uuid::Words result = Identity::Uuid::Words();
 
 #ifdef __AVX2__
 
@@ -250,7 +251,7 @@ auto Formats::Uuid::parse(const Storage::Bytes<32>& uuid_string) -> Identity::Uu
 
 #endif
 
-  return Identity::Uuid(result);
+  return Identity::Uuid(result.high, result.low);
 }
 
 auto Formats::Uuid::serialize(Identity::Uuid source) -> Storage::Bytes<36> {

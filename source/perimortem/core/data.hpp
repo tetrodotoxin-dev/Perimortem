@@ -5,8 +5,6 @@
 
 #include "toolchain/toolchain.hpp"
 
-#include "perimortem/core/data.h"
-
 namespace Perimortem::Core {
 // Data provides storage neutral operations over object representations. These operations align
 // locations, copy bytes, adapt byte order, or expose a requested type without allocating or
@@ -78,7 +76,7 @@ class Data {
   template <typename storage_type>
   static auto copy(U8* dest, const storage_type* src) -> storage_type* {
     return reinterpret_cast<storage_type*>(
-        perimortem_data_copy(dest, src, U64(sizeof(storage_type))));
+        __builtin_memcpy(dest, src, sizeof(storage_type)));
   }
 
   // Copies `count` consecutive object representations. A zero count performs no memory access and
@@ -90,7 +88,7 @@ class Data {
     }
 
     return reinterpret_cast<storage_type*>(
-        perimortem_data_copy(dest, src, U64(sizeof(storage_type)) * count));
+        __builtin_memcpy(dest, src, CppSize(sizeof(storage_type) * count)));
   }
 
   // Moves trivially copyable values between ranges that may overlap. Source bytes are preserved
@@ -104,7 +102,7 @@ class Data {
     }
 
     return reinterpret_cast<storage_type*>(
-        perimortem_data_move(dest, src, U64(sizeof(storage_type)) * count));
+        __builtin_memmove(dest, src, CppSize(sizeof(storage_type) * count)));
   }
 
   // Copies one value's object representation into caller supplied storage.
@@ -112,11 +110,11 @@ class Data {
     requires(!__is_pointer(storage_type))
   static auto copy(U8* dest, storage_type src) -> storage_type* {
     return reinterpret_cast<storage_type*>(
-        perimortem_data_copy(dest, &src, U64(sizeof(storage_type))));
+        __builtin_memcpy(dest, &src, sizeof(storage_type)));
   }
 
   static auto set(U8* dest, U8 value, Count count = 1) -> void {
-    perimortem_data_set(dest, value, count);
+    __builtin_memset(dest, value, CppSize(count));
   }
 
   // Returns an rvalue reference to `source`. Move construction or assignment can then transfer its
@@ -146,7 +144,7 @@ class Data {
 
       return true;
     } else {
-      return Bool(perimortem_data_compare(dest, src, U64(sizeof(storage_type)) * count));
+      return __builtin_memcmp(dest, src, CppSize(sizeof(storage_type) * count)) == 0;
     }
   }
 
@@ -199,7 +197,7 @@ class Data {
 
         return value;
       } else {
-        perimortem_data_copy(&value, source_data, sizeof(storage_type));
+        __builtin_memcpy(&value, source_data, sizeof(storage_type));
         return ensure_endian<source, ByteOrder::Native>(value);
       }
     }
@@ -222,9 +220,9 @@ class Data {
   static constexpr auto swap(type& a, type& b) -> void {
     if !consteval {
       alignas(alignof(type)) U8 forgetful[sizeof(type)];
-      perimortem_data_copy(&forgetful, &a, sizeof(type));
-      perimortem_data_copy((void*)&a, &b, sizeof(type));
-      perimortem_data_copy((void*)&b, &forgetful, sizeof(type));
+      __builtin_memcpy(&forgetful, &a, sizeof(type));
+      __builtin_memcpy((void*)&a, &b, sizeof(type));
+      __builtin_memcpy((void*)&b, &forgetful, sizeof(type));
     } else {
       auto temp = a;
       a = b;

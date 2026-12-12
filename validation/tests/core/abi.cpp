@@ -62,13 +62,6 @@ constexpr auto byte_view_record = [] {
 
 static_assert(byte_view_record());
 
-constexpr auto null_record = [] {
-  View::Bytes invalid(perimortem_view_bytes{nullptr, 3});
-  return invalid.is_empty() && invalid.get_data() == nullptr;
-};
-
-static_assert(null_record());
-
 constexpr auto vector_view_record = [] {
   U32 data[] = {1, 2, 3};
 
@@ -104,21 +97,24 @@ static Harness CoreAbi = {
 VALIDATION_TEST(CoreAbi, c_records) {
   U8 data[] = {1, 2, 3};
 
-  View::Bytes view(perimortem_test_view(data, 3));
+  const auto read = perimortem_test_view(data, 3);
+  const View::Bytes view(read.data[0], read.size);
   EXPECT_EQ(view.get_data(), data);
   EXPECT_EQ(view.get_size(), Count(3));
 
-  Access::Bytes access(perimortem_test_access(data, 3));
+  const auto writable = perimortem_test_access(data, 3);
+  Access::Bytes access(writable.data, writable.size);
   const auto write = [](U8& value) { value = 4; };
 
   const auto unavailable = []() {};
 
   access[1].visit(write, unavailable);
   EXPECT_EQ(data[1], 4);
-  EXPECT(Access::Bytes(perimortem_access_bytes{nullptr, 0}).is_empty());
-  EXPECT(Access::Bytes(perimortem_access_bytes{nullptr, 3}).is_empty());
 
-  Identity::Uuid uuid = perimortem_test_uuid(5, 6);
-  EXPECT_EQ(uuid.get_value().high, U64(5));
-  EXPECT_EQ(uuid.get_value().low, U64(6));
+  auto record = perimortem_test_uuid(5, 6);
+  const Identity::Uuid uuid(record.high, record.low);
+  record.high = 0;
+  record.low = 0;
+  EXPECT_EQ(uuid, Identity::Uuid(5, 6));
+  EXPECT(uuid != Identity::Uuid(record.high, record.low));
 }
