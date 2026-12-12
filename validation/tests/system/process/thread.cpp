@@ -9,6 +9,7 @@
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "validation/tests/log.hpp"
+#include "validation/tests/system/process/thread_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
@@ -121,4 +122,8 @@ VALIDATION_TEST(SystemProcessThread, move_transfers_join) {
 VALIDATION_TEST(SystemProcessThread, capacity_is_a_nonzero_scheduling_hint) {
   static_assert(__is_same(decltype(Process::Thread::capacity()), Count));
   EXPECT(Process::Thread::capacity() >= Count(1));
+}
+
+VALIDATION_TEST(SystemProcessThread, c_abi) {
+  EXPECT_EQ(perimortem_validation_thread(), U32(0));
 }

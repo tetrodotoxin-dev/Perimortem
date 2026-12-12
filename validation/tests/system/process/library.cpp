@@ -10,6 +10,7 @@
 #include "perimortem/system/filesystem/entry.hpp"
 #include "perimortem/system/filesystem/path.hpp"
 #include "validation/tests/log.hpp"
+#include "validation/tests/system/process/library_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -47,6 +48,11 @@ VALIDATION_TEST(SystemProcessLibrary, missing_library) {
 
   const auto open = [&](const Filesystem::Path<>& path) {
     Process::Library::open(path).visit(unexpected, failed);
+
+    const auto native = path.get_view().get_view();
+    const perimortem_filesystem_view_path record(
+        perimortem_view_bytes(native.get_data(), native.get_size()));
+    EXPECT_EQ(perimortem_validation_library_missing(record), U32(0));
   };
 
   const auto invalid = [&] { EXPECT(False); };
@@ -82,6 +88,12 @@ VALIDATION_TEST(SystemProcessLibrary, close) {
     if (!Filesystem::Entry::inspect(path).visit(available, unavailable)) {
       SKIP("The host library fixture is unavailable."_view);
     }
+
+    const auto native = path.get_view().get_view();
+    const perimortem_filesystem_view_path record(
+        perimortem_view_bytes(native.get_data(), native.get_size()));
+    const perimortem_view_bytes symbol(host_symbol.get_data(), host_symbol.get_size());
+    EXPECT_EQ(perimortem_validation_library(record, symbol), U32(0));
 
     const auto first = [&](Process::Library& library) {
       const auto copy = library;
