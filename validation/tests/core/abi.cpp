@@ -6,11 +6,14 @@
 #include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/access/bytes.hpp"
+#include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/identity/uuid.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/core/view/vector.hpp"
+#include "perimortem/system/process/thread.hpp"
 
 using namespace Perimortem::Core;
+using namespace Perimortem::System;
 using namespace Toolchain::Validation;
 
 // The public C records remain plain values that C++ can copy without invoking language specific
@@ -125,4 +128,34 @@ VALIDATION_TEST(CoreAbi, c_exports) {
 
 VALIDATION_TEST(CoreAbi, c_vectors) {
   EXPECT_EQ(perimortem_test_vector_exports(), U32(0));
+}
+
+static auto write_log(void*) -> void {
+  constexpr Diagnostics::Source source("file"_view, 42, 7, "function"_view);
+  Diagnostics::Log::error("message"_view, source);
+}
+
+VALIDATION_TEST(CoreAbi, c_log_sink) {
+  const auto previous_sink = Diagnostics::Log::get_sink();
+  const auto previous_level = Diagnostics::Log::get_level();
+  U32 matches = 0;
+  perimortem_test_capture_log(&matches);
+  Diagnostics::Log::set_level(Diagnostics::Log::Level::Error);
+  Diagnostics::Log::warning("filtered"_view);
+  write_log(nullptr);
+
+  auto started = Process::Thread::start("abi.log"_view, write_log);
+  perimortem_test_clear_log();
+
+  const auto join = [](Process::Thread& thread) { thread.join(); };
+
+  const auto failed = [&](Process::Thread::StartFailure) { EXPECT(false); };
+
+  started.visit(join, failed);
+
+  EXPECT_NOT(Diagnostics::Log::get_sink());
+  write_log(nullptr);
+  EXPECT_EQ(matches, U32(2));
+  Diagnostics::Log::set_sink(previous_sink);
+  Diagnostics::Log::set_level(previous_level);
 }

@@ -25,7 +25,8 @@
 
 using namespace Perimortem::Core;
 
-const Diagnostics::Log::Sink Diagnostics::Log::default_sink = Diagnostics::Log::file_sink;
+constexpr Diagnostics::Log::Sink initial_sink = Diagnostics::Log::file_sink;
+const Diagnostics::Log::Sink Diagnostics::Log::default_sink = initial_sink;
 
 constexpr Count max_file_label_size = 64;
 constexpr Count source_path_suffix_size = 100;
@@ -146,7 +147,7 @@ class ThreadWriter {
   Bool file_ready = False;
 };
 
-static thread_local Diagnostics::Log::Sink message_sink = Diagnostics::Log::default_sink;
+static constinit thread_local Diagnostics::Log::Sink message_sink = initial_sink;
 static thread_local Diagnostics::Log::Level thread_log_level = Diagnostics::Log::Level::Info;
 static thread_local ThreadWriter thread_writer;
 

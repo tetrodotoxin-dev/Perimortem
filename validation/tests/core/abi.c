@@ -4,6 +4,7 @@
 #include "validation/tests/core/abi.h"
 
 #include "perimortem/core/abi/access/vector.h"
+#include "perimortem/core/abi/diagnostics/log.h"
 
 C_LINKAGE perimortem_view_bytes perimortem_test_view(const U8* data, Count size) {
   return (perimortem_view_bytes){data, size};
@@ -160,3 +161,35 @@ U32 perimortem_test_vector_exports(void) {
 }
 
 #undef CHECK_VECTOR
+
+static void capture_log(
+    void* context,
+    U8 level,
+    perimortem_view_bytes message,
+    perimortem_log_source location) {
+  U32* matches = context;
+  const U8 expected_message[] = "message";
+  const U8 expected_file[] = "file";
+  const U8 expected_function[] = "function";
+  const U8 message_matches = perimortem_view_bytes_equal(
+      message, perimortem_view_bytes_create(expected_message, sizeof(expected_message) - 1));
+  const U8 file_matches = perimortem_view_bytes_equal(
+      location.file, perimortem_view_bytes_create(expected_file, sizeof(expected_file) - 1));
+  const U8 function_matches = perimortem_view_bytes_equal(
+      location.function,
+      perimortem_view_bytes_create(expected_function, sizeof(expected_function) - 1));
+  if (level == PERIMORTEM_LOG_ERROR && message_matches && file_matches && function_matches &&
+      location.line == 42 && location.column == 7) {
+    ++*matches;
+  } else {
+    *matches |= 0x80000000U;
+  }
+}
+
+void perimortem_test_capture_log(U32* matches) {
+  perimortem_log_set_sink(capture_log, matches);
+}
+
+void perimortem_test_clear_log(void) {
+  perimortem_log_set_sink(0, 0);
+}

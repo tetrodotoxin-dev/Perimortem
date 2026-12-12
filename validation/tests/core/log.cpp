@@ -191,6 +191,34 @@ VALIDATION_TEST(DiagnosticsLog, empty_message) {
   EXPECT(has_valid_header(last_entry()));
 }
 
+static auto install_capturing_sink(U32& captured, U32 value) -> void {
+  const auto capture = [destination = &captured, value](
+                           Diagnostics::Log::Level, View::Bytes, const Diagnostics::Source&) {
+    Diagnostics::Log::set_sink(nullptr);
+    *destination = value;
+  };
+
+  Diagnostics::Log::set_sink(capture);
+}
+
+VALIDATION_TEST(DiagnosticsLog, captures_by_value) {
+  static_assert(__is_trivially_copyable(Diagnostics::Log::Sink));
+  U32 captured = 0;
+  install_capturing_sink(captured, 42);
+
+  const auto saved = Diagnostics::Log::get_sink();
+
+  Diagnostics::Log::set_sink(nullptr);
+  Diagnostics::Log::info("discarded"_view);
+  EXPECT_EQ(captured, U32(0));
+
+  Diagnostics::Log::set_sink(saved);
+  Diagnostics::Log::info("delivered"_view);
+
+  EXPECT_NOT(Diagnostics::Log::get_sink());
+  EXPECT_EQ(captured, U32(42));
+}
+
 VALIDATION_TEST(DiagnosticsLog, message_callback) {
   const Count events_before = total_events;
   Count writes = 0;

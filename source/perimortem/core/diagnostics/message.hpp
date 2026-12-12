@@ -24,8 +24,8 @@ class Message {
   static auto
       write(Log::Level level, callback_type&& callback, const Source& location = Source::current())
           -> void {
-    const auto sink = level >= Log::get_level() ? Log::get_sink() : nullptr;
-    if (!sink) {
+    const bool enabled = level >= Log::get_level() && bool(Log::get_sink());
+    if (!enabled) {
       if (level == Log::Level::Fatal) {
         Log::fatal(View::Bytes(), location);
       }
