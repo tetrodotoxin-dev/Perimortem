@@ -9,6 +9,7 @@
 
 #include "perimortem/core/view/null_terminated.hpp"
 #include "validation/tests/log.hpp"
+#include "validation/tests/system/random_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::System;
@@ -20,6 +21,10 @@ static Harness SystemRandom = {
   .setup = Log::begin,
   .teardown = Log::end,
 };
+
+VALIDATION_TEST(SystemRandom, c_abi) {
+  EXPECT_EQ(perimortem_validation_random(), U8(1));
+}
 
 VALIDATION_TEST(SystemRandom, generate_stream) {
   const U64 first = Random::generate();
