@@ -118,3 +118,7 @@ VALIDATION_TEST(CoreAbi, c_records) {
   EXPECT_EQ(uuid, Identity::Uuid(5, 6));
   EXPECT(uuid != Identity::Uuid(record.high, record.low));
 }
+
+VALIDATION_TEST(CoreAbi, c_exports) {
+  EXPECT_EQ(perimortem_test_core_exports(), U32(0));
+}
