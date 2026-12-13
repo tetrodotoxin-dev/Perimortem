@@ -34,7 +34,12 @@ class Matrix {
     for (Count axis = 0; axis < dimensions; axis++) {
       Count product;
       if (__builtin_mul_overflow(count, Count(source_size[axis]), &product)) {
-        return;
+        if (!source_size.is_empty()) {
+          return;
+        }
+
+        count = 0;
+        break;
       }
 
       count = product;

@@ -76,6 +76,11 @@ class Matrix {
     for (Count axis = 0; axis < dimensions; axis++) {
       Count product;
       if (__builtin_mul_overflow(count, Count(source_size[axis]), &product)) {
+        // An empty axis makes the total zero even when the preceding extents overflow.
+        if (source_size.is_empty()) {
+          return Count(0);
+        }
+
         return {};
       }
 

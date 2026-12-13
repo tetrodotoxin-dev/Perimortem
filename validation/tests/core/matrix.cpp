@@ -85,6 +85,23 @@ VALIDATION_TEST(CoreMatrix, empty_axis) {
   EXPECT_EQ(writable.get_value_count(), 0);
 }
 
+VALIDATION_TEST(CoreMatrix, late_empty_axis) {
+  constexpr U32 extent = U32(-1);
+  const Math::Size<U32, 4> shape({{extent, extent, extent, 0}});
+  View::Matrix<U32, 4> view(shape, View::Vector<U32>());
+  U32 anchor = 0;
+  Access::Matrix<U32, 4> access(shape, Access::Vector<U32>(anchor, 0));
+
+  EXPECT(view.is_empty());
+  EXPECT_EQ(view.get_extent(2), extent);
+  EXPECT_EQ(view.get_extent(3), 0);
+  EXPECT_EQ(view.get_value_count(), 0);
+  EXPECT(access.is_empty());
+  EXPECT_EQ(access.get_extent(2), extent);
+  EXPECT_EQ(access.get_extent(3), 0);
+  EXPECT_EQ(access.get_value_count(), 0);
+}
+
 VALIDATION_TEST(CoreMatrix, writable_access) {
   U32 values[] = {1, 2, 3, 4};
 
