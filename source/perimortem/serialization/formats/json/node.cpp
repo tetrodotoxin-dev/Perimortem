@@ -619,7 +619,13 @@ auto Formats::Json::Node::parse(Allocator::Arena& arena, View::Bytes source)
 
 auto Formats::Json::Node::parse(Managed::Bytes&& source) -> Storage::Option<Node> {
   Allocator::Arena& arena = source.get_arena();
-  auto parsed = parse_json(arena, source.get_view(), source.get_access().get_data());
+  const auto read = [&](Access::Bytes range) {
+    return parse_json(arena, range.get_view(), range.get_data());
+  };
+
+  const auto empty = [&] { return parse_json(arena, source.get_view()); };
+
+  auto parsed = source.get_access().visit(read, empty);
   source.reset();
   return parsed;
 }

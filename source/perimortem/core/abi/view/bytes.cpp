@@ -16,7 +16,7 @@ static constexpr auto from_abi(perimortem_view_bytes view) -> View::Bytes {
 }
 
 static constexpr auto to_abi(View::Bytes view) -> perimortem_view_bytes {
-  return perimortem_view_bytes(view.get_data(), view.get_size());
+  return perimortem_view_bytes(view.is_empty() ? nullptr : view.get_data(), view.get_size());
 }
 
 auto perimortem_view_bytes_create(const U8* data, Count size) -> perimortem_view_bytes {

@@ -36,7 +36,11 @@ static auto to_abi(Filesystem::View::Path path) -> perimortem_filesystem_view_pa
 auto perimortem_filesystem_path_static_decode(
     perimortem_view_bytes source,
     perimortem_access_bytes destination) -> perimortem_filesystem_view_path {
-  const Access::Bytes output(destination.data, destination.size);
+  if (!destination.data) {
+    return {};
+  }
+
+  const Access::Bytes output(*destination.data, destination.size);
   const auto decoded = Filesystem::Path<>::decode(from_abi(source), output);
   const auto encoded = [](Filesystem::View::Path path) { return to_abi(path); };
 

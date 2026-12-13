@@ -16,10 +16,11 @@ namespace Perimortem::Core::View {
 // Bytes does not extend the source storage lifetime. Relocating or releasing the referenced storage
 // invalidates every View into it.
 //
-// An empty View is zero initialized and returns nullptr for `get_data()`.
+// The empty View uses a static zero byte as its address and has zero size.
 class Bytes {
  public:
   using data_type = U8;
+  using option_data_type = const U8;
 
   constexpr Bytes() = default;
 
@@ -34,12 +35,13 @@ class Bytes {
   // `source` begins one contiguous range containing `source_size` bytes. The caller keeps that
   // complete range accessible throughout use of the View.
   constexpr Bytes(const U8& source, Count source_size)
-      : data(source_size == 0 ? nullptr : &source), size(source_size) {}
+      : data(source_size == 0 ? &empty_byte : &source), size(source_size) {}
 
   constexpr Bytes(const U8&&, Count) = delete;
 
   Bytes(const char& source, Count source_size)
-      : data(source_size == 0 ? nullptr : Core::Data::cast<const U8>(&source)), size(source_size) {}
+      : data(source_size == 0 ? &empty_byte : Core::Data::cast<const U8>(&source)),
+        size(source_size) {}
 
   Bytes(const char&&, Count) = delete;
 
@@ -82,7 +84,8 @@ class Bytes {
   constexpr auto get_data() const -> const U8* { return data; }
 
  private:
-  const U8* data = nullptr;
+  static constexpr U8 empty_byte = 0;
+  const U8* data = &empty_byte;
   Count size = 0;
 };
 

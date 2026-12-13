@@ -14,7 +14,7 @@ static_assert(U8(Diagnostics::Log::Level::Error) == PERIMORTEM_LOG_ERROR);
 static_assert(U8(Diagnostics::Log::Level::Fatal) == PERIMORTEM_LOG_FATAL);
 
 static constexpr auto to_abi(View::Bytes bytes) -> perimortem_view_bytes {
-  return perimortem_view_bytes(bytes.get_data(), bytes.get_size());
+  return perimortem_view_bytes(bytes.is_empty() ? nullptr : bytes.get_data(), bytes.get_size());
 }
 
 static auto to_abi(const Diagnostics::Source& location) -> perimortem_log_source {

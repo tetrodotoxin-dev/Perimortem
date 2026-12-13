@@ -167,47 +167,61 @@ auto Filesystem::Directory::list(
   };
 
   const auto populate = [&]() -> Storage::Result<Entry, Error> {
+    const auto unavailable = []() -> Storage::Result<Entry, Error> { return Error::OutputStorage; };
+
     if (paths == 0) {
-      output.resize(0);
-      return Entry();
+      const auto empty = [](Access::Bytes buffer) -> Storage::Result<Entry, Error> {
+        if (!buffer.is_empty()) {
+          return Error::OutputStorage;
+        }
+
+        return Entry();
+      };
+
+      return output.resize(0).visit(empty, unavailable);
     }
 
     const Count total_size = slots + paths;
-    auto buffer = output.resize(total_size);
-    U8* data = buffer.get_data();
-    const Bool aligned = Data::bit_cast<CppSize>(data) % alignof(Entry) == 0;
-    if (buffer.get_size() != total_size || !aligned) {
-      return clear(Error::OutputStorage);
-    }
-
-    auto& first = Toolchain::Memory::Lifetime::construct<Entry>(data);
-    auto* current = &first;
-    Count entry_offset = 0;
-    Count path_offset = slots;
-    const auto write = [&](const Entry& entry) -> Bool {
-      const auto native = entry.get_path().get_view();
-      const Count path_size = native.get_size();
-      if (entry_offset == slots - sizeof(Entry) || path_size > total_size - path_offset) {
-        return False;
+    const auto fill = [&](Access::Bytes buffer) -> Storage::Result<Entry, Error> {
+      U8* data = buffer.get_data();
+      const Bool aligned = Data::bit_cast<CppSize>(data) % alignof(Entry) == 0;
+      if (buffer.get_size() != total_size || !aligned) {
+        return clear(Error::OutputStorage);
       }
 
-      Data::copy(data + path_offset, native.get_data(), path_size);
+      auto& first = Toolchain::Memory::Lifetime::construct<Entry>(data);
+      auto* current = &first;
+      Count entry_offset = 0;
+      Count path_offset = slots;
+      const auto write = [&](const Entry& entry) -> Bool {
+        const auto native = entry.get_path().get_view();
+        const Count path_size = native.get_size();
+        if (entry_offset == slots - sizeof(Entry) || path_size > total_size - path_offset) {
+          return False;
+        }
 
-      const ListedPath path_in_list(Core::View::Bytes(data[path_offset], path_size));
-      entry_offset += sizeof(Entry);
+        Data::copy(data + path_offset, native.get_data(), path_size);
 
-      // Construct a null successor before linking to it. If the scan ends here, it terminates the
-      // list. Otherwise the next child takes its place.
-      auto& next = Toolchain::Memory::Lifetime::construct<Entry>(data + entry_offset);
-      *current = Entry(path_in_list, entry.get_kind(), &next);
-      current = &next;
-      path_offset += path_size;
-      return True;
+        const ListedPath path_in_list(Core::View::Bytes(data[path_offset], path_size));
+        entry_offset += sizeof(Entry);
+
+        // Construct a null successor before linking to it. If the scan ends here, it terminates the
+        // list. Otherwise the next child takes its place.
+        auto& next = Toolchain::Memory::Lifetime::construct<Entry>(data + entry_offset);
+        *current = Entry(path_in_list, entry.get_kind(), &next);
+        current = &next;
+        path_offset += path_size;
+        return True;
+      };
+
+      const auto finish = [&]() -> Storage::Result<Entry, Error> { return first; };
+
+      return scan_directory(path, write).visit(clear, finish);
     };
 
-    const auto finish = [&]() -> Storage::Result<Entry, Error> { return first; };
+    const auto refused = [&] { return clear(Error::OutputStorage); };
 
-    return scan_directory(path, write).visit(clear, finish);
+    return output.resize(total_size).visit(fill, refused);
   };
 
   return scan_directory(path, measure).visit(clear, populate);

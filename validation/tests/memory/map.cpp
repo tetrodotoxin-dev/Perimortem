@@ -514,9 +514,9 @@ VALIDATION_TEST(ThreadMap, dynamic_keys) {
   text_map.insert(hello, 0);
   text_map.insert(world, 1);
 
-  text.append('a');
+  auto key = text.resize(1);
   for (U8 ch = 'A'; ch < 'z'; ch++) {
-    text.get_access().get_data()[0] = ch;
+    key.get_data()[0] = ch;
 
     text_map.insert(text, 2 + ch);
   }
@@ -535,7 +535,7 @@ VALIDATION_TEST(ThreadMap, dynamic_keys) {
 
   expect_selected(text_map[longer], check_longer, result);
   for (U8 ch = 'A'; ch < 'z'; ch++) {
-    text.get_access().get_data()[0] = ch;
+    key.get_data()[0] = ch;
 
     auto visitor = [&](S32 value) { ASSERT_EQ(value, 2 + ch); };
 

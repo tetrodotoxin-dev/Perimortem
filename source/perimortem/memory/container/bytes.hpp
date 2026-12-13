@@ -15,8 +15,8 @@ namespace Perimortem::Memory::Container {
 // storage and growth while range and copying operations share one compiled implementation.
 //
 // Default construction reserves no storage. Views and writable Access describe the current bytes
-// without allocating or changing size. An unreserved Bytes supplies empty Access with a null
-// pointer. Retained capacity can supply an empty Access with its existing storage address.
+// without allocating or changing size. Writable access is absent until there is storage. Both
+// resize operations establish storage and return the resulting range, even at size zero.
 //
 // `clear()` retains capacity for reuse. `reset()` detaches the allocation. Its allocator determines
 // when that storage is reclaimed. Thread, Heap and Managed are explicitly instantiated in the CPP
@@ -42,21 +42,16 @@ class Bytes : private allocator_type {
   EXPORTED(PERIMORTEM) auto copy(Core::View::Bytes view) -> void;
 
   // Changes size while preserving values that remain within the new range. Growth within the
-  // current capacity does not allocate. Every added value is initialized to zero. Shrinking,
-  // including to zero, neither allocates nor releases storage so repeated stack operations can
-  // reuse the capacity.
-  EXPORTED(PERIMORTEM) auto resize(Count new_size) -> void;
+  // current capacity does not allocate. Every added value is initialized to zero. Shrinking keeps
+  // the allocation for reuse. Resizing an unreserved object to zero reserves a backing address for
+  // the returned empty Access.
+  EXPORTED(PERIMORTEM) auto resize(Count new_size) -> Core::Access::Bytes;
 
-  // Changes size without preserving current values. The allocation is reused only when the
-  // requested size is greater than half capacity and does not exceed capacity. Every other nonzero
-  // size resets the Bytes object before asking its allocator for replacement capacity, avoiding a
-  // copy and allowing the allocator to select storage for the new size.
-  //
-  // A requested size of zero sets the Bytes object to its empty representation. Repeating that
-  // request does not change its state. Reclaiming the underlying storage remains an allocator
-  // decision. New values have unspecified state and must be completely overwritten before they are
-  // read.
-  EXPORTED(PERIMORTEM) auto forgetful_resize(Count new_size) -> void;
+  // Changes size without preserving values. Growth beyond capacity or a size at most half the
+  // current capacity replaces the allocation when needed. A zero size keeps the allocator's minimum
+  // storage so the empty Access has an address. Use reset to detach the allocation. Write the
+  // returned bytes before reading them.
+  EXPORTED(PERIMORTEM) auto forgetful_resize(Count new_size) -> Core::Access::Bytes;
 
   // Destructively slices and extends the stored values. A positive `start` removes values from the
   // front, while a negative `start` shifts them right. Either shift moves retained values at O(n)
@@ -88,10 +83,14 @@ class Bytes : private allocator_type {
     return Core::View::Bytes(source_block[0], size);
   }
 
-  // Observes writable values without allocating or changing capacity. Zero capacity supplies empty
-  // Access. Retained storage also supplies empty Access after clear() without constructing a value.
-  constexpr auto get_access() -> Core::Access::Bytes {
-    return Core::Access::Bytes(source_block, size);
+  // Observes writable values without allocating or changing capacity. Retained storage still
+  // supplies an empty Access after clear().
+  constexpr auto get_access() -> Core::Storage::Option<Core::Access::Bytes> {
+    if (!source_block) {
+      return {};
+    }
+
+    return Core::Access::Bytes(source_block[0], size);
   }
 
   auto hash() const -> U64 { return Core::Algorithm::Hash(get_view()).get_value(); }

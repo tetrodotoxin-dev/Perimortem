@@ -20,7 +20,8 @@ class File {
   // after allowing for an Arena page link, so the same limit works with Managed storage.
   //
   // Opening, sizing and storage refusal leave output intact. The read fills the measured extent
-  // even if the file grows. If transfer or closure fails after resizing, output is cleared.
+  // even if the file grows. If transfer or closure fails after resizing, File requests a zero size
+  // so the caller can discard the incomplete output.
   static EXPORTED(PERIMORTEM) auto read(
       View::Path path,
       Memory::Container::Resizable<Core::Access::Bytes> output)

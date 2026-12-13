@@ -19,11 +19,11 @@ constexpr Count write_window = 64;
 template <typename storage_type, typename value_type>
 static auto write(storage_type& storage, value_type value) -> Bool {
   Count start = storage.get_size();
-  storage.resize(start + write_window);
+  const auto output = storage.resize(start + write_window);
 
   // Writer receives the complete window as writable capacity. Shrink to its final cursor so unused
   // reservation does not become stream content.
-  Writer::Textual writer(storage.get_access().slice(start, write_window));
+  Writer::Textual writer(output.slice(start, write_window));
   writer << value;
   storage.resize(start + writer.get_location());
   return writer.is_valid();

@@ -62,7 +62,7 @@ VALIDATION_TEST(SerializationUtf8, empty) {
   const auto inspect = [&](const Encodings::Utf8& text) {
     EXPECT(text.is_empty());
     EXPECT_EQ(text.get_size(), Count(0));
-    EXPECT_EQ(text.get_view().get_data(), nullptr);
+    EXPECT(text.get_view().get_data() != nullptr);
     EXPECT(text.to_utf16(arena).is_empty());
   };
 
@@ -72,7 +72,8 @@ VALIDATION_TEST(SerializationUtf8, empty) {
 
   const auto conversion_failed = [&](Encodings::Utf8::Failure) { EXPECT(False); };
 
-  Encodings::Utf8::from_utf16({}, {}).visit(inspect, conversion_failed);
+  U8 output = 0;
+  Encodings::Utf8::from_utf16({}, Access::Bytes(output, 0)).visit(inspect, conversion_failed);
 }
 
 VALIDATION_TEST(SerializationUtf8, utf16) {

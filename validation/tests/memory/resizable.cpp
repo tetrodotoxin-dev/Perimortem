@@ -25,27 +25,49 @@ static Harness Resizable = {.name = "Memory::Container::Resizable"};
 VALIDATION_TEST(Resizable, bytes) {
   Global::Bytes bytes;
   const Container::Resizable<Access::Bytes> output = bytes;
-  auto first = output.resize(1);
-  first.get_data()[0] = 7;
+  const auto missing = [&] { EXPECT(false); };
 
-  const auto grown = output.resize(2);
-  EXPECT_EQ(grown.get_size(), Count(2));
-  EXPECT_EQ(grown.get_data(), bytes.get_access().get_data());
-  EXPECT_EQ(grown.get_view()[0], U8(7));
-  EXPECT_EQ(grown.get_view()[1], U8(0));
+  const auto first = [](Access::Bytes selected) { selected.get_data()[0] = 7; };
+
+  output.resize(1).visit(first, missing);
+
+  const auto grown = [&](Access::Bytes selected) {
+    EXPECT_EQ(selected.get_size(), Count(2));
+    EXPECT_EQ(selected.get_data(), bytes.get_view().get_data());
+    EXPECT_EQ(selected.get_view()[0], U8(7));
+    EXPECT_EQ(selected.get_view()[1], U8(0));
+  };
+
+  output.resize(2).visit(grown, missing);
+
+  const auto empty = [&](Access::Bytes selected) {
+    EXPECT(selected.is_empty());
+    EXPECT(selected.get_data() != nullptr);
+    EXPECT(bytes.get_capacity() > 0);
+  };
+
+  output.forgetful_resize(0).visit(empty, missing);
 }
 
 VALIDATION_TEST(Resizable, vector) {
   Thread::Vector<U32> values;
   const Container::Resizable<Access::Vector<U32>> output = values;
-  auto storage = output.forgetful_resize(2);
-  ASSERT_EQ(storage.get_size(), Count(2));
-  storage.get_data()[0] = 21;
-  storage.get_data()[1] = 42;
+  const auto missing = [&] { EXPECT(false); };
 
-  auto retained = output.resize(1);
-  EXPECT_EQ(retained.get_size(), Count(1));
-  EXPECT_EQ(values.get_size(), Count(1));
-  EXPECT_EQ(retained.get_data(), values.get_access().get_data());
-  EXPECT_EQ(retained.get_data()[0], U32(21));
+  const auto populate = [&](Access::Vector<U32>& storage) {
+    ASSERT_EQ(storage.get_size(), Count(2));
+    storage.get_data()[0] = 21;
+    storage.get_data()[1] = 42;
+  };
+
+  output.forgetful_resize(2).visit(populate, missing);
+
+  const auto retained = [&](Access::Vector<U32>& storage) {
+    ASSERT_EQ(storage.get_size(), Count(1));
+    EXPECT_EQ(values.get_size(), Count(1));
+    EXPECT_EQ(storage.get_data(), values.get_access().get_data());
+    EXPECT_EQ(storage.get_data()[0], U32(21));
+  };
+
+  output.resize(1).visit(retained, missing);
 }

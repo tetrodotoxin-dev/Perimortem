@@ -41,8 +41,6 @@ static_assert(!__is_constructible(View::Vector<U8>, U8&&, Count));
 static_assert(!__is_constructible(View::Vector<U8>, U8 (&&)[3]));
 static_assert(sizeof(Access::Bytes) == sizeof(perimortem_access_bytes));
 static_assert(alignof(Access::Bytes) == alignof(perimortem_access_bytes));
-static_assert(__is_constructible(Access::Bytes));
-static_assert(__is_constructible(Access::Bytes, U8*, Count));
 static_assert(!__is_constructible(Access::Bytes, U8&&, Count));
 static_assert(!__is_constructible(Access::Bytes, U8 (&&)[3]));
 static_assert(sizeof(Identity::Uuid) == sizeof(perimortem_uuid));
@@ -106,7 +104,7 @@ VALIDATION_TEST(CoreAbi, c_records) {
   EXPECT_EQ(view.get_size(), Count(3));
 
   const auto writable = perimortem_test_access(data, 3);
-  Access::Bytes access(writable.data, writable.size);
+  Access::Bytes access(*writable.data, writable.size);
   const auto write = [](U8& value) { value = 4; };
 
   const auto unavailable = []() {};

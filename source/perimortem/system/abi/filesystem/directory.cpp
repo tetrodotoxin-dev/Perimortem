@@ -31,16 +31,24 @@ class DirectoryInputPath final : public Filesystem::View::Path {
       : Filesystem::View::Path(View::Bytes(path.native.data[0], path.native.size)) {}
 };
 
-static auto resize(void* context, Count size) -> Access::Bytes {
+static auto resize(void* context, Count size) -> Storage::Option<Access::Bytes> {
   const auto& output = *Data::cast<perimortem_resizable_bytes>(context);
   const auto bytes = output.resize(output.context, size);
-  return Access::Bytes(bytes.data, bytes.size);
+  if (!bytes.data) {
+    return {};
+  }
+
+  return Access::Bytes(*bytes.data, bytes.size);
 }
 
-static auto forgetful_resize(void* context, Count size) -> Access::Bytes {
+static auto forgetful_resize(void* context, Count size) -> Storage::Option<Access::Bytes> {
   const auto& output = *Data::cast<perimortem_resizable_bytes>(context);
   const auto bytes = output.forgetful_resize(output.context, size);
-  return Access::Bytes(bytes.data, bytes.size);
+  if (!bytes.data) {
+    return {};
+  }
+
+  return Access::Bytes(*bytes.data, bytes.size);
 }
 
 auto perimortem_filesystem_directory_create(perimortem_filesystem_view_path path) -> U8 {

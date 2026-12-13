@@ -189,20 +189,27 @@ auto Filesystem::File::read(View::Path path, Container::Resizable<Access::Bytes>
     return {};
   }
 
-  const auto data = output.forgetful_resize(size);
-  if (data.get_size() != size) [[unlikely]] {
+  const auto failed = [&]() -> Storage::Option<Perimortem::Core::View::Bytes> {
     close_file(file, path, "read"_view);
     return {};
-  }
+  };
 
-  const Bool complete = read_file(file, path, data);
-  const Bool closed = close_file(file, path, "read"_view);
-  if (!complete || !closed) {
-    output.forgetful_resize(0);
-    return {};
-  }
+  const auto transfer = [&](Access::Bytes data) -> Storage::Option<Perimortem::Core::View::Bytes> {
+    if (data.get_size() != size) [[unlikely]] {
+      return failed();
+    }
 
-  return data.get_view();
+    const Bool complete = read_file(file, path, data);
+    const Bool closed = close_file(file, path, "read"_view);
+    if (!complete || !closed) {
+      output.forgetful_resize(0);
+      return {};
+    }
+
+    return data.get_view();
+  };
+
+  return output.forgetful_resize(size).visit(transfer, failed);
 }
 
 static auto write_file(

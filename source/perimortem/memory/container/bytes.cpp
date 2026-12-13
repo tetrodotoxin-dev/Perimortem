@@ -114,26 +114,28 @@ auto Container::Bytes<allocator_type>::slice(Count start, Count size) const -> V
 }
 
 template <typename allocator_type>
-auto Container::Bytes<allocator_type>::resize(Count new_size) -> void {
+auto Container::Bytes<allocator_type>::resize(Count new_size) -> Access::Bytes {
   const Count old_size = size;
-  ensure_capacity(new_size);
+  ensure_capacity(new_size == 0 ? 1 : new_size);
   if (new_size > old_size) {
     Data::set(source_block + old_size, 0, new_size - old_size);
   }
 
   size = new_size;
+  return Access::Bytes(source_block[0], size);
 }
 
 template <typename allocator_type>
-auto Container::Bytes<allocator_type>::forgetful_resize(Count new_size) -> void {
-  if (new_size <= capacity && new_size > (capacity >> 1)) {
-    size = new_size;
-    return;
+auto Container::Bytes<allocator_type>::forgetful_resize(Count new_size) -> Access::Bytes {
+  const Count required = new_size == 0 ? 1 : new_size;
+  const Count replacement = get_allocator().next_capacity(0, required, 32);
+  if (required > capacity || (new_size <= (capacity >> 1) && capacity > replacement)) {
+    reset();
+    ensure_capacity(required);
   }
 
-  reset();
-  ensure_capacity(new_size);
   size = new_size;
+  return Access::Bytes(source_block[0], size);
 }
 
 template <typename allocator_type>

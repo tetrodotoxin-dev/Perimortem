@@ -55,7 +55,7 @@ class Arena {
     // while `reserve` rejects types requiring stricter alignment.
     U8* root = rented_block + usage;
     usage = Core::Data::align<arena_alignment>(usage + bytes_requested);
-    return Core::Access::Bytes(root, bytes_requested);
+    return Core::Access::Bytes(*root, bytes_requested);
   }
 
   // Reserves storage for one object without beginning its lifetime.

@@ -383,7 +383,7 @@ VALIDATION_TEST(SerializationJson, string_storage_lifetimes) {
   EXPECT(member.node.get_string().get_data() == object_view.get_data() + 9);
 
   Managed::Bytes managed(arena, escaped_source);
-  U8* managed_data = managed.get_access().get_data();
+  const U8* managed_data = managed.get_view().get_data();
   Formats::Json::Node consumed;
   Bool parsed = False;
   const auto accept = [&](const Formats::Json::Node& value) {

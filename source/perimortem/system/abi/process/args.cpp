@@ -31,7 +31,7 @@ static auto from_abi(perimortem_process_args_rule rule) -> Process::Args::Rule {
 }
 
 static auto to_abi(View::Bytes bytes) -> perimortem_view_bytes {
-  return perimortem_view_bytes(bytes.get_data(), bytes.get_size());
+  return perimortem_view_bytes(bytes.is_empty() ? nullptr : bytes.get_data(), bytes.get_size());
 }
 
 auto perimortem_process_args_create(

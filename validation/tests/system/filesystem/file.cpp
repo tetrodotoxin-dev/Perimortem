@@ -192,7 +192,7 @@ VALIDATION_TEST(SystemFile, short_read) {
     };
 
     ReadStorage storage(file, Global::Bytes());
-    const auto resize = [](void* context, Count size) -> Access::Bytes {
+    const auto resize = [](void* context, Count size) -> Storage::Option<Access::Bytes> {
       auto& output = *Data::cast<ReadStorage>(context);
       if (size != 0) {
         output.truncated = Filesystem::File::write({}, output.file);

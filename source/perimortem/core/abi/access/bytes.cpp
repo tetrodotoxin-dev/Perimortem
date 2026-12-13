@@ -8,7 +8,7 @@
 using namespace Perimortem::Core;
 
 static constexpr auto from_abi(perimortem_access_bytes access) -> Access::Bytes {
-  return Access::Bytes(access.data, access.size);
+  return Access::Bytes(*access.data, access.size);
 }
 
 static constexpr auto to_abi(Access::Bytes access) -> perimortem_access_bytes {
@@ -16,7 +16,7 @@ static constexpr auto to_abi(Access::Bytes access) -> perimortem_access_bytes {
 }
 
 auto perimortem_access_bytes_create(U8* data, Count size) -> perimortem_access_bytes {
-  return to_abi(Access::Bytes(data, size));
+  return perimortem_access_bytes(data, data ? size : 0);
 }
 
 auto perimortem_access_bytes_get_data(perimortem_access_bytes access) -> U8* {
@@ -46,5 +46,5 @@ auto perimortem_access_bytes_slice(perimortem_access_bytes access, Count start, 
 
 auto perimortem_access_bytes_get_view(perimortem_access_bytes access) -> perimortem_view_bytes {
   const auto view = from_abi(access).get_view();
-  return perimortem_view_bytes(view.get_data(), view.get_size());
+  return perimortem_view_bytes(view.is_empty() ? nullptr : view.get_data(), view.get_size());
 }

@@ -513,9 +513,9 @@ auto Encodings::Base64::decode(View::Bytes source) -> Storage::Option<Thread::By
   // Reserve the worst case decoded size plus tail scratch. The final resize removes padding bytes
   // after vector and scalar writes finish.
   Memory::Thread::Bytes bytes;
-  bytes.forgetful_resize(size + decode_extra_bytes);
+  auto output = bytes.forgetful_resize(size + decode_extra_bytes);
 
-  U8* text = bytes.get_access().get_data();
+  U8* text = output.get_data();
   Count actual_size = vectorized_decode(text, source);
   bytes.resize(actual_size);
   return bytes;
@@ -551,8 +551,10 @@ auto Encodings::Base64::encode(View::Bytes source) -> Thread::Bytes {
   const Count left_over = source.get_size() % 3;
   const Count output_size = (source.get_size() / 3) * 4 + (left_over ? 4 : 0);
   Thread::Bytes bytes;
-  bytes.forgetful_resize(output_size);
-  vectorize_encode(bytes.get_access(), source);
+  if (output_size != 0) {
+    vectorize_encode(bytes.forgetful_resize(output_size), source);
+  }
+
   return bytes;
 }
 

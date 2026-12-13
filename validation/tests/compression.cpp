@@ -215,7 +215,9 @@ VALIDATION_TEST(CompressionTests, back_references) {
 }
 
 VALIDATION_TEST(CompressionTests, empty_content) {
-  EXPECT_EQ(bytes_written(Inflation::inflate(empty_compressed, Access::Bytes())), Count(0));
+  U8 output = 0;
+  EXPECT_EQ(
+      bytes_written(Inflation::inflate(empty_compressed, Access::Bytes(output, 0))), Count(0));
 }
 
 VALIDATION_TEST(CompressionTests, inflate_single_byte) {
@@ -287,12 +289,13 @@ VALIDATION_TEST(CompressionTests, reject_overcommitted_meta_codes) {
 
 VALIDATION_TEST(CompressionTests, deflate_empty_input) {
   Storage::Bytes<64> encoded;
+  U8 output = 0;
   const auto compressed = compress(""_view, encoded.get_access(), Deflate::Level::Default);
 
   // A valid zlib stream must still have a header and a footer.
   EXPECT(compressed.get_size() >= 6);
 
-  EXPECT_EQ(bytes_written(Inflation::inflate(compressed, Access::Bytes())), Count(0));
+  EXPECT_EQ(bytes_written(Inflation::inflate(compressed, Access::Bytes(output, 0))), Count(0));
 }
 
 VALIDATION_TEST(CompressionTests, deflate_single_byte) {
@@ -389,16 +392,17 @@ VALIDATION_TEST(CompressionTests, stored_boundary) {
   Thread::Bytes encoded;
   Thread::Bytes recovered;
   source.resize(size);
-  encoded.forgetful_resize(bound);
-  recovered.forgetful_resize(size);
+
+  auto output = encoded.forgetful_resize(bound);
+  auto decoded = recovered.forgetful_resize(size);
 
   EXPECT_EQ(bytes_written(Deflate::get_bound(size - 1)), size + 10);
   EXPECT_EQ(bytes_written(Deflate::get_bound(size)), bound);
-  const auto short_output = encoded.get_access().slice(0, bound - 1);
+  const auto short_output = output.slice(0, bound - 1);
   EXPECT_NOT(Deflate::deflate(source.get_view(), short_output, Deflate::Level::None));
-  const auto compressed = compress(source.get_view(), encoded.get_access(), Deflate::Level::None);
+  const auto compressed = compress(source.get_view(), output, Deflate::Level::None);
   ASSERT_EQ(compressed.get_size(), bound);
-  ASSERT_EQ(bytes_written(Inflation::inflate(compressed, recovered.get_access())), size);
+  ASSERT_EQ(bytes_written(Inflation::inflate(compressed, decoded)), size);
   EXPECT_HEX(recovered.get_view(), source.get_view());
 }
 
@@ -406,17 +410,16 @@ VALIDATION_TEST(CompressionTests, skewed_frequencies) {
   constexpr Count size = 50000;
   Thread::Bytes source = Thread::Bytes();
 
-  source.forgetful_resize(size);
-  Data::set(source.get_access().get_data(), U8(0), size);
+  auto input = source.forgetful_resize(size);
+  Data::set(input.get_data(), U8(0), size);
   for (Count i = 1; i <= 200; i++) {
-    source.get_access().get_data()[i * 249] = U8(i);
+    input.get_data()[i * 249] = U8(i);
   }
 
   Thread::Bytes encoded;
-  encoded.forgetful_resize(size + 16);
+  auto output = encoded.forgetful_resize(size + 16);
 
-  const auto compressed =
-      compress(source.get_view(), encoded.get_access(), Deflate::Level::Default);
+  const auto compressed = compress(source.get_view(), output, Deflate::Level::Default);
   ASSERT(compressed.get_size() > 0);
 
   Storage::Bytes<size> recovered;

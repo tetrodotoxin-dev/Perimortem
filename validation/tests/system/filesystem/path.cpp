@@ -270,9 +270,9 @@ VALIDATION_TEST(SystemPath, encode) {
 
     storage[size - 1] = 0xa5;
     storage[size] = 0xa5;
-    EXPECT_NOT(view.encode(Access::Bytes(storage, size - 1)));
+    EXPECT_NOT(view.encode(Access::Bytes(storage[0], size - 1)));
     EXPECT_EQ(storage[size - 1], U8(0xa5));
-    view.encode(Access::Bytes(storage, size)).visit(check, missing);
+    view.encode(Access::Bytes(storage[0], size)).visit(check, missing);
     EXPECT_EQ(storage[size], U8(0xa5));
 
     U8 small[7] = {1, 1, 1, 1, 1, 1, 1};
@@ -282,7 +282,7 @@ VALIDATION_TEST(SystemPath, encode) {
       EXPECT_EQ(byte, U8(1));
     }
 
-    EXPECT_NOT(path.get_view().encode({}));
+    EXPECT_NOT(path.get_view().encode(Access::Bytes(small[0], 0)));
   };
 
   for (const auto prefix : prefixes) {

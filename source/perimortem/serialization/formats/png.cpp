@@ -486,9 +486,9 @@ constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image) -
   const auto raw_bytes = Data::cast<U8>(image.get_values().get_data());
 
   Thread::Bytes output(output_size);
-  output.forgetful_resize(output_size);
+  auto bytes = output.forgetful_resize(output_size);
 
-  auto* output_data = output.get_access().get_data();
+  auto* output_data = bytes.get_data();
 
   // The first row specialization scores only None and Sub and never reads its second View. Passing
   // `current_row` supplies a valid placeholder without a separate empty View path.
@@ -496,7 +496,7 @@ constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image) -
   FilterType best_filter = score_row<True>(current_row, current_row);
 
   apply_row_filter(
-      best_filter, output.get_access().slice(1, row_stride), View::Bytes(raw_bytes[0], row_stride),
+      best_filter, bytes.slice(1, row_stride), View::Bytes(raw_bytes[0], row_stride),
       View::Bytes(raw_bytes[0], row_stride));
 
   output_data[0] = U8(best_filter);
@@ -508,7 +508,7 @@ constexpr auto apply_adaptive_filtering(View::Matrix<Formats::Rgba8, 2> image) -
     // Score before writing so only the selected residual reaches output instead of materializing
     // all five candidate rows.
     const auto best_filter = score_row<False>(current_row, previous_row);
-    Access::Bytes output_row = output.get_access().slice(row * (1 + row_stride) + 1, row_stride);
+    Access::Bytes output_row = bytes.slice(row * (1 + row_stride) + 1, row_stride);
     apply_row_filter(best_filter, output_row, current_row, previous_row);
 
     output_data[row * (1 + row_stride)] = U8(best_filter);
@@ -800,7 +800,7 @@ constexpr auto
   }
 
   Thread::Bytes scanlines;
-  scanlines.forgetful_resize(scanline_size);
+  auto scanline_access = scanlines.forgetful_resize(scanline_size);
 
   // Debug validates both the PNG chunk CRC and the zlib Adler32 trailer. Release omits both full
   // payload checksum passes to preserve decode throughput.
@@ -826,7 +826,7 @@ constexpr auto
 
   const auto reject_rows = [] { return False; };
 
-  const auto inflated = Inflation::inflate(source, scanlines.get_access(), checksum_required);
+  const auto inflated = Inflation::inflate(source, scanline_access, checksum_required);
   if (!inflated.visit(check_size, reject_rows)) [[unlikely]] {
     return Storage::Option<Matrix<Formats::Rgba8>>();
   }
@@ -854,10 +854,10 @@ constexpr auto
     // vector.
     Thread::Bytes raw_pixels = Thread::Bytes();
 
-    raw_pixels.forgetful_resize(pixel_count * bytes_per_pixel);
+    auto raw_output = raw_pixels.forgetful_resize(pixel_count * bytes_per_pixel);
     if (!reconstruct_filter(
-            filtered_rows, info.get_width(), info.get_height(), bytes_per_pixel,
-            raw_pixels.get_access())) [[unlikely]] {
+            filtered_rows, info.get_width(), info.get_height(), bytes_per_pixel, raw_output))
+        [[unlikely]] {
       Diagnostics::Log::error(
           "Png: Filter reconstruction failed. Decompressed data may be truncated"_view);
       return Storage::Option<Matrix<Formats::Rgba8>>();
@@ -895,9 +895,7 @@ constexpr auto
     Count binary_size,
     View::Bytes palette) -> Storage::Option<Matrix<Formats::Rgba8>> {
   Thread::Bytes merged_data;
-  merged_data.forgetful_resize(binary_size);
-
-  auto output = merged_data.get_access();
+  auto output = merged_data.forgetful_resize(binary_size);
   Count written = 0;
   for (Count offset = 0; offset < chunks.get_size();) {
     const auto chunk = read_chunk<False>(chunks, offset);
@@ -1011,9 +1009,7 @@ auto Formats::Png::encode(View::Matrix<Formats::Rgba8, 2> image) -> Thread::Byte
     const Count capacity = Math::Scalar::min(bound, payload_limit);
     const auto filtered_rows = apply_adaptive_filtering(image);
     Thread::Bytes output;
-    output.forgetful_resize(framing_size + capacity);
-
-    auto data = output.get_access();
+    auto data = output.forgetful_resize(framing_size + capacity);
     auto payload = data.slice(payload_offset, capacity);
     const auto compressed = Deflate::deflate(filtered_rows.get_view(), payload);
     const auto finish = [&](Count size) -> Thread::Bytes {

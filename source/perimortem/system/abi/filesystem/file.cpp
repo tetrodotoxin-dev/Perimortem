@@ -30,20 +30,28 @@ auto perimortem_filesystem_file_read(
     return failed();
   }
 
-  const auto resize = [](void* context, Count size) {
+  const auto resize = [](void* context, Count size) -> Storage::Option<Access::Bytes> {
     const auto& storage = *Data::cast<perimortem_resizable_bytes>(context);
     const auto bytes = storage.resize(storage.context, size);
-    return Access::Bytes(bytes.data, bytes.size);
+    if (!bytes.data) {
+      return {};
+    }
+
+    return Access::Bytes(*bytes.data, bytes.size);
   };
 
-  const auto forgetful_resize = [](void* context, Count size) {
+  const auto forgetful_resize = [](void* context, Count size) -> Storage::Option<Access::Bytes> {
     const auto& storage = *Data::cast<perimortem_resizable_bytes>(context);
     const auto bytes = storage.forgetful_resize(storage.context, size);
-    return Access::Bytes(bytes.data, bytes.size);
+    if (!bytes.data) {
+      return {};
+    }
+
+    return Access::Bytes(*bytes.data, bytes.size);
   };
 
   const auto read = [](View::Bytes bytes) {
-    return perimortem_view_bytes(bytes.get_data(), bytes.get_size());
+    return perimortem_view_bytes(bytes.is_empty() ? nullptr : bytes.get_data(), bytes.get_size());
   };
 
   const Container::Resizable<Access::Bytes> storage(&output, resize, forgetful_resize);

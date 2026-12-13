@@ -13,14 +13,23 @@ using namespace Toolchain::Validation;
 
 static Harness CoreAccess = {.name = "Core::Access"};
 
-static_assert(Access::Bytes(nullptr, Count(-1)).get_size() == 0);
+static_assert(!__is_constructible(Access::Bytes));
+static_assert(!__is_constructible(Access::Bytes, U8*, Count));
 static_assert(Access::Vector<S32>(nullptr, Count(-1)).get_size() == 0);
 
+template <typename bytes_type>
+constexpr bool has_access = requires(bytes_type& bytes) { bytes.get_access(); };
+
+static_assert(!has_access<Storage::Bytes<0>>);
+static_assert(has_access<Storage::Bytes<1>>);
+static_assert(!__is_convertible(Storage::Bytes<0>&, Access::Bytes));
+
 VALIDATION_TEST(CoreAccess, empty_ranges) {
-  Access::Bytes bytes(nullptr, 8);
+  U8 byte = 0;
+  Access::Bytes bytes(byte, 0);
   EXPECT(bytes.is_empty());
   EXPECT_EQ(bytes.get_size(), Count(0));
-  EXPECT(bytes.get_data() == nullptr);
+  EXPECT_EQ(bytes.get_data(), &byte);
   EXPECT(bytes.get_view().is_empty());
   EXPECT(bytes.slice(0).is_empty());
   EXPECT_NOT(bytes[0]);
@@ -84,9 +93,7 @@ VALIDATION_TEST(CoreAccess, bounds_bytes) {
 
 VALIDATION_TEST(CoreAccess, embedded_empty_storage) {
   Storage::Bytes<0> bytes;
-  auto byte_access = bytes.get_access();
-  EXPECT(byte_access.is_empty());
-  EXPECT(byte_access.get_data() != nullptr);
+  EXPECT(bytes.get_view().is_empty());
 
   Storage::Vector<U32, 0> values;
   auto value_access = values.get_access();

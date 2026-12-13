@@ -176,6 +176,36 @@ class Option {
   }
 };
 
+template <typename value_type>
+  requires(__is_same(value_type, __remove_cvref(value_type))) &&
+          requires { typename value_type::option_data_type; }
+
+// Byte ranges keep a valid address even at size zero. This Option uses the null address for None
+// and stores the same two fields as the range, so passing it across the ABI needs no separate tag.
+// A visitor receives a copy of the range with its original storage lifetime.
+class Option<value_type> {
+ public:
+  constexpr Option() = default;
+  constexpr Option(value_type value) : data(value.get_data()), size(value.get_size()) {}
+
+  constexpr explicit operator bool() const { return data != nullptr; }
+
+  constexpr explicit operator Bool() const { return data != nullptr; }
+
+  template <typename value_visitor, typename none_visitor>
+  constexpr auto visit(value_visitor selected, none_visitor missing) const -> decltype(auto) {
+    if (!data) {
+      return missing();
+    }
+
+    return selected(value_type(*data, size));
+  }
+
+ private:
+  typename value_type::option_data_type* data = nullptr;
+  Count size = 0;
+};
+
 // A reference Option stores the address of its selected object and remains pointer sized. A const
 // Option does not change the referent's type because constness belongs to the reference declared at
 // the API boundary. The caller keeps the selected object alive while accessing it through the

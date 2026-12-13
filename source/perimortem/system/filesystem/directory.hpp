@@ -33,9 +33,9 @@ class Directory {
   static EXPORTED(PERIMORTEM) auto remove(View::Path path) -> Bool;
 
   // Lists immediate children in host order. A directory with no observed children returns a null
-  // Entry. Every error leaves output empty. Keep the input Path separate from output. The entries
-  // and their Paths remain valid until output is resized, moved, reused or released. Align output
-  // for Entry.
+  // Entry if the output accepts a zero size. On error, Directory requests a zero size to discard
+  // any incomplete list. Keep the input Path separate and align output for Entry. Entries and their
+  // Paths remain valid until output is resized, moved, reused or released.
   //
   // The scan follows links in the supplied Path and reports child links themselves. It sizes the
   // buffer before scanning again to write the list. Changes that exceed the measured capacity

@@ -101,8 +101,7 @@ VALIDATION_TEST(SerializationPng, unaligned_input) {
   // still decode the same pixel.
   Thread::Vector<U8> storage;
   storage.resize(source.get_size() + 1);
-  Data::copy(
-      storage.get_access().get_data() + 1, source.get_access().get_data(), source.get_size());
+  Data::copy(storage.get_access().get_data() + 1, source.get_view().get_data(), source.get_size());
 
   const View::Bytes shifted(storage.get_access().get_data()[1], source.get_size());
   auto image = Formats::Png::decode(shifted);
@@ -240,7 +239,7 @@ VALIDATION_TEST(SerializationPng, decoded_extent_overflow) {
 
   ASSERT(source.get_size() >= 33);
 
-  Access::Bytes bytes(source.get_access().get_data()[0], source.get_size());
+  auto bytes = source.resize(source.get_size());
   for (Count index = 16; index < 24; index++) {
     bytes.get_data()[index] = 0xFF;
   }
@@ -306,8 +305,13 @@ VALIDATION_TEST(SerializationPng, split_idat) {
 #ifndef NDEBUG
 
   Thread::Bytes corrupted(source);
-  auto bytes = corrupted.get_access();
-  bytes.get_data()[source.get_size() - 13] ^= U8(1);
+  const auto corrupt = [&](Access::Bytes bytes) {
+    bytes.get_data()[source.get_size() - 13] ^= U8(1);
+  };
+
+  const auto missing = [&] { EXPECT(false); };
+
+  corrupted.get_access().visit(corrupt, missing);
 
   const Count requests = Allocator::Bibliotheca::check_out_requests();
   EXPECT(Formats::Png::decode(corrupted.get_view()).is_empty());

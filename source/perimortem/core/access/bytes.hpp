@@ -16,17 +16,16 @@ namespace Perimortem::Core::Access {
 // Bytes does not extend the source storage lifetime. Relocating or releasing the referenced storage
 // invalidates every Access and View into it.
 //
-// An empty Access has zero extent while `get_data` continues to return its supplied storage
-// address. A null pointer always produces an empty range.
+// Every Access has a storage address, including an empty range. Use Option when storage may be
+// absent.
 class Bytes {
  public:
   using data_type = U8;
+  using option_data_type = U8;
 
-  constexpr Bytes() = default;
+  Bytes() = delete;
 
   constexpr Bytes(const Bytes&) = default;
-
-  constexpr Bytes(U8* source, Count source_size) : data(source), size(source ? source_size : 0) {}
 
   // `source` begins one contiguous range containing `source_size` writable bytes. The caller keeps
   // that complete range accessible throughout use of the Access.
@@ -52,12 +51,12 @@ class Bytes {
 
   constexpr auto slice(Count start, Count requested_size = Count(-1)) const -> Bytes {
     if (start >= size) [[unlikely]] {
-      return Bytes(data, 0);
+      return Bytes(*data, 0);
     }
 
     const Count available = size - start;
     const Count selected_size = requested_size < available ? requested_size : available;
-    return Bytes(data + start, selected_size);
+    return Bytes(data[start], selected_size);
   }
 
   constexpr auto is_empty() const -> Bool { return size == 0; }
@@ -77,8 +76,8 @@ class Bytes {
   }
 
  private:
-  U8* data = nullptr;
-  Count size = 0;
+  U8* data;
+  Count size;
 };
 
 static_assert(__is_standard_layout(Bytes));

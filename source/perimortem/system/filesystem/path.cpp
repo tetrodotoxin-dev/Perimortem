@@ -87,7 +87,7 @@ static auto valid_components(View::Bytes source) -> Bool {
 
 static auto decode_path(
     View::Bytes source,
-    Access::Bytes destination,
+    Storage::Option<Access::Bytes> destination,
     const Container::Resizable<Access::Bytes>* storage,
     Count reserved_capacity = 0) -> Count {
   if (!is_separator(source[7])) {
@@ -121,30 +121,39 @@ static auto decode_path(
   const Count size = start + suffix.get_size() + 1;
   if (storage) {
     if (reserved_capacity > size) {
-      storage->forgetful_resize(reserved_capacity);
+      if (!storage->forgetful_resize(reserved_capacity)) {
+        return 0;
+      }
+
       destination = storage->resize(size);
     } else {
       destination = storage->forgetful_resize(size);
     }
   }
 
-  if (destination.get_size() < size) {
-    return 0;
-  }
+  const auto write = [&](Access::Bytes bytes) -> Count {
+    if (bytes.get_size() < size) {
+      return 0;
+    }
 
-  U8* output = destination.get_data();
-  Data::copy(output, root.get_data(), root_size);
-  if (join) {
-    output[root_size] = separator;
-  }
+    U8* output = bytes.get_data();
+    Data::copy(output, root.get_data(), root_size);
+    if (join) {
+      output[root_size] = separator;
+    }
 
-  for (Count index = 0; index < suffix.get_size(); ++index) {
-    const U8 byte = suffix[index];
-    output[start + index] = is_separator(byte) ? separator : byte;
-  }
+    for (Count index = 0; index < suffix.get_size(); ++index) {
+      const U8 byte = suffix[index];
+      output[start + index] = is_separator(byte) ? separator : byte;
+    }
 
-  output[size - 1] = 0;
-  return size;
+    output[size - 1] = 0;
+    return size;
+  };
+
+  const auto missing = [] { return Count(0); };
+
+  return destination.visit(write, missing);
 }
 
 static auto append_path(
@@ -175,20 +184,26 @@ static auto append_path(
   const auto address = Data::bit_cast<CppSize>(suffix.get_data());
   const Count offset = Count(address - base);
   const Bool aliases = offset < size;
-  auto resized = storage.resize(start + suffix_size + 1);
-  U8* output = resized.get_data();
-  const U8* source = aliases ? output + offset : suffix.get_data();
-  if (join) {
-    output[size] = separator;
-  }
+  const Count required = start + suffix_size + 1;
+  const auto write = [&](Access::Bytes resized) -> Bool {
+    U8* output = resized.get_data();
+    const U8* source = aliases ? output + offset : suffix.get_data();
+    if (join) {
+      output[size] = separator;
+    }
 
-  for (Count index = 0; index < suffix_size; ++index) {
-    const U8 byte = source[index];
-    output[start + index] = is_separator(byte) ? separator : byte;
-  }
+    for (Count index = 0; index < suffix_size; ++index) {
+      const U8 byte = source[index];
+      output[start + index] = is_separator(byte) ? separator : byte;
+    }
 
-  output[start + suffix_size] = 0;
-  return True;
+    output[required - 1] = 0;
+    return True;
+  };
+
+  const auto missing = [] { return False; };
+
+  return storage.resize(required).visit(write, missing);
 }
 
 static auto detach_path(
@@ -209,8 +224,11 @@ static auto detach_path(
     }
   }
 
-  auto shortened = storage.resize(size + 1);
-  shortened.get_data()[size] = 0;
+  const auto terminate = [size](Access::Bytes shortened) { shortened.get_data()[size] = 0; };
+
+  const auto missing = [] {};
+
+  storage.resize(size + 1).visit(terminate, missing);
 }
 
 #if defined(TOOLCHAIN_WINDOWS) || defined(TOOLCHAIN_LINUX)
@@ -390,8 +408,8 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
   auto& executable_directory = anchors[4];
 
   Storage::Bytes<512> buffer;
-  const auto* current =
-      getcwd(Data::cast<char>(buffer.get_access().get_data()), CppSize(buffer.get_size()));
+  char* data = Data::cast<char>(buffer.get_access().get_data());
+  const auto* current = getcwd(data, CppSize(buffer.get_size()));
   if (current) {
     save_anchor(get_text(buffer), work);
   }
@@ -415,17 +433,13 @@ static auto capture_anchors() -> Storage::Vector<Storage::Bytes<512>, 5> {
   if (get_text(home).is_empty()) {
     struct passwd record;
     struct passwd* selected = nullptr;
-    const S32 error = getpwuid_r(
-        geteuid(), &record, Data::cast<char>(buffer.get_access().get_data()),
-        CppSize(buffer.get_size()), &selected);
+    const S32 error = getpwuid_r(geteuid(), &record, data, CppSize(buffer.get_size()), &selected);
     if (error == 0 && selected && record.pw_dir && record.pw_dir[0] == '/') {
       save_anchor(Perimortem::Core::View::NullTerminated(record.pw_dir, 512).get_view(), home);
     }
   }
 
-  const S64 size = readlink(
-      "/proc/self/exe", Data::cast<char>(buffer.get_access().get_data()),
-      CppSize(buffer.get_size()));
+  const S64 size = readlink("/proc/self/exe", data, CppSize(buffer.get_size()));
   const Count measured = Count(size);
   const Count capacity = buffer.get_size();
   if (size > 0 && measured < capacity) {

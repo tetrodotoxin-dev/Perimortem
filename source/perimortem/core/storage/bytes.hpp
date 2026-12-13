@@ -79,7 +79,11 @@ class Bytes {
 
   constexpr operator View::Bytes() const { return get_view(); }
 
-  constexpr operator Access::Bytes() { return get_access(); }
+  constexpr operator Access::Bytes()
+    requires(literal_size != 0)
+  {
+    return get_access();
+  }
 
   constexpr auto operator==(const View::Bytes& rhs) -> Bool {
     if (rhs.get_size() != literal_size) {
@@ -116,8 +120,11 @@ class Bytes {
     return View::Bytes(values.source_block[0], literal_size);
   }
 
-  constexpr auto get_access() -> Access::Bytes {
-    return Access::Bytes(values.source_block, literal_size);
+  // A nonzero extent guarantees a storage address for the writable range.
+  constexpr auto get_access() -> Access::Bytes
+    requires(literal_size != 0)
+  {
+    return Access::Bytes(values.source_block);
   }
 
   constexpr auto hash() const -> U64 { return Core::Algorithm::Hash(get_view()).get_value(); }

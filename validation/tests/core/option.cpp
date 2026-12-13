@@ -5,6 +5,7 @@
 
 #include "toolchain/validation/test.hpp"
 
+#include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 
 using namespace Perimortem::Core;
@@ -29,6 +30,34 @@ constexpr auto callback = [] {
 };
 
 static_assert(callback());
+
+static_assert(sizeof(Storage::Option<View::Bytes>) == sizeof(View::Bytes));
+static_assert(sizeof(Storage::Option<Access::Bytes>) == sizeof(Access::Bytes));
+
+constexpr auto check_byte_ranges = [] {
+  constexpr auto empty_view = ""_view;
+  U8 byte = 7;
+  const Storage::Option<View::Bytes> view(empty_view);
+  const Storage::Option<Access::Bytes> access(Access::Bytes(byte, 0));
+  const Storage::Option<View::Bytes> missing_view;
+  const Storage::Option<Access::Bytes> missing_access;
+
+  const auto check_view = [](View::Bytes value) { return value.get_data() && value.is_empty(); };
+
+  const auto check_access = [&byte](Access::Bytes value) {
+    return value.get_data() == &byte && value.is_empty();
+  };
+
+  const auto missing = [] { return false; };
+
+  const bool observed_view = view.visit(check_view, missing);
+  const bool observed_access = access.visit(check_access, missing);
+  const bool absent_view = missing_view.visit(check_view, missing);
+  const bool absent_access = missing_access.visit(check_access, missing);
+  return observed_view && observed_access && !absent_view && !absent_access;
+};
+
+static_assert(check_byte_ranges());
 
 class ReferenceBase {};
 
