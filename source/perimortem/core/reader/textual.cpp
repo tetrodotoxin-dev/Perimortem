@@ -34,20 +34,25 @@ static auto parse_unsigned(View::Bytes source, Count& cursor, U8 radix, U64 limi
     return 0;
   }
 
-  U8 first = get_digit(source[cursor]);
+  const U8* data = source.get_data();
+  const U8 first = get_digit(data[cursor]);
   if (first >= radix) [[unlikely]] {
     cursor = Count(-1);
     return 0;
   }
 
-  U64 result = 0;
-  while (cursor < source.get_size()) {
-    U8 digit = get_digit(source[cursor]);
+  // The next digit must fit in the remainder when the prefix is at the quotient limit.
+  const U64 quotient = limit / radix;
+  const U64 remainder = limit % radix;
+  U64 result = first;
+  cursor++;
+  while (cursor < source_size) {
+    const U8 digit = get_digit(data[cursor]);
     if (digit >= radix) {
       break;
     }
 
-    if (result > (limit - digit) / radix) [[unlikely]] {
+    if (result > quotient || (result == quotient && digit > remainder)) [[unlikely]] {
       cursor = Count(-1);
       return 0;
     }

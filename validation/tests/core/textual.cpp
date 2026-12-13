@@ -67,6 +67,15 @@ VALIDATION_TEST(CoreTextualReader, integer_radix_limits) {
   EXPECT_NOT(invalid_radix.is_valid());
 }
 
+VALIDATION_TEST(CoreTextualReader, radix_prefix) {
+  Reader::Textual reader("1012"_view);
+
+  EXPECT_EQ(reader.read_unsigned(2), U64(5));
+  EXPECT_EQ(reader.get_location(), Count(3));
+  EXPECT(reader.is_valid());
+  EXPECT_EQ(reader.read_byte(), U8('2'));
+}
+
 VALIDATION_TEST(CoreTextualReader, integers_and_text) {
   Reader::Textual reader("count: 412010 items"_view);
 
@@ -355,6 +364,23 @@ VALIDATION_TEST(CoreTextual, negative_fraction) {
 
   EXPECT(writer.is_valid());
   EXPECT_TEXT(View::Bytes(writer), "-0.5:-0.125"_view);
+}
+
+VALIDATION_TEST(CoreTextual, fraction_capacity) {
+  Storage::Bytes<3> buffer("???"_view);
+  Writer::Textual writer(buffer.get_access().slice(0, 2));
+
+  writer << R64(1.5);
+
+  EXPECT_NOT(writer.is_valid());
+  EXPECT_EQ(writer.get_location(), Count(2));
+  EXPECT_TEXT(buffer, "1.?"_view);
+
+  Writer::Textual integral(buffer.get_access());
+  integral << R64(1.0);
+
+  EXPECT(integral.is_valid());
+  EXPECT_TEXT(buffer, "1.0"_view);
 }
 
 VALIDATION_TEST(CoreTextual, multiple_writers) {

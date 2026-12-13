@@ -20,8 +20,8 @@ constexpr auto write_text(Access::Bytes& target, Count& cursor, const text_buffe
   }
 
   auto data = target.get_data();
-  Data::copy(data + cursor, text.get_data(), text.get_size());
-  cursor += text.get_size();
+  Data::copy(data + cursor, text.get_data(), text_size);
+  cursor += text_size;
   return true;
 }
 
@@ -266,8 +266,9 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
     valid_state = write_decimal<S64, U64>(source, cursor, decimal_portion, integer_length);
   }
 
-  valid_state &= cursor < source.get_size();
-  if (!valid_state) {
+  const Count capacity = source.get_size();
+  if (!valid_state || cursor >= capacity) {
+    valid_state = False;
     return;
   }
 
@@ -285,8 +286,8 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
   if (fract <= 0) {
     fract *= -1;
     if (fract < precision) {
-      valid_state &= cursor < source.get_size();
-      if (!valid_state) {
+      if (cursor >= capacity) {
+        valid_state = False;
         return;
       }
 
@@ -298,8 +299,8 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
   // Emit successive base 10 digits until the remaining fraction falls below the source precision or
   // the bounded representation reaches `max_length`.
   while (length < max_length && fract > precision) {
-    if (cursor >= source.get_size()) {
-      valid_state &= cursor < source.get_size();
+    if (cursor >= capacity) {
+      valid_state = False;
       return;
     }
 
@@ -314,8 +315,9 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
       value = 9;
       fract = 0;
     } else {
+      // Advance the remainder independently of the conversion that produces the output byte.
       value = U8(fract);
-      fract -= value;
+      fract -= __builtin_trunc(fract);
 
       // A remainder just below one belongs to the current digit when increment does not require
       // carrying through earlier output. A nine keeps that remainder for the next digit instead.
