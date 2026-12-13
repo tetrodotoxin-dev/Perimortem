@@ -6,6 +6,7 @@
 #include "toolchain/validation/test.hpp"
 
 #include "perimortem/memory/allocator/bibliotheca.hpp"
+#include "validation/tests/memory/arena_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -16,6 +17,12 @@ static Harness Arena = {
 };
 
 static_assert(!__is_constructible(Allocator::Arena, Allocator::Arena&&));
+
+VALIDATION_TEST(Arena, c_abi) {
+  const Count before = Allocator::Bibliotheca::allocated_memory();
+  EXPECT_EQ(perimortem_validation_arena(), U32(0));
+  EXPECT_EQ(Allocator::Bibliotheca::allocated_memory(), before);
+}
 
 class FactoryValue {
  public:

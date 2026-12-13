@@ -7,6 +7,6 @@
 #include "perimortem/system/abi/filesystem/path.h"
 
 C_LINKAGE U32 perimortem_validation_path_c(perimortem_filesystem_view_path path);
-C_LINKAGE U32 perimortem_validation_path_owners(perimortem_arena* arena);
+C_LINKAGE U32 perimortem_validation_path_owners(void);
 
 #endif

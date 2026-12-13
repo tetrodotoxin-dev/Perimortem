@@ -212,7 +212,7 @@ U32 perimortem_validation_path_c(perimortem_filesystem_view_path path) {
     }                                                                                \
   } while (0)
 
-U32 perimortem_validation_path_owners(perimortem_arena* arena) {
+static U32 check_path_owners(perimortem_arena* arena) {
   const U8 source_text[] = "[work]:/parent";
   const U8 child_text[] = "child";
   const perimortem_view_bytes source = {source_text, sizeof(source_text) - 1};
@@ -237,6 +237,13 @@ U32 perimortem_validation_path_owners(perimortem_arena* arena) {
       perimortem_filesystem_path_managed_get_arena(&path) == arena);
 
   return 0;
+}
+
+U32 perimortem_validation_path_owners(void) {
+  perimortem_arena* arena = perimortem_arena_create();
+  const U32 result = check_path_owners(arena);
+  perimortem_arena_destroy(arena);
+  return result;
 }
 
 #undef CHECK_PATH

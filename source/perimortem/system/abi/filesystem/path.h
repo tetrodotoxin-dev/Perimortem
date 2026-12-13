@@ -4,6 +4,7 @@
 #ifndef PERIMORTEM_SYSTEM_FILESYSTEM_PATH_H
 #define PERIMORTEM_SYSTEM_FILESYSTEM_PATH_H
 
+#include "perimortem/memory/abi/allocator/arena.h"
 #include "perimortem/system/abi/filesystem/view/path.h"
 
 // Decodes an anchored path into caller storage, including its terminator. The returned Path View
@@ -25,8 +26,6 @@ typedef struct perimortem_filesystem_path_global {
 typedef struct perimortem_filesystem_path_managed {
   alignas(8) U8 storage[16 + 2 * sizeof(void*)];
 } perimortem_filesystem_path_managed;
-
-typedef struct perimortem_arena perimortem_arena;
 
 // Decode constructs a Path in an unused destination and returns one on success. Failure returns
 // zero and leaves the destination untouched. Keep the record at its original address until destroy.

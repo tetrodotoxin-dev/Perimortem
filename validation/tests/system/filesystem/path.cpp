@@ -53,10 +53,7 @@ VALIDATION_TEST(SystemPath, c_abi) {
 }
 
 VALIDATION_TEST(SystemPath, c_owners) {
-  Allocator::Arena arena;
-  void* storage = &arena;
-  auto* record = Data::cast<perimortem_arena>(storage);
-  EXPECT_EQ(perimortem_validation_path_owners(record), U32(0));
+  EXPECT_EQ(perimortem_validation_path_owners(), U32(0));
 }
 
 VALIDATION_TEST(SystemPath, storage) {
@@ -463,12 +460,11 @@ VALIDATION_TEST(SystemPath, unsupported) {
   perimortem_filesystem_path_global global;
   perimortem_filesystem_path_thread thread;
   perimortem_filesystem_path_managed managed;
-  Allocator::Arena arena;
-  void* arena_address = &arena;
-  auto* arena_record = Data::cast<perimortem_arena>(arena_address);
+  auto* arena = perimortem_arena_create();
   EXPECT_EQ(perimortem_filesystem_path_global_decode(input, &global), U8(0));
   EXPECT_EQ(perimortem_filesystem_path_thread_decode(input, &thread), U8(0));
-  EXPECT_EQ(perimortem_filesystem_path_managed_decode(input, arena_record, &managed), U8(0));
+  EXPECT_EQ(perimortem_filesystem_path_managed_decode(input, arena, &managed), U8(0));
+  perimortem_arena_destroy(arena);
 }
 
 #endif
