@@ -5,6 +5,7 @@
 
 #include "perimortem/core/abi/access/vector.h"
 #include "perimortem/core/abi/diagnostics/log.h"
+#include "perimortem/core/abi/diagnostics/time.h"
 
 C_LINKAGE perimortem_view_bytes perimortem_test_view(const U8* data, Count size) {
   return (perimortem_view_bytes){data, size};
@@ -109,6 +110,26 @@ static U32 test_uuid_exports(void) {
   const U8 less = perimortem_uuid_less(first, second);
   if (words.high != 5 || words.low != 9 || zero_is_set || !first_is_set || !equal || !different ||
       !less) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+U32 perimortem_test_time(U64 expected_boot) {
+  const U64 boot = perimortem_time_boot();
+  const U64 first = perimortem_time_now();
+  const U64 second = perimortem_time_now();
+  if (boot != expected_boot || first < boot || second < first) {
+    return __LINE__;
+  }
+
+  const U64 earlier = 10'250'000'000;
+  const U64 later = 12'750'000'000;
+  const U64 forward = perimortem_time_measure(earlier, later);
+  const U64 reverse = perimortem_time_measure(later, earlier);
+  const U64 same = perimortem_time_measure(first, first);
+  if (forward != 2'500'000'000 || forward != reverse || same != 0) {
     return __LINE__;
   }
 

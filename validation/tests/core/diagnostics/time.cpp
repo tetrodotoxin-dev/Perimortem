@@ -5,6 +5,8 @@
 
 #include "toolchain/validation/test.hpp"
 
+#include "validation/tests/core/abi.h"
+
 using namespace Perimortem::Core;
 using namespace Toolchain::Validation;
 
@@ -40,4 +42,9 @@ VALIDATION_TEST(DiagnosticsTime, module_boot) {
   const auto current = Diagnostics::Time::now();
 
   EXPECT(boot == current || boot < current);
+}
+
+VALIDATION_TEST(DiagnosticsTime, c_abi) {
+  const auto boot = Diagnostics::Time::boot();
+  EXPECT_EQ(perimortem_test_time(boot.get_nanoseconds()), U32(0));
 }
