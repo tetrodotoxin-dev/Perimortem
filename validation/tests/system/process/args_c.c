@@ -18,16 +18,18 @@ static U32 observe(const perimortem_process_args* args) {
   }
 
   const Count count = perimortem_process_args_query_count(args, key);
-  const perimortem_view_bytes empty = perimortem_process_args_query(args, key, 0);
-  const perimortem_view_bytes missing = perimortem_process_args_query(args, key, 1);
-  if (count != 1 || empty.data || empty.size != 0 || missing.data || missing.size != 1) {
+  const perimortem_option_view_bytes empty = perimortem_process_args_query(args, key, 0);
+  const perimortem_option_view_bytes missing = perimortem_process_args_query(args, key, 1);
+  if (count != 1 || !empty.data || empty.size != 0 || missing.data || missing.size != 0) {
     return 2;
   }
 
   const Count positional_count = perimortem_process_args_get_positional_count(args);
-  const perimortem_view_bytes positional = perimortem_process_args_get_positional(args, 0);
-  const perimortem_view_bytes outside = perimortem_process_args_get_positional(args, 1);
-  const U8 matches = perimortem_view_bytes_equal(positional, text);
+  const perimortem_option_view_bytes positional = perimortem_process_args_get_positional(args, 0);
+  const perimortem_option_view_bytes outside = perimortem_process_args_get_positional(args, 1);
+  const perimortem_view_bytes received = {positional.data, positional.size};
+
+  const U8 matches = positional.data && perimortem_view_bytes_equal(received, text);
   if (positional_count != 1 || !matches || outside.data || outside.size != 0) {
     return 3;
   }

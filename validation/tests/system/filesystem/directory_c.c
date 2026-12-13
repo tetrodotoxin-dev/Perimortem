@@ -12,12 +12,14 @@ typedef struct ListStorage {
   Count remaining;
   perimortem_filesystem_view_path addition;
   U8 created;
+  U8 refuse_empty;
 } ListStorage;
 
-static perimortem_access_bytes resize(void* context, Count size) {
+static perimortem_option_access_bytes resize(void* context, Count size) {
   ListStorage* storage = context;
-  if (size > sizeof(storage->bytes) || (size && storage->remaining == 0)) {
-    return (perimortem_access_bytes){0};
+  if (size > sizeof(storage->bytes) || (size && storage->remaining == 0) ||
+      (size == 0 && storage->refuse_empty)) {
+    return (perimortem_option_access_bytes){0};
   }
 
   if (size) {
@@ -55,8 +57,8 @@ U32 perimortem_validation_directory_list(perimortem_filesystem_view_path path) {
   const perimortem_view_bytes parent = perimortem_filesystem_view_path_get_native(path);
   const U8 expected_name[] = {0xf0, 0x9f, 0x90, 0xa1, '.', 't', 'x', 't'};
 
-  const perimortem_view_bytes expected =
-      perimortem_view_bytes_create(expected_name, sizeof(expected_name));
+  const perimortem_view_bytes expected = {expected_name, sizeof(expected_name)};
+
   Count files = 0;
   Count directories = 0;
   perimortem_filesystem_entry entry = listing.value;
@@ -108,7 +110,8 @@ U32 perimortem_validation_directory_list(perimortem_filesystem_view_path path) {
 
   const U8 name[] = {'l', 'a', 't', 'e'};
 
-  const perimortem_view_bytes suffix = perimortem_view_bytes_create(name, sizeof(name));
+  const perimortem_view_bytes suffix = {name, sizeof(name)};
+
   const U8 appended = perimortem_filesystem_path_global_append(&addition, suffix);
   if (!appended) {
     perimortem_filesystem_path_global_destroy(&addition);
@@ -148,6 +151,15 @@ U32 perimortem_validation_directory_null(perimortem_filesystem_view_path path) {
   const U8 next_is_null = perimortem_filesystem_entry_is_null(next);
   if (!is_null || !next_is_null) {
     return 2;
+  }
+
+  storage.refuse_empty = 1;
+
+  const perimortem_filesystem_directory_result refused =
+      perimortem_filesystem_directory_list(path, output);
+  if (refused.kind != PERIMORTEM_FILESYSTEM_DIRECTORY_ERROR ||
+      refused.error != PERIMORTEM_FILESYSTEM_DIRECTORY_OUTPUT_STORAGE) {
+    return 3;
   }
 
   return 0;

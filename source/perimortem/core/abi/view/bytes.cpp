@@ -16,15 +16,16 @@ static constexpr auto from_abi(perimortem_view_bytes view) -> View::Bytes {
 }
 
 static constexpr auto to_abi(View::Bytes view) -> perimortem_view_bytes {
-  return perimortem_view_bytes(view.is_empty() ? nullptr : view.get_data(), view.get_size());
+  return perimortem_view_bytes(view.get_data(), view.get_size());
 }
 
-auto perimortem_view_bytes_create(const U8* data, Count size) -> perimortem_view_bytes {
+auto perimortem_view_bytes_create(const U8* data, Count size) -> perimortem_option_view_bytes {
   if (data == nullptr && size != 0) {
-    return perimortem_view_bytes(nullptr, 1);
+    return {};
   }
 
-  return to_abi(from_abi(perimortem_view_bytes(data, size)));
+  const auto view = from_abi(perimortem_view_bytes(data, size));
+  return perimortem_option_view_bytes(view.get_data(), view.get_size());
 }
 
 auto perimortem_view_bytes_get_data(perimortem_view_bytes view) -> const U8* {

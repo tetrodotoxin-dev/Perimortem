@@ -40,12 +40,12 @@ C_LINKAGE EXPORTED(PERIMORTEM)
 Count perimortem_filesystem_view_path_calculate_encode_size(perimortem_filesystem_view_path path);
 
 // Writes the longest matching anchor spelling with '/' separators and uses [root]:/ as a fallback.
-// Output excludes a terminator and must not overlap the Path. Insufficient space returns an empty
-// range and changes no bytes. Equal matches prefer temp, home, work, exec, then root. Matching
-// compares native bytes at component boundaries without querying the filesystem, so encoding
-// preserves spelling rather than resolving links or filename case.
+// Output excludes a terminator and must not overlap the Path. Insufficient space returns None and
+// changes no bytes. Equal matches prefer temp, home, work, exec, then root. Matching compares
+// native bytes at component boundaries without querying the filesystem, so encoding preserves
+// spelling rather than resolving links or filename case.
 C_LINKAGE EXPORTED(PERIMORTEM)
-perimortem_view_bytes perimortem_filesystem_view_path_encode(
+perimortem_option_view_bytes perimortem_filesystem_view_path_encode(
     perimortem_filesystem_view_path path,
     perimortem_access_bytes destination);
 

@@ -8,12 +8,12 @@
 
 // Supplies storage through two operations on the same container. Resize preserves the retained
 // prefix. Forgetful resize can discard it. A successful operation returns the requested extent.
-// Failure returns absent Access and leaves the container unchanged. A zero size must be supported.
-// A resize can move the allocation and invalidate earlier ranges.
+// Failure returns None and leaves the container unchanged. A successful zero size still has an
+// address. Resizing can move the allocation and invalidate earlier ranges.
 typedef struct perimortem_resizable_bytes {
   void* context;
-  perimortem_access_bytes (*resize)(void* context, Count size);
-  perimortem_access_bytes (*forgetful_resize)(void* context, Count size);
+  perimortem_option_access_bytes (*resize)(void* context, Count size);
+  perimortem_option_access_bytes (*forgetful_resize)(void* context, Count size);
 } perimortem_resizable_bytes;
 
 #endif

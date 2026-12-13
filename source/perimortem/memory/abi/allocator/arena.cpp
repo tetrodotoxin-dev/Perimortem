@@ -20,13 +20,14 @@ auto perimortem_arena_create() -> perimortem_arena* {
   return Data::cast<perimortem_arena>(arena);
 }
 
-auto perimortem_arena_allocate(perimortem_arena* arena, Count size) -> perimortem_access_bytes {
+auto perimortem_arena_allocate(perimortem_arena* arena, Count size)
+    -> perimortem_option_access_bytes {
   if (!arena) {
     return {};
   }
 
   auto storage = Data::cast<Allocator::Arena>(arena)->allocate(size);
-  return perimortem_access_bytes(storage.get_data(), storage.get_size());
+  return perimortem_option_access_bytes(storage.get_data(), storage.get_size());
 }
 
 auto perimortem_arena_reset(perimortem_arena* arena) -> void {

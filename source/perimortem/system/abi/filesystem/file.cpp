@@ -21,8 +21,8 @@ static auto has_path(perimortem_filesystem_view_path path) -> Bool {
 
 auto perimortem_filesystem_file_read(
     perimortem_filesystem_view_path path,
-    perimortem_resizable_bytes output) -> perimortem_view_bytes {
-  const auto failed = [] { return perimortem_view_bytes(nullptr, 1); };
+    perimortem_resizable_bytes output) -> perimortem_option_view_bytes {
+  const auto failed = [] { return perimortem_option_view_bytes(); };
 
   const Bool valid_path = has_path(path);
 
@@ -51,7 +51,7 @@ auto perimortem_filesystem_file_read(
   };
 
   const auto read = [](View::Bytes bytes) {
-    return perimortem_view_bytes(bytes.is_empty() ? nullptr : bytes.get_data(), bytes.get_size());
+    return perimortem_option_view_bytes(bytes.get_data(), bytes.get_size());
   };
 
   const Container::Resizable<Access::Bytes> storage(&output, resize, forgetful_resize);

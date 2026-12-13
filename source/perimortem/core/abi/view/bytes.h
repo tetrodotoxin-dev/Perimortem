@@ -4,20 +4,19 @@
 #ifndef PERIMORTEM_CORE_VIEW_BYTES_H
 #define PERIMORTEM_CORE_VIEW_BYTES_H
 
-#include "toolchain/toolchain.h"
+#include "perimortem/core/abi/storage/option.h"
 
-// A byte View reads a contiguous range without copying it. The empty View has a null pointer and
-// zero size. An optional View with a null pointer and nonzero size is absent. Operations on a View
-// require a present value. Relocating or releasing the storage invalidates every copy.
+// A byte View reads a contiguous range without copying it. Every View has an address, including the
+// empty View, which has zero size. Relocating or releasing storage invalidates its Views.
 typedef struct perimortem_view_bytes {
   const U8* data;
   Count size;
 } perimortem_view_bytes;
 
-// Creates a View of the supplied storage. A null pointer with nonzero size returns the absent
-// record with size one. A zero size returns the empty View.
+// Creates a View of the supplied storage. A zero size produces the empty View. A null pointer with
+// nonzero size returns None.
 C_LINKAGE EXPORTED(PERIMORTEM)
-perimortem_view_bytes perimortem_view_bytes_create(const U8* data, Count size);
+perimortem_option_view_bytes perimortem_view_bytes_create(const U8* data, Count size);
 
 C_LINKAGE EXPORTED(PERIMORTEM) const U8* perimortem_view_bytes_get_data(perimortem_view_bytes view);
 

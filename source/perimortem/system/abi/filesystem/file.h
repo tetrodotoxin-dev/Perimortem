@@ -8,10 +8,10 @@
 #include "perimortem/system/abi/filesystem/view/path.h"
 
 // Reads a seekable file into caller storage. The View stays valid until that storage changes. An
-// empty file returns {nullptr, 0}, and failure returns {nullptr, 1}. Keep the Path separate from
-// output. Transfer or closure failure clears output after resizing.
+// empty file returns a present empty View. Keep the Path separate from output. Failure returns
+// None. After a transfer or closure failure, File requests a zero size to clear the output.
 C_LINKAGE EXPORTED(PERIMORTEM)
-perimortem_view_bytes perimortem_filesystem_file_read(
+perimortem_option_view_bytes perimortem_filesystem_file_read(
     perimortem_filesystem_view_path path,
     perimortem_resizable_bytes output);
 

@@ -11,11 +11,11 @@ typedef struct ErrorStorage {
   Count requests;
 } ErrorStorage;
 
-static perimortem_access_bytes resize(void* context, Count size) {
+static perimortem_option_access_bytes resize(void* context, Count size) {
   ErrorStorage* storage = context;
   ++storage->requests;
   if (size > storage->capacity) {
-    return perimortem_access_bytes_create(nullptr, 0);
+    return (perimortem_option_access_bytes){0};
   }
 
   return perimortem_access_bytes_create(storage->bytes, size);

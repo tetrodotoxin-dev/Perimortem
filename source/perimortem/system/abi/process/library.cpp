@@ -22,13 +22,13 @@ static auto library_error(const Thread::Bytes& error, perimortem_resizable_bytes
   const auto message = error.get_view();
   const Count size = message.get_size();
   const auto storage = output.forgetful_resize(output.context, size);
-  if (storage.size != size || (size != 0 && !storage.data)) {
+  if (!storage.data || storage.size != size) {
     return result_type{.error = {}, .kind = PERIMORTEM_PROCESS_LIBRARY_OUTPUT_STORAGE};
   }
 
   Data::copy(storage.data, message.get_data(), size);
 
-  const auto copied = perimortem_view_bytes(size == 0 ? nullptr : storage.data, size);
+  const auto copied = perimortem_view_bytes(size == 0 ? message.get_data() : storage.data, size);
   return result_type{.error = copied, .kind = PERIMORTEM_PROCESS_LIBRARY_ERROR};
 }
 

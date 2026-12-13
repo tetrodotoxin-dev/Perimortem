@@ -76,8 +76,11 @@ static U32 test_root_fallback(void) {
     return __LINE__;
   }
 
-  const perimortem_view_bytes encoded = perimortem_filesystem_view_path_encode(path, destination);
-  const U8 matches = same(encoded, portable);
+  const perimortem_option_view_bytes result =
+      perimortem_filesystem_view_path_encode(path, destination);
+  const perimortem_view_bytes encoded = {result.data, result.size};
+
+  const U8 matches = result.data && same(encoded, portable);
   if (!matches) {
     return __LINE__;
   }
@@ -132,8 +135,9 @@ U32 perimortem_validation_path_c(perimortem_filesystem_view_path path) {
 
   const perimortem_access_bytes insufficient = {small, sizeof(small)};
 
-  const perimortem_view_bytes failed = perimortem_filesystem_view_path_encode(path, insufficient);
-  if (failed.data) {
+  const perimortem_option_view_bytes failed =
+      perimortem_filesystem_view_path_encode(path, insufficient);
+  if (failed.data || failed.size) {
     return __LINE__;
   }
 
@@ -153,8 +157,9 @@ U32 perimortem_validation_path_c(perimortem_filesystem_view_path path) {
 
   encoded[size] = 0xa5;
 
-  const perimortem_view_bytes portable = perimortem_filesystem_view_path_encode(path, output);
-  if (portable.size != size || encoded[size] != 0xa5) {
+  const perimortem_option_view_bytes portable =
+      perimortem_filesystem_view_path_encode(path, output);
+  if (!portable.data || portable.size != size || encoded[size] != 0xa5) {
     return __LINE__;
   }
 
@@ -180,7 +185,9 @@ U32 perimortem_validation_path_c(perimortem_filesystem_view_path path) {
 
 #endif
 
-  return test_path_static(portable, path.native);
+  const perimortem_view_bytes source = {portable.data, portable.size};
+
+  return test_path_static(source, path.native);
 }
 
 #define CHECK_PATH(record, decode_invalid, decode_valid, copy_path, check_allocator) \

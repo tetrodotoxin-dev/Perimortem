@@ -55,10 +55,10 @@ Count perimortem_process_args_query_count(
     const perimortem_process_args* args,
     perimortem_view_bytes name);
 
-// Indexes values in the order they appeared. A missing name or index returns {nullptr, 1}. A
-// supplied empty option value returns {nullptr, 0}.
+// Indexes values in the order they appeared. A missing name or index returns None. A supplied empty
+// option value returns a present empty View.
 C_LINKAGE EXPORTED(PERIMORTEM)
-perimortem_view_bytes perimortem_process_args_query(
+perimortem_option_view_bytes perimortem_process_args_query(
     const perimortem_process_args* args,
     perimortem_view_bytes name,
     Count index);
@@ -66,9 +66,9 @@ perimortem_view_bytes perimortem_process_args_query(
 C_LINKAGE EXPORTED(PERIMORTEM)
 Count perimortem_process_args_get_positional_count(const perimortem_process_args* args);
 
-// Positionals are nonempty. An index beyond the last value returns the empty View.
+// Returns the positional value at the given index. An index beyond the last value returns None.
 C_LINKAGE EXPORTED(PERIMORTEM)
-perimortem_view_bytes perimortem_process_args_get_positional(
+perimortem_option_view_bytes perimortem_process_args_get_positional(
     const perimortem_process_args* args,
     Count index);
 

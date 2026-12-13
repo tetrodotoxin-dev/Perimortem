@@ -6,19 +6,16 @@
 
 #include "perimortem/core/abi/view/bytes.h"
 
-// A byte Access gives writable access to a contiguous range. An empty Access keeps a nonnull
-// address and has zero size. A null pointer represents an absent optional Access at any size.
-// Operations on an Access require a present value. Relocating or releasing the storage invalidates
-// every copy.
+// A byte Access gives writable access to a contiguous range. Every Access has a storage address,
+// including an empty range. Relocating or releasing the storage invalidates every copy.
 typedef struct perimortem_access_bytes {
   U8* data;
   Count size;
 } perimortem_access_bytes;
 
-// Creates an Access to the supplied storage. A null pointer returns an absent Access with zero
-// size.
+// Creates an Access to the supplied storage. A null pointer returns None.
 C_LINKAGE EXPORTED(PERIMORTEM)
-perimortem_access_bytes perimortem_access_bytes_create(U8* data, Count size);
+perimortem_option_access_bytes perimortem_access_bytes_create(U8* data, Count size);
 
 C_LINKAGE EXPORTED(PERIMORTEM)
 U8* perimortem_access_bytes_get_data(perimortem_access_bytes access);

@@ -31,7 +31,7 @@ static auto from_abi(perimortem_process_args_rule rule) -> Process::Args::Rule {
 }
 
 static auto to_abi(View::Bytes bytes) -> perimortem_view_bytes {
-  return perimortem_view_bytes(bytes.is_empty() ? nullptr : bytes.get_data(), bytes.get_size());
+  return perimortem_view_bytes(bytes.get_data(), bytes.get_size());
 }
 
 auto perimortem_process_args_create(
@@ -103,13 +103,14 @@ auto perimortem_process_args_query_count(
 auto perimortem_process_args_query(
     const perimortem_process_args* args,
     perimortem_view_bytes name,
-    Count index) -> perimortem_view_bytes {
+    Count index) -> perimortem_option_view_bytes {
   const auto values = values_for(args, name);
   if (index >= values.get_size()) {
-    return perimortem_view_bytes(nullptr, 1);
+    return {};
   }
 
-  return to_abi(values[index]);
+  const auto value = values[index];
+  return perimortem_option_view_bytes(value.get_data(), value.get_size());
 }
 
 auto perimortem_process_args_get_positional_count(const perimortem_process_args* args) -> Count {
@@ -117,19 +118,23 @@ auto perimortem_process_args_get_positional_count(const perimortem_process_args*
 }
 
 auto perimortem_process_args_get_positional(const perimortem_process_args* args, Count index)
-    -> perimortem_view_bytes {
+    -> perimortem_option_view_bytes {
   if (!args) {
     return {};
   }
 
-  const auto missing = [] { return perimortem_view_bytes(); };
+  const auto present = [](View::Bytes value) {
+    return perimortem_option_view_bytes(value.get_data(), value.get_size());
+  };
 
-  return Data::cast<Process::Args>(args)->get_positional(index).visit(to_abi, missing);
+  const auto missing = [] { return perimortem_option_view_bytes(); };
+
+  return Data::cast<Process::Args>(args)->get_positional(index).visit(present, missing);
 }
 
 auto perimortem_process_args_get_help(const perimortem_process_args* args)
     -> perimortem_view_bytes {
-  return args ? to_abi(Data::cast<Process::Args>(args)->get_help()) : perimortem_view_bytes();
+  return to_abi(args ? Data::cast<Process::Args>(args)->get_help() : View::Bytes());
 }
 
 auto perimortem_process_args_destroy(perimortem_process_args* args) -> void {

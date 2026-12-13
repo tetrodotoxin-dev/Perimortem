@@ -9,12 +9,13 @@ typedef struct file_buffer {
   U8 bytes[64];
   Count capacity;
   Count size;
+  U8 refuse_empty;
 } file_buffer;
 
-static perimortem_access_bytes resize_file_buffer(void* context, Count size) {
+static perimortem_option_access_bytes resize_file_buffer(void* context, Count size) {
   file_buffer* buffer = context;
-  if (size > buffer->capacity) {
-    return perimortem_access_bytes_create(nullptr, 0);
+  if (size > buffer->capacity || (size == 0 && buffer->refuse_empty)) {
+    return (perimortem_option_access_bytes){0};
   }
 
   buffer->size = size;
@@ -29,29 +30,32 @@ U32 perimortem_validation_file_io(
     return 1;
   }
 
-  const perimortem_view_bytes absent = {nullptr, 1};
+  const perimortem_view_bytes invalid = {nullptr, 1};
 
-  if (perimortem_filesystem_file_write(absent, source)) {
+  if (perimortem_filesystem_file_write(invalid, source)) {
     return 2;
   }
 
-  const perimortem_view_bytes empty = {nullptr, 0};
+  const U8 empty_byte = 0;
+  const perimortem_view_bytes empty = {&empty_byte, 0};
 
   file_buffer buffer = {.capacity = sizeof(buffer.bytes)};
 
   const perimortem_resizable_bytes output = {
     .context = &buffer, .resize = resize_file_buffer, .forgetful_resize = resize_file_buffer};
 
-  const perimortem_view_bytes first = perimortem_filesystem_file_read(source, output);
-  const U8 equal = perimortem_view_bytes_equal(first, contents);
+  const perimortem_option_view_bytes first = perimortem_filesystem_file_read(source, output);
+  const perimortem_view_bytes received = {first.data, first.size};
+
+  const U8 equal = first.data && perimortem_view_bytes_equal(received, contents);
   if (!equal || first.data != buffer.bytes || buffer.size != contents.size) {
     return 3;
   }
 
   buffer.capacity = 0;
 
-  const perimortem_view_bytes refused = perimortem_filesystem_file_read(source, output);
-  if (refused.data || refused.size != 1 || buffer.size != contents.size) {
+  const perimortem_option_view_bytes refused = perimortem_filesystem_file_read(source, output);
+  if (refused.data || refused.size || buffer.size != contents.size) {
     return 4;
   }
 
@@ -63,8 +67,18 @@ U32 perimortem_validation_file_io(
     return 6;
   }
 
-  const perimortem_view_bytes cleared = perimortem_filesystem_file_read(source, output);
-  if (cleared.data || cleared.size != 0 || buffer.size != 0) {
+  buffer.refuse_empty = 1;
+
+  const perimortem_option_view_bytes refused_empty =
+      perimortem_filesystem_file_read(source, output);
+  if (refused_empty.data || refused_empty.size || buffer.size != contents.size) {
+    return 11;
+  }
+
+  buffer.refuse_empty = 0;
+
+  const perimortem_option_view_bytes cleared = perimortem_filesystem_file_read(source, output);
+  if (!cleared.data || cleared.size != 0 || buffer.size != 0) {
     return 7;
   }
 
@@ -72,8 +86,8 @@ U32 perimortem_validation_file_io(
     return 8;
   }
 
-  const perimortem_view_bytes missing = perimortem_filesystem_file_read(source, output);
-  if (missing.data || missing.size != 1) {
+  const perimortem_option_view_bytes missing = perimortem_filesystem_file_read(source, output);
+  if (missing.data || missing.size != 0) {
     return 9;
   }
 

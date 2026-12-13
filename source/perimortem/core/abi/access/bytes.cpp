@@ -15,8 +15,12 @@ static constexpr auto to_abi(Access::Bytes access) -> perimortem_access_bytes {
   return perimortem_access_bytes(access.get_data(), access.get_size());
 }
 
-auto perimortem_access_bytes_create(U8* data, Count size) -> perimortem_access_bytes {
-  return perimortem_access_bytes(data, data ? size : 0);
+auto perimortem_access_bytes_create(U8* data, Count size) -> perimortem_option_access_bytes {
+  if (!data) {
+    return {};
+  }
+
+  return perimortem_option_access_bytes(data, size);
 }
 
 auto perimortem_access_bytes_get_data(perimortem_access_bytes access) -> U8* {
@@ -46,5 +50,5 @@ auto perimortem_access_bytes_slice(perimortem_access_bytes access, Count start, 
 
 auto perimortem_access_bytes_get_view(perimortem_access_bytes access) -> perimortem_view_bytes {
   const auto view = from_abi(access).get_view();
-  return perimortem_view_bytes(view.is_empty() ? nullptr : view.get_data(), view.get_size());
+  return perimortem_view_bytes(view.get_data(), view.get_size());
 }

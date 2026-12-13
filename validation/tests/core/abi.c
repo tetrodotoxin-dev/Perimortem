@@ -21,12 +21,17 @@ C_LINKAGE perimortem_uuid perimortem_test_uuid(U64 high, U64 low) {
 static U32 test_byte_exports(void) {
   U8 bytes[] = {4, 0, 7};
 
-  const perimortem_view_bytes view = perimortem_view_bytes_create(bytes, sizeof(bytes));
-  const perimortem_view_bytes empty_view = perimortem_view_bytes_create(0, 0);
-  const perimortem_view_bytes absent_view = perimortem_view_bytes_create(0, sizeof(bytes));
-  if (empty_view.data || empty_view.size || absent_view.data || !absent_view.size) {
+  const perimortem_view_bytes view = {bytes, sizeof(bytes)};
+
+  const perimortem_option_view_bytes created = perimortem_view_bytes_create(bytes, sizeof(bytes));
+  const perimortem_option_view_bytes empty = perimortem_view_bytes_create(0, 0);
+  const perimortem_option_view_bytes absent = perimortem_view_bytes_create(0, sizeof(bytes));
+  if (created.data != bytes || created.size != sizeof(bytes) || !empty.data || empty.size ||
+      absent.data || absent.size) {
     return __LINE__;
   }
+
+  const perimortem_view_bytes empty_view = {empty.data, empty.size};
 
   const U8 view_is_empty = perimortem_view_bytes_is_empty(empty_view);
   const U8 outside = perimortem_view_bytes_get(view, sizeof(bytes));
@@ -43,15 +48,26 @@ static U32 test_byte_exports(void) {
   const perimortem_view_bytes empty_slice = perimortem_view_bytes_slice(view, sizeof(bytes), 1);
   const U8 equal = perimortem_view_bytes_equal(suffix, expected);
   const U8 different = perimortem_view_bytes_not_equal(view, suffix);
-  if (!equal || !different || empty_slice.data || empty_slice.size) {
+  if (!equal || !different || !empty_slice.data || empty_slice.size) {
     return __LINE__;
   }
 
-  const perimortem_access_bytes access = perimortem_access_bytes_create(bytes, sizeof(bytes));
-  const perimortem_access_bytes empty_access = perimortem_access_bytes_create(bytes, 0);
-  const perimortem_access_bytes absent_access = perimortem_access_bytes_create(0, sizeof(bytes));
+  const perimortem_option_access_bytes created_access =
+      perimortem_access_bytes_create(bytes, sizeof(bytes));
+  const perimortem_option_access_bytes created_empty = perimortem_access_bytes_create(bytes, 0);
+  const perimortem_option_access_bytes absent_access = perimortem_access_bytes_create(0, 0);
+  if (created_access.data != bytes || created_access.size != sizeof(bytes) ||
+      created_empty.data != bytes || created_empty.size || absent_access.data ||
+      absent_access.size) {
+    return __LINE__;
+  }
+
+  const perimortem_access_bytes access = {created_access.data, created_access.size};
+
+  const perimortem_access_bytes empty_access = {created_empty.data, created_empty.size};
+
   const U8 access_is_empty = perimortem_access_bytes_is_empty(empty_access);
-  if (!access_is_empty || empty_access.data != bytes || empty_access.size || absent_access.data) {
+  if (!access_is_empty) {
     return __LINE__;
   }
 
@@ -171,13 +187,15 @@ static void capture_log(
   const U8 expected_message[] = "message";
   const U8 expected_file[] = "file";
   const U8 expected_function[] = "function";
-  const U8 message_matches = perimortem_view_bytes_equal(
-      message, perimortem_view_bytes_create(expected_message, sizeof(expected_message) - 1));
-  const U8 file_matches = perimortem_view_bytes_equal(
-      location.file, perimortem_view_bytes_create(expected_file, sizeof(expected_file) - 1));
-  const U8 function_matches = perimortem_view_bytes_equal(
-      location.function,
-      perimortem_view_bytes_create(expected_function, sizeof(expected_function) - 1));
+  const perimortem_view_bytes text = {expected_message, sizeof(expected_message) - 1};
+
+  const perimortem_view_bytes file = {expected_file, sizeof(expected_file) - 1};
+
+  const perimortem_view_bytes function = {expected_function, sizeof(expected_function) - 1};
+
+  const U8 message_matches = perimortem_view_bytes_equal(message, text);
+  const U8 file_matches = perimortem_view_bytes_equal(location.file, file);
+  const U8 function_matches = perimortem_view_bytes_equal(location.function, function);
   if (level == PERIMORTEM_LOG_ERROR && message_matches && file_matches && function_matches &&
       location.line == 42 && location.column == 7) {
     ++*matches;
