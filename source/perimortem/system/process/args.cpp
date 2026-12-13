@@ -15,10 +15,11 @@
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/diagnostics/message.hpp"
 #include "perimortem/core/math/scalar.hpp"
+#include "perimortem/core/reader/textual.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/storage/pair.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
-#include "perimortem/memory/managed/bytes.hpp"
+#include "perimortem/memory/thread/vector.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -48,44 +49,79 @@ static auto process_name(Access::Bytes path) -> View::Bytes {
 
 #endif
 
-// Splits one command line argument into the option name and authored value. Positional arguments
-// use an empty name. Leading dashes introduce an option. Text after the first equals sign becomes
-// its value, while an option without an equals sign receives `true`.
-static auto parse_argument(View::Bytes argument) -> Storage::Pair<View::Bytes, View::Bytes> {
-  if (argument.is_empty()) {
-    return {View::Bytes(), argument};
-  }
-
-  if (argument[0] != '-') {
-    return {View::Bytes(), argument};
-  }
-
-  const View::Bytes authored = argument;
-  while (!argument.is_empty() && argument[0] == '-') {
-    argument = argument.slice(1);
-  }
-
-  if (argument.is_empty()) {
-    return {authored, "true"_view};
-  }
-
-  if (argument[0] == '=') {
-    return {authored, "true"_view};
-  }
-
-  Count equals = Algorithm::Search::match(argument, "="_view);
+static auto parse_option(View::Bytes argument) -> Storage::Pair<View::Bytes, View::Bytes> {
+  const Count prefix = argument[1] == '-' ? 2 : 1;
+  const auto option = argument.slice(prefix);
+  const Count equals = Algorithm::Search::match(option, "="_view);
   if (equals == Count(-1)) {
-    return {argument, "true"_view};
+    return {option, "true"_view};
   }
 
-  return {argument.slice(0, equals), argument.slice(equals + 1)};
+  return {option.slice(0, equals), option.slice(equals + 1)};
+}
+
+static auto valid_name(View::Bytes name) -> Bool {
+  if (name.is_empty() || name[0] == '-') {
+    return False;
+  }
+
+  for (Count index = 0; index < name.get_size(); ++index) {
+    const U8 byte = name[index];
+    if (byte <= ' ' || byte == '=') {
+      return False;
+    }
+  }
+
+  return True;
+}
+
+static auto valid_rule(Process::Args::Rule rule) -> Bool {
+  return rule.extra >= -1 && U8(rule.type) <= U8(Process::Args::Type::Real);
+}
+
+static auto permits_count(Process::Args::Rule rule, Count count) -> Bool {
+  if (count < rule.required) {
+    return False;
+  }
+
+  return rule.extra == -1 || count - rule.required <= Count(rule.extra);
+}
+
+static auto valid_value(Process::Args::Type type, View::Bytes value) -> Bool {
+  Reader::Textual reader(value);
+  switch (type) {
+  case Process::Args::Type::Text:
+    return True;
+  case Process::Args::Type::Flag:
+    reader.read_flag();
+    break;
+  case Process::Args::Type::Unsigned:
+    reader.read_unsigned();
+    break;
+  case Process::Args::Type::Signed:
+    reader.read_signed();
+    break;
+  case Process::Args::Type::Real:
+    reader.read_r64();
+    break;
+  default:
+    return False;
+  }
+
+  return reader.is_valid() && reader.get_location() == value.get_size();
+}
+
+static auto log_argument_error(View::Bytes message, View::Bytes argument) -> void {
+  const auto describe = [&](Diagnostics::Message& output) { output << message << ' ' << argument; };
+
+  Diagnostics::Message::write<256>(Diagnostics::Log::Level::Error, describe);
 }
 
 static constexpr auto help_label_size(View::Bytes key) -> Count {
   return key.is_empty() ? "<value>"_view.get_size() : key.get_size() + 1;
 }
 
-static auto append_help_label(Managed::Bytes& output, View::Bytes key) -> void {
+static auto append_help_label(Global::Bytes& output, View::Bytes key) -> void {
   output.concat("  "_view);
   if (key.is_empty()) {
     output.concat("<value>"_view);
@@ -96,111 +132,233 @@ static auto append_help_label(Managed::Bytes& output, View::Bytes key) -> void {
   output.concat(key);
 }
 
-static auto format_help(
-    Allocator::Arena& arena,
-    View::Bytes summary,
-    const Managed::Map<View::Bytes, View::Bytes>& config,
-    View::Bytes command) -> View::Bytes {
-  Count label_width = "-help"_view.get_size();
-  const auto measure_label = [&label_width](const auto& key, const auto&) {
-    if (key == "help"_view) {
-      return;
-    }
+static auto append_help_option(
+    Global::Bytes& output,
+    const Process::Args::Option& option,
+    Count width) -> void {
+  append_help_label(output, option.name);
+  output.append(U8(' '), width - help_label_size(option.name));
+  output.concat(option.description);
+  output.append('\n');
+}
 
-    label_width = Math::Scalar::max(label_width, help_label_size(key));
-  };
+static auto render_help(
+    Global::Bytes& output,
+    View::Bytes invocation,
+    Process::Args::Configuration config) -> void {
+  const auto rule = config.positional;
+  const Bool show_positional = rule.required != 0 || rule.extra != 0;
+  Count width = show_positional ? help_label_size({}) : 0;
+  for (Count index = 0; index < config.options.get_size(); ++index) {
+    width = Math::Scalar::max(width, help_label_size(config.options[index].name));
+  }
 
-  config.visit(measure_label);
-
-  label_width += 2;
-
-  Managed::Bytes output(arena);
+  width += 2;
 
   output.concat("usage: "_view);
-  output.concat(command);
+  if (!invocation.is_empty()) {
+    output.concat(basename(invocation));
+  } else {
+
+#ifdef TOOLCHAIN_LINUX
+
+    Storage::Bytes<512> path;
+    output.concat(process_name(path.get_access()));
+
+#else
+
+    output.concat("process"_view);
+
+#endif
+  }
+
   output.concat(" [arguments]\n\n"_view);
-  if (!summary.is_empty()) {
-    output.concat(summary);
+  if (!config.summary.is_empty()) {
+    output.concat(config.summary);
     output.concat("\n\n"_view);
   }
 
   output.concat("arguments:\n"_view);
+  if (show_positional) {
+    const Process::Args::Option positional({}, config.positional_description, rule);
+    append_help_option(output, positional, width);
+  }
 
-  const auto append_config = [&output, label_width](
-                                 const View::Bytes& key, const View::Bytes& value) {
-    if (key == "help"_view) {
-      return;
+  for (Count index = 0; index < config.options.get_size(); ++index) {
+    append_help_option(output, config.options[index], width);
+  }
+}
+
+static auto store_text(Global::Bytes& storage, View::Bytes source) -> View::Bytes {
+  const Count offset = storage.get_size();
+  storage.concat(source);
+  return storage.get_view().slice(offset, source.get_size());
+}
+
+static auto find_option(View::Vector<Process::Args::Option> options, View::Bytes name) -> Count {
+  for (Count index = 0; index < options.get_size(); ++index) {
+    if (options[index].name == name) {
+      return index;
+    }
+  }
+
+  return Count(-1);
+}
+
+auto Process::Args::parse(View::Vector<View::Bytes> arguments, Configuration configuration)
+    -> Args {
+  return Args(arguments, configuration);
+}
+
+Process::Args::Args(View::Vector<View::Bytes> arguments, Configuration configuration) {
+  Thread::Vector<Option> options;
+  auto& positional_rule = configuration.positional;
+  if (!valid_rule(positional_rule)) {
+    log_argument_error("invalid positional configuration"_view, "<value>"_view);
+    valid = False;
+    positional_rule = Rule();
+  }
+
+  for (Count index = 0; index < configuration.options.get_size(); ++index) {
+    const auto option = configuration.options[index];
+    if (option.name == "help"_view) {
+      continue;
     }
 
-    append_help_label(output, key);
-    output.append(U8(' '), label_width - help_label_size(key));
-    output.concat(value);
-    output.append('\n');
+    const Bool named = valid_name(option.name);
+    const Bool supported = valid_rule(option.rule);
+    const Bool unique = find_option(options, option.name) == Count(-1);
+    if (!named || !supported || !unique) {
+      log_argument_error("invalid option configuration"_view, option.name);
+      valid = False;
+      continue;
+    }
+
+    options.insert(option);
+  }
+
+  options.insert(Option("help"_view, "Show this help."_view, Rule(Type::Flag, 0, -1)));
+  groups.ensure_capacity(options.get_size());
+  for (Count index = 0; index < options.get_size(); ++index) {
+    groups.insert(Group(options.get_view()[index].name, Global::Vector<View::Bytes>()));
+  }
+
+  const auto configured = options.get_view();
+  auto* named_groups = groups.get_access().get_data();
+  const Bool signed_positional =
+      positional_rule.type == Type::Signed || positional_rule.type == Type::Real;
+  const Bool accepts_positional = positional_rule.required != 0 || positional_rule.extra != 0;
+  for (Count index = 1; index < arguments.get_size(); ++index) {
+    const auto argument = arguments[index];
+    View::Bytes value = argument;
+    auto* values = &positional;
+    Type type = positional_rule.type;
+    if (argument[0] == '-') {
+      const auto option = parse_option(argument);
+      const Count selected = find_option(configured, option.key);
+      if (selected != Count(-1)) {
+        value = option.value;
+        values = &named_groups[selected].values;
+        type = configured[selected].rule.type;
+      } else if (!signed_positional || argument[1] < '0' || argument[1] > '9') {
+        values = nullptr;
+      }
+    }
+
+    const Bool positional_value = values == &positional;
+    if (!values || (positional_value && !accepts_positional)) {
+      log_argument_error("unrecognized arg"_view, argument);
+      valid = False;
+      continue;
+    }
+
+    const Bool supported = valid_value(type, value);
+    if (!supported || (positional_value && value.is_empty())) {
+      log_argument_error("invalid arg value"_view, argument);
+      valid = False;
+      continue;
+    }
+
+    values->insert(value);
+  }
+
+  if (!permits_count(positional_rule, positional.get_size())) {
+    log_argument_error("invalid occurrence count for"_view, "<value>"_view);
+    valid = False;
+  }
+
+  for (Count index = 0; index < configured.get_size(); ++index) {
+    if (!permits_count(configured[index].rule, named_groups[index].values.get_size())) {
+      log_argument_error("invalid occurrence count for"_view, named_groups[index].name);
+      valid = False;
+    }
+  }
+
+  Count byte_count = 0;
+  const auto measure = [&](View::Bytes value) {
+    if (value.get_size() > Count(CppSize(-1)) - byte_count) [[unlikely]] {
+      Diagnostics::Log::fatal("Args text exceeds the platform address range."_view);
+    }
+
+    byte_count += value.get_size();
   };
 
-  config.visit(append_config);
-
-  output.concat("  -help"_view);
-  output.append(U8(' '), label_width - "-help"_view.get_size());
-  output.concat("Show this help.\n"_view);
-  return output;
-}
-
-auto Process::Args::parse(
-    Allocator::Arena& arena,
-    const Managed::Map<View::Bytes, View::Bytes>& config,
-    View::Vector<View::Bytes> arguments) -> Values {
-  Values values(arena);
-  const auto* argument_data = arguments.get_data();
-  for (Count i = 1; i < arguments.get_size(); i++) {
-    View::Bytes authored_argument = arena.copy(argument_data[i]);
-    auto argument = parse_argument(authored_argument);
-    const Bool help = argument.key == "help"_view;
-    const Bool configured = help || config.contains(argument.key);
-    if (!configured) [[unlikely]] {
-      const auto describe = [&](Diagnostics::Message& message) {
-        message << "unrecognized arg"_view << ' ' << authored_argument;
-      };
-
-      Diagnostics::Message::write<256>(Diagnostics::Log::Level::Error, describe);
-      return Values(arena);
+  const auto measure_values = [&](View::Vector<View::Bytes> values) {
+    for (Count index = 0; index < values.get_size(); ++index) {
+      measure(values[index]);
     }
+  };
 
-    const auto append_value = [&argument](Managed::Vector<View::Bytes>& grouped_values) {
-      grouped_values.insert(argument.value);
-    };
-
-    const auto create_values = [&] {
-      Managed::Vector<View::Bytes> grouped_values(arena);
-      grouped_values.insert(argument.value);
-      values.insert(argument.key, Data::take(grouped_values));
-    };
-
-    values.find(argument.key).visit(append_value, create_values);
+  measure_values(positional);
+  for (Count index = 0; index < groups.get_size(); ++index) {
+    measure(named_groups[index].name);
+    measure_values(named_groups[index].values);
   }
 
-  return values;
+  // Reserve the complete text block before writing any Views into it.
+  text.ensure_capacity(byte_count);
+
+  const auto store_values = [&](Global::Vector<View::Bytes>& values) {
+    auto* entries = values.get_access().get_data();
+    for (Count index = 0; index < values.get_size(); ++index) {
+      entries[index] = store_text(text, entries[index]);
+    }
+  };
+
+  store_values(positional);
+  for (Count index = 0; index < groups.get_size(); ++index) {
+    auto& group = named_groups[index];
+    group.name = store_text(text, group.name);
+    store_values(group.values);
+  }
+
+  configuration.options = configured;
+  render_help(help, arguments[0], configuration);
 }
 
-auto Process::Args::log_help(
-    Allocator::Arena& arena,
-    View::Bytes summary,
-    const Managed::Map<View::Bytes, View::Bytes>& config,
-    View::Vector<View::Bytes> arguments) -> void {
-  const auto first_argument = arguments.is_empty() ? View::Bytes() : arguments.get_data()[0];
-  if (!first_argument.is_empty()) {
-    Diagnostics::Log::info(format_help(arena, summary, config, basename(first_argument)));
-    return;
+auto Process::Args::operator[](View::Bytes name) const -> View::Vector<View::Bytes> {
+  const auto* named_groups = groups.get_view().get_data();
+  for (Count index = 0; index < groups.get_size(); ++index) {
+    if (named_groups[index].name == name) {
+      return named_groups[index].values.get_view();
+    }
   }
 
-  View::Bytes command = "process"_view;
+  return {};
+}
 
-#ifdef TOOLCHAIN_LINUX
+auto Process::Args::get_positional_count() const -> Count {
+  return positional.get_size();
+}
 
-  Storage::Bytes<512> path;
-  command = process_name(path.get_access());
+auto Process::Args::get_positional(Count index) const -> Storage::Option<View::Bytes> {
+  if (index >= get_positional_count()) {
+    return {};
+  }
 
-#endif
+  return positional.get_view()[index];
+}
 
-  Diagnostics::Log::info(format_help(arena, summary, config, command));
+auto Process::Args::get_help() const -> View::Bytes {
+  return help.get_view();
 }
