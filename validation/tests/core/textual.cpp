@@ -347,6 +347,16 @@ VALIDATION_TEST(CoreTextual, fractional_digits) {
   }
 }
 
+VALIDATION_TEST(CoreTextual, negative_fraction) {
+  Storage::Bytes<16> buffer;
+  Writer::Textual writer(buffer.get_access());
+
+  writer << R64(-0.5) << ':' << R32(-0.125);
+
+  EXPECT(writer.is_valid());
+  EXPECT_TEXT(View::Bytes(writer), "-0.5:-0.125"_view);
+}
+
 VALIDATION_TEST(CoreTextual, multiple_writers) {
   Storage::Bytes<34> buffer;
   for (Count index = 0; index < buffer.get_size(); index++) {

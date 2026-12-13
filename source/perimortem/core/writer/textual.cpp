@@ -255,9 +255,16 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
   }
 
   constexpr auto max_length = 32;
-  S64 decimal_portion = S64(real);
-  auto length = decimal_length<S64, U64>(decimal_portion);
-  valid_state &= write_decimal<S64, U64>(source, cursor, decimal_portion, length);
+  const S64 decimal_portion = S64(real);
+  const Count start = cursor;
+
+  // Truncating to an integer loses the sign of a real between -1 and 0.
+  if (decimal_portion == 0 && real < 0) {
+    valid_state = write_text(source, cursor, "-0"_view);
+  } else {
+    const Count integer_length = decimal_length<S64, U64>(decimal_portion);
+    valid_state = write_decimal<S64, U64>(source, cursor, decimal_portion, integer_length);
+  }
 
   valid_state &= cursor < source.get_size();
   if (!valid_state) {
@@ -267,7 +274,8 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
   // Keep the radix point for integral inputs so real output remains distinct from integer output.
   auto data = source.get_data();
   data[cursor++] = '.';
-  length += 1;
+
+  Count length = cursor - start;
 
   auto fract = real - decimal_portion;
 
