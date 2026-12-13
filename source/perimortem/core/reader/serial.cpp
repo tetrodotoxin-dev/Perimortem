@@ -74,33 +74,30 @@ enum class ReadFailure : U8 {
 }
 
 auto Reader::Serial::read() -> Value {
-  if (!has_content()) [[unlikely]] {
+  const Count source_size = source.get_size();
+  if (cursor >= source_size) [[unlikely]] {
     return fail_read(*this, ReadFailure::MissingType, cursor);
   }
 
   const Count field_start = cursor;
-  auto data = source.get_data();
-  auto byte_flag = data[cursor++];
-  U8 encoded_size = byte_flag & 0xF;
-  if (cursor + encoded_size > source.get_size()) [[unlikely]] {
+  const auto* data = source.get_data();
+  const U8 byte_flag = data[cursor++];
+  const U8 encoded_size = byte_flag & 0xF;
+  if (encoded_size > source_size - cursor) [[unlikely]] {
     return fail_read(*this, ReadFailure::TruncatedValue, cursor, encoded_size);
   }
 
   U64 magnitude;
   switch (encoded_size) {
   case 1:
-    magnitude = source[cursor];
+    magnitude = data[cursor];
     break;
-  case 2: {
+  case 2:
     magnitude = Data::read<stream_endian, U16>(data + cursor);
     break;
-  }
-
-  case 4: {
+  case 4:
     magnitude = Data::read<stream_endian, U32>(data + cursor);
     break;
-  }
-
   case 8:
     magnitude = Data::read<stream_endian, U64>(data + cursor);
     break;
@@ -124,8 +121,7 @@ auto Reader::Serial::read() -> Value {
     signed_bits = U64(0) - magnitude;
   }
 
-  S64 value;
-  Data::copy(Data::cast<U8>(&value), signed_bits);
+  const S64 value = Data::bit_cast<S64>(signed_bits);
 
   if (!(byte_flag & blob_flag)) {
     return Value(value);
@@ -136,8 +132,7 @@ auto Reader::Serial::read() -> Value {
   }
 
   const Count blob_size = Count(value);
-  const Count source_size = source.get_size();
-  if (cursor > source_size || blob_size > source_size - cursor) [[unlikely]] {
+  if (blob_size > source_size - cursor) [[unlikely]] {
     return fail_read(*this, ReadFailure::TruncatedBlob, cursor, U64(value));
   }
 

@@ -14,7 +14,7 @@ constexpr auto stream_endian = Data::ByteOrder::Little;
 constexpr auto negate_flag = 0x10;
 constexpr auto blob_flag = 0x20;
 
-constexpr auto encoding_size(U64 magnitude) -> Count {
+static constexpr auto encoding_size(U64 magnitude) -> Count {
   if (magnitude <= U8(-1)) {
     return 1;
   }
@@ -30,72 +30,61 @@ constexpr auto encoding_size(U64 magnitude) -> Count {
   return 8;
 }
 
-constexpr auto write_value(Access::Bytes target, Count& cursor, S64 value, U8 flags) -> Bool {
-  // Serial stores negative values as a magnitude plus a sign flag so their payload width matches
-  // positive values.
-  if (value < 0) {
-    flags |= negate_flag;
+// Both field types store a magnitude immediately after the type byte. Callers reserve the entire
+// field before writing its header so a short destination leaves the stream intact.
+static auto write_header(U8* data, U64 magnitude, Count payload_size, U8 flags) -> void {
+  data[0] = U8(payload_size | flags);
+  data++;
+  switch (payload_size) {
+  case 1:
+    data[0] = U8(magnitude);
+    break;
+  case 2:
+    Data::copy(data, Data::ensure_endian<native_endian, stream_endian>(U16(magnitude)));
+    break;
+  case 4:
+    Data::copy(data, Data::ensure_endian<native_endian, stream_endian>(U32(magnitude)));
+    break;
+  case 8:
+    Data::copy(data, Data::ensure_endian<native_endian, stream_endian>(magnitude));
+    break;
   }
+}
 
-  U64 magnitude = Math::Scalar::magnitude<U64>(value);
-
-  // The low type nibble records payload width. Select the narrowest width that preserves the
-  // magnitude so small values and blob lengths do not carry unused leading bytes.
+static auto write_value(Access::Bytes target, Count& cursor, S64 value) -> Bool {
+  const U64 magnitude = Math::Scalar::magnitude<U64>(value);
   const Count payload_size = encoding_size(magnitude);
-
-  constexpr Count type_size = 1;
+  const Count header_size = 1 + payload_size;
   const Count target_size = target.get_size();
-  if (cursor > target_size || payload_size > target_size - cursor ||
-      type_size > target_size - cursor - payload_size) [[unlikely]] {
+  if (cursor > target_size || header_size > target_size - cursor) [[unlikely]] {
     return False;
   }
 
-  auto data = target.get_data();
-  data[cursor++] = U8(payload_size | flags);
-  switch (payload_size) {
-  case 1:
-    data[cursor] = U8(magnitude);
-    break;
-  case 2:
-    Data::copy(
-        data + cursor, Data::ensure_endian<native_endian, stream_endian, U16>(U16(magnitude)));
-    break;
-  case 4:
-    Data::copy(
-        data + cursor, Data::ensure_endian<native_endian, stream_endian, U32>(U32(magnitude)));
-    break;
-  case 8:
-    Data::copy(data + cursor, Data::ensure_endian<native_endian, stream_endian, U64>(magnitude));
-    break;
-  }
-
-  cursor += payload_size;
+  const U8 flags = value < 0 ? negate_flag : 0;
+  write_header(target.get_data() + cursor, magnitude, payload_size, flags);
+  cursor += header_size;
   return True;
 }
 
-constexpr auto write_blob(Access::Bytes target, Count& cursor, View::Bytes source) -> Bool {
+static auto write_blob(Access::Bytes target, Count& cursor, View::Bytes source) -> Bool {
   constexpr U64 signed_maximum = U64(-1) >> 1;
-  if (source.get_size() > signed_maximum) {
+  const Count source_size = source.get_size();
+  if (source_size > signed_maximum) {
     return False;
   }
 
-  const Count payload_size = encoding_size(source.get_size());
-  constexpr Count type_size = 1;
-  const Count header_size = type_size + payload_size;
+  const Count payload_size = encoding_size(source_size);
+  const Count header_size = 1 + payload_size;
   const Count target_size = target.get_size();
-  const Count source_size = source.get_size();
   if (cursor > target_size || header_size > target_size - cursor ||
       source_size > target_size - cursor - header_size) {
     return False;
   }
 
-  if (!write_value(target, cursor, S64(source.get_size()), blob_flag)) {
-    return False;
-  }
-
-  auto data = target.get_data();
-  Data::copy(data + cursor, source.get_data(), source.get_size());
-  cursor += source.get_size();
+  auto data = target.get_data() + cursor;
+  write_header(data, source_size, payload_size, blob_flag);
+  Data::copy(data + header_size, source.get_data(), source_size);
+  cursor += header_size + source_size;
   return True;
 }
 
@@ -105,7 +94,7 @@ auto Writer::Serial::set_pointer(Count location) -> void {
 
 auto Writer::Serial::operator<<(const S64 value) -> Writer::Serial& {
   if (valid_state) {
-    valid_state = write_value(source, cursor, value, 0x00);
+    valid_state = write_value(source, cursor, value);
   }
 
   return *this;

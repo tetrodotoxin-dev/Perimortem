@@ -287,6 +287,26 @@ VALIDATION_TEST(CoreSerialWriter, small_blobs) {
       "Testing String"_view);
 }
 
+VALIDATION_TEST(CoreSerialWriter, empty_field) {
+  Storage::Bytes<4> buffer;
+  Writer::Serial writer(buffer);
+  writer << View::Bytes() << S64(0);
+
+  EXPECT(writer.is_valid());
+  EXPECT_EQ(writer.get_location(), buffer.get_size());
+  EXPECT_HEX(buffer, "\x21\x00\x01\x00"_view);
+
+  Reader::Serial reader(buffer);
+  auto blob = reader.read();
+  auto number = reader.read();
+
+  EXPECT(blob.is_blob());
+  EXPECT(blob.get_view().is_empty());
+  EXPECT_NOT(number.is_blob());
+  EXPECT_EQ(number.get_value(), S64(0));
+  EXPECT_EQ(reader.get_location(), buffer.get_size());
+}
+
 VALIDATION_TEST(CoreSerialWriter, large_blob) {
   auto payload = [](Count i) -> U8 { return i; };
 
