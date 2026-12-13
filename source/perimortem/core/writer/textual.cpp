@@ -277,7 +277,8 @@ auto Writer::Textual::write_real(R64 real, R64 precision) -> void {
 
   Count length = cursor - start;
 
-  auto fract = real - decimal_portion;
+  // Keep the remainder in floating point so it can be computed independently of the S64 cast.
+  auto fract = real - __builtin_trunc(real);
 
   // Convert a negative fractional remainder to its magnitude. An integral value still receives one
   // zero after the radix point.
