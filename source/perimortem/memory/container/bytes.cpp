@@ -8,6 +8,7 @@
 #include "perimortem/core/math/scalar.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/allocator/heap.hpp"
+#include "perimortem/memory/allocator/limits.hpp"
 #include "perimortem/memory/allocator/managed.hpp"
 #include "perimortem/memory/allocator/thread.hpp"
 
@@ -128,7 +129,12 @@ auto Container::Bytes<allocator_type>::resize(Count new_size) -> Access::Bytes {
 template <typename allocator_type>
 auto Container::Bytes<allocator_type>::forgetful_resize(Count new_size) -> Access::Bytes {
   const Count required = new_size == 0 ? 1 : new_size;
-  const Count replacement = get_allocator().next_capacity(0, required, 32);
+  Count replacement = get_allocator().next_capacity(0, required, 32);
+  if constexpr (__is_same(allocator_type, Allocator::Thread)) {
+    // Half a block already fits a smaller size class until Bibliotheca reaches its minimum.
+    replacement = Math::Scalar::max(replacement, Allocator::smallest_block_size);
+  }
+
   if (required > capacity || (new_size <= (capacity >> 1) && capacity > replacement)) {
     reset();
     ensure_capacity(required);

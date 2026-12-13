@@ -333,6 +333,27 @@ VALIDATION_TEST(ThreadBytes, empty_transition) {
   EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
 }
 
+VALIDATION_TEST(ThreadBytes, forgetful_reuse) {
+  Thread::Bytes bytes(256);
+  const Count capacity = bytes.get_capacity();
+  const Count requests = Allocator::Bibliotheca::check_out_requests();
+
+  const auto empty = bytes.forgetful_resize(0);
+  const Count shrunk_capacity = bytes.get_capacity();
+
+  EXPECT(empty.is_empty());
+  EXPECT(shrunk_capacity < capacity);
+  EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests + 1);
+
+  const auto again = bytes.forgetful_resize(0);
+  EXPECT(again.is_empty());
+
+  const auto small = bytes.forgetful_resize(1);
+  EXPECT_EQ(small.get_size(), Count(1));
+  EXPECT_EQ(bytes.get_capacity(), shrunk_capacity);
+  EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests + 1);
+}
+
 VALIDATION_TEST(ThreadBytes, move_assignment) {
   Count initial = Allocator::Bibliotheca::allocated_memory();
   {

@@ -39,8 +39,7 @@ constexpr auto log2_pre_shift(U64 value) -> U64 {
 }
 
 static constexpr Count max_radix = Allocator::largest_block_radix + 1;
-static constexpr U8 min_radix = log2_pre_shift(64);
-static constexpr Count min_size = (1 << min_radix);
+static constexpr U8 min_radix = log2_pre_shift(Allocator::smallest_block_size);
 static constexpr Count radix_range = max_radix - min_radix;
 
 class alignas(64) Slab {
@@ -314,7 +313,7 @@ class Librarian {
 };
 
 constexpr auto calculate_archive_bucket(Count bytes) -> U8 {
-  return log2_pre_shift(bytes > min_size ? bytes : min_size);
+  return log2_pre_shift(Math::Scalar::max(bytes, Allocator::smallest_block_size));
 }
 
 constexpr auto archive_page_width(U8 index) -> Count {
