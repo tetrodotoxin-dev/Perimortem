@@ -4,6 +4,7 @@
 #include "validation/tests/core/abi.h"
 
 #include "perimortem/core/abi/access/vector.h"
+#include "perimortem/core/abi/algorithm/search.h"
 #include "perimortem/core/abi/diagnostics/log.h"
 #include "perimortem/core/abi/diagnostics/time.h"
 
@@ -116,6 +117,38 @@ static U32 test_uuid_exports(void) {
   return 0;
 }
 
+static U32 test_search_exports(void) {
+  const U8 bytes[] = {4, 0, 7, 0, 7};
+
+  const U8 missing_bytes[] = {7, 7};
+
+  const perimortem_view_bytes source = {bytes, sizeof(bytes)};
+
+  const perimortem_view_bytes query = {bytes + 1, 2};
+
+  const perimortem_view_bytes missing = {missing_bytes, sizeof(missing_bytes)};
+
+  const perimortem_view_bytes empty = {0, 0};
+
+  const perimortem_option_count match = perimortem_search_match_bytes(source, query);
+  const perimortem_option_count empty_match = perimortem_search_match_bytes(source, empty);
+  const perimortem_option_count absent = perimortem_search_match_bytes(source, missing);
+  if (match != 1 || empty_match != 0 || absent != PERIMORTEM_OPTION_COUNT_NONE) {
+    return __LINE__;
+  }
+
+  const perimortem_option_count first = perimortem_search_match_byte(source, 4);
+  const perimortem_option_count later = perimortem_search_match_byte(source, 7);
+  const perimortem_option_count absent_byte = perimortem_search_match_byte(source, 9);
+  const perimortem_option_count empty_byte = perimortem_search_match_byte(empty, 0);
+  if (first != 0 || later != 2 || absent_byte != PERIMORTEM_OPTION_COUNT_NONE ||
+      empty_byte != PERIMORTEM_OPTION_COUNT_NONE) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
 U32 perimortem_test_time(U64 expected_boot) {
   const U64 boot = perimortem_time_boot();
   const U64 first = perimortem_time_now();
@@ -137,12 +170,17 @@ U32 perimortem_test_time(U64 expected_boot) {
 }
 
 U32 perimortem_test_core_exports(void) {
-  const U32 failure = test_byte_exports();
-  if (failure) {
-    return failure;
+  const U32 byte_failure = test_byte_exports();
+  if (byte_failure) {
+    return byte_failure;
   }
 
-  return test_uuid_exports();
+  const U32 uuid_failure = test_uuid_exports();
+  if (uuid_failure) {
+    return uuid_failure;
+  }
+
+  return test_search_exports();
 }
 
 #define CHECK_VECTOR(type, suffix, value)                                                         \

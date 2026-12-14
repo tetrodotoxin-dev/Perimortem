@@ -6,6 +6,12 @@
 
 #include "toolchain/toolchain.h"
 
+// Optional counts use one U64. All bits set represents None. Present counts use the range [0,
+// 2^63), which includes zero.
+typedef U64 perimortem_option_count;
+
+#define PERIMORTEM_OPTION_COUNT_NONE (~(U64)0)
+
 // The address signals presence. A nonnull address with zero size is a present empty range. None has
 // a null address and producers set its size to zero. Read the range only when present.
 typedef struct perimortem_option_view_bytes {
