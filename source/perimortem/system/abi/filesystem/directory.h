@@ -4,6 +4,7 @@
 #ifndef PERIMORTEM_SYSTEM_FILESYSTEM_DIRECTORY_H
 #define PERIMORTEM_SYSTEM_FILESYSTEM_DIRECTORY_H
 
+#include "perimortem/core/abi/storage/result.h"
 #include "perimortem/memory/abi/container/resizable.h"
 #include "perimortem/system/abi/filesystem/entry.h"
 
@@ -27,19 +28,12 @@ enum perimortem_filesystem_directory_error {
   PERIMORTEM_FILESYSTEM_DIRECTORY_INVALID_ARGUMENT,
 };
 
-enum perimortem_filesystem_directory_result_kind {
-  PERIMORTEM_FILESYSTEM_DIRECTORY_VALUE,
-  PERIMORTEM_FILESYSTEM_DIRECTORY_ERROR,
-};
-
-typedef struct perimortem_filesystem_directory_result {
-  union {
-    perimortem_filesystem_entry value;
-    U8 error;
-  };
-
-  U8 kind;
-} perimortem_filesystem_directory_result;
+PERIMORTEM_DECLARE_RESULT(
+    perimortem_filesystem_directory_result,
+    perimortem_filesystem_entry,
+    U8,
+    PERIMORTEM_FILESYSTEM_DIRECTORY_VALUE = 0,
+    PERIMORTEM_FILESYSTEM_DIRECTORY_ERROR = 1);
 
 // Collects immediate children in host order in caller storage. An empty directory returns a null
 // Entry value. Use storage aligned to eight bytes and keep the supplied Path separate. Reusing,

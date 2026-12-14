@@ -4,6 +4,7 @@
 #ifndef PERIMORTEM_SYSTEM_FILESYSTEM_ENTRY_H
 #define PERIMORTEM_SYSTEM_FILESYSTEM_ENTRY_H
 
+#include "perimortem/core/abi/storage/result.h"
 #include "perimortem/system/abi/filesystem/view/path.h"
 
 // Copies an observation while sharing its Path and successor with the list. Zero initialization
@@ -32,19 +33,12 @@ typedef struct perimortem_filesystem_entry_failure {
   U32 native_code;
 } perimortem_filesystem_entry_failure;
 
-enum perimortem_filesystem_entry_result_kind {
-  PERIMORTEM_FILESYSTEM_ENTRY_VALUE = 0,
-  PERIMORTEM_FILESYSTEM_ENTRY_ERROR = 1,
-};
-
-typedef struct perimortem_filesystem_entry_result {
-  union {
-    perimortem_filesystem_entry value;
-    perimortem_filesystem_entry_failure error;
-  };
-
-  U8 kind;
-} perimortem_filesystem_entry_result;
+PERIMORTEM_DECLARE_RESULT(
+    perimortem_filesystem_entry_result,
+    perimortem_filesystem_entry,
+    perimortem_filesystem_entry_failure,
+    PERIMORTEM_FILESYSTEM_ENTRY_VALUE = 0,
+    PERIMORTEM_FILESYSTEM_ENTRY_ERROR = 1);
 
 // Observes a validated Path synchronously and shares its bytes with the returned entry. Inspection
 // reports the final link itself. Missing covers an absent entry or a parent that is not a

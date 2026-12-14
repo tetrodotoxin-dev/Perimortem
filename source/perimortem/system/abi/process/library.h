@@ -4,6 +4,7 @@
 #ifndef PERIMORTEM_SYSTEM_PROCESS_LIBRARY_H
 #define PERIMORTEM_SYSTEM_PROCESS_LIBRARY_H
 
+#include "perimortem/core/abi/storage/result.h"
 #include "perimortem/memory/abi/container/resizable.h"
 #include "perimortem/system/abi/filesystem/view/path.h"
 
@@ -13,30 +14,19 @@ typedef struct perimortem_process_library {
   void* handle;
 } perimortem_process_library;
 
-enum perimortem_process_library_result_kind {
-  PERIMORTEM_PROCESS_LIBRARY_VALUE,
-  PERIMORTEM_PROCESS_LIBRARY_ERROR,
-  PERIMORTEM_PROCESS_LIBRARY_INVALID_ARGUMENT,
-  PERIMORTEM_PROCESS_LIBRARY_OUTPUT_STORAGE,
-};
+PERIMORTEM_DECLARE_RESULT(
+    perimortem_process_library_result,
+    perimortem_process_library,
+    perimortem_view_bytes,
+    PERIMORTEM_PROCESS_LIBRARY_VALUE = 0,
+    PERIMORTEM_PROCESS_LIBRARY_ERROR = 1,
+    PERIMORTEM_PROCESS_LIBRARY_INVALID_ARGUMENT = 2,
+    PERIMORTEM_PROCESS_LIBRARY_OUTPUT_STORAGE = 3);
 
-typedef struct perimortem_process_library_result {
-  union {
-    perimortem_process_library value;
-    perimortem_view_bytes error;
-  };
-
-  U8 kind;
-} perimortem_process_library_result;
-
-typedef struct perimortem_process_library_symbol_result {
-  union {
-    void* value;
-    perimortem_view_bytes error;
-  };
-
-  U8 kind;
-} perimortem_process_library_symbol_result;
+PERIMORTEM_DECLARE_RESULT_RECORD(
+    perimortem_process_library_symbol_result,
+    void*,
+    perimortem_view_bytes);
 
 // Acquires a reference independently of the Path. The loader diagnostic is copied to error_output
 // only on failure. The error View lasts until that storage changes. OutputStorage means the
