@@ -3,6 +3,7 @@
 
 #include "validation/tests/system/filesystem/directory_c.h"
 
+#include "perimortem/memory/abi/container/bytes.h"
 #include "perimortem/system/abi/filesystem/directory.h"
 #include "perimortem/system/abi/filesystem/path.h"
 
@@ -35,6 +36,43 @@ static perimortem_option_access_bytes resize(void* context, Count size) {
 
   storage->size = size;
   return perimortem_access_bytes_create(storage->bytes, size);
+}
+
+static perimortem_option_access_bytes resize_unaligned(void* context, Count size) {
+  ListStorage* storage = context;
+  if (size >= sizeof(storage->bytes)) {
+    return (perimortem_option_access_bytes){0};
+  }
+
+  storage->size = size;
+  return perimortem_access_bytes_create(storage->bytes + 1, size);
+}
+
+static U8 list_into_bytes(perimortem_filesystem_view_path path) {
+  perimortem_allocator allocator = perimortem_allocator_arena();
+  perimortem_bytes bytes;
+  const U8 initialized = perimortem_bytes_initialize(&bytes, allocator);
+  if (!initialized) {
+    perimortem_allocator_destroy(&allocator);
+    return 0;
+  }
+
+  const perimortem_resizable_bytes output = perimortem_bytes_get_resizable(&bytes);
+  const perimortem_filesystem_directory_result listing =
+      perimortem_filesystem_directory_list(path, output);
+  U8 valid = 0;
+  if (listing.kind == PERIMORTEM_FILESYSTEM_DIRECTORY_VALUE) {
+    const perimortem_view_bytes stored = perimortem_bytes_get_view(&bytes);
+    const perimortem_filesystem_view_path child =
+        perimortem_filesystem_entry_get_path(listing.value);
+    const CppSize offset = (CppSize)child.native.data - (CppSize)stored.data;
+    valid =
+        child.native.size != 0 && offset < stored.size && child.native.size <= stored.size - offset;
+  }
+
+  perimortem_bytes_destroy(&bytes);
+  perimortem_allocator_destroy(&allocator);
+  return valid;
 }
 
 U32 perimortem_validation_directory_list(perimortem_filesystem_view_path path) {
@@ -98,6 +136,10 @@ U32 perimortem_validation_directory_list(perimortem_filesystem_view_path path) {
     return 6;
   }
 
+  if (!list_into_bytes(path)) {
+    return 10;
+  }
+
   const perimortem_filesystem_directory_result failed =
       perimortem_filesystem_directory_list(path, output);
   if (failed.kind != PERIMORTEM_FILESYSTEM_DIRECTORY_ERROR ||
@@ -128,6 +170,15 @@ U32 perimortem_validation_directory_list(perimortem_filesystem_view_path path) {
       changed.kind != PERIMORTEM_FILESYSTEM_DIRECTORY_ERROR ||
       changed.error != PERIMORTEM_FILESYSTEM_DIRECTORY_OUTPUT_STORAGE) {
     return 9;
+  }
+
+  const perimortem_resizable_bytes unaligned = {&storage, resize_unaligned, resize_unaligned};
+
+  const perimortem_filesystem_directory_result rejected =
+      perimortem_filesystem_directory_list(path, unaligned);
+  if (rejected.kind != PERIMORTEM_FILESYSTEM_DIRECTORY_ERROR ||
+      rejected.error != PERIMORTEM_FILESYSTEM_DIRECTORY_OUTPUT_STORAGE || storage.size) {
+    return 11;
   }
 
   return 0;
