@@ -68,17 +68,30 @@ VALIDATION_TEST(Arena, first_page) {
   const Count initial = Allocator::Bibliotheca::allocated_memory();
   Allocator::Arena arena;
   const Count payload = Allocator::Arena::page_size - Allocator::Arena::arena_alignment;
+  const auto empty = arena.allocate(0);
   auto first = arena.allocate(payload);
   EXPECT_EQ(first.get_size(), payload);
-  auto empty = arena.allocate(0);
   EXPECT(empty.is_empty());
-  EXPECT_EQ(empty.get_data(), first.get_data() + payload);
+  EXPECT_EQ(empty.get_data(), first.get_data());
   EXPECT_EQ(Allocator::Bibliotheca::allocated_memory() - initial, Allocator::Arena::page_size);
 
   arena.reset();
 
   auto reused = arena.allocate(payload);
   EXPECT_EQ(reused.get_data(), first.get_data());
+}
+
+VALIDATION_TEST(Arena, empty_after_full_page) {
+  Allocator::Arena arena;
+  const Count payload = Allocator::Arena::page_size - Allocator::Arena::arena_alignment;
+  arena.allocate(payload);
+
+  const Count requests = Allocator::Bibliotheca::check_out_requests();
+  const auto empty = arena.allocate(0);
+  const auto next = arena.allocate(1);
+  EXPECT(empty.is_empty());
+  EXPECT_EQ(empty.get_data(), next.get_data());
+  EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests + 1);
 }
 
 VALIDATION_TEST(Arena, reserve) {

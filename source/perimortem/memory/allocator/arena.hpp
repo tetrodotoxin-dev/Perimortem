@@ -47,7 +47,9 @@ class Arena {
     // An arena favors cheap allocation over page demotion. A long lived arena can therefore retain
     // an unusually large page after one large request. Use it for bounded transactions rather than
     // an unbounded object cache.
-    if (usage > page_size || bytes_requested > page_size - usage) {
+    //
+    // Even an empty Access needs an address inside storage, so a full page must advance the cursor.
+    if (usage >= page_size || bytes_requested > page_size - usage) {
       fetch_page(bytes_requested);
     }
 
