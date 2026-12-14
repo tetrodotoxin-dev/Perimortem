@@ -364,11 +364,11 @@ VALIDATION_TEST(SystemPath, detach) {
     selected.detach(2);
     EXPECT_EQ(selected, sequential);
 
-    selected.detach(Count(-1));
+    selected.detach(Count::max);
 
     const auto root = selected;
     EXPECT(selected.get_view().get_name().is_empty());
-    selected.detach(Count(-1));
+    selected.detach(Count::max);
     EXPECT_EQ(selected, root);
     selected.detach(1);
     EXPECT_EQ(selected, root);

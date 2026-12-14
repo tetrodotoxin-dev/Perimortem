@@ -19,7 +19,7 @@ enum perimortem_process_args_type {
 // Required is the minimum count. Extra allows that many additional values, or unlimited with -1.
 typedef struct perimortem_process_args_rule {
   U8 type;
-  Count required;
+  ABI_CONTRACT(Count, U64) required;
   S64 extra;
 } perimortem_process_args_rule;
 
@@ -32,7 +32,7 @@ typedef struct perimortem_process_args_option {
 typedef struct perimortem_process_args_config {
   perimortem_view_bytes summary;
   const perimortem_process_args_option* options;
-  Count option_count;
+  ABI_CONTRACT(Count, U64) option_count;
   perimortem_process_args_rule positional;
   perimortem_view_bytes positional_description;
 } perimortem_process_args_config;
@@ -44,14 +44,13 @@ typedef struct perimortem_process_args_config {
 C_LINKAGE EXPORTED(PERIMORTEM)
 perimortem_process_args* perimortem_process_args_create(
     const perimortem_view_bytes* arguments,
-    Count argument_count,
+    ABI_CONTRACT(Count, U64) argument_count,
     perimortem_process_args_config config);
 
 C_LINKAGE EXPORTED(PERIMORTEM)
 U8 perimortem_process_args_is_valid(const perimortem_process_args* args);
 
-C_LINKAGE EXPORTED(PERIMORTEM)
-Count perimortem_process_args_query_count(
+C_LINKAGE EXPORTED(PERIMORTEM) ABI_CONTRACT(Count, U64) perimortem_process_args_query_count(
     const perimortem_process_args* args,
     perimortem_view_bytes name);
 
@@ -61,16 +60,16 @@ C_LINKAGE EXPORTED(PERIMORTEM)
 perimortem_option_view_bytes perimortem_process_args_query(
     const perimortem_process_args* args,
     perimortem_view_bytes name,
-    Count index);
+    ABI_CONTRACT(Count, U64) index);
 
-C_LINKAGE EXPORTED(PERIMORTEM)
-Count perimortem_process_args_get_positional_count(const perimortem_process_args* args);
+C_LINKAGE EXPORTED(PERIMORTEM) ABI_CONTRACT(Count, U64)
+    perimortem_process_args_get_positional_count(const perimortem_process_args* args);
 
 // Returns the positional value at the given index. An index beyond the last value returns None.
 C_LINKAGE EXPORTED(PERIMORTEM)
 perimortem_option_view_bytes perimortem_process_args_get_positional(
     const perimortem_process_args* args,
-    Count index);
+    ABI_CONTRACT(Count, U64) index);
 
 // Returns the help rendered during parsing. Destroying Args invalidates the View.
 C_LINKAGE EXPORTED(PERIMORTEM)

@@ -274,14 +274,14 @@ VALIDATION_TEST(DiagnosticsLog, bounded_header) {
 
   Storage::Bytes<160> path(generator);
   Storage::Bytes<Diagnostics::Log::header_capacity> output;
-  const Diagnostics::Source source(path.get_view(), Count(-1), Count(-1), View::Bytes());
+  const Diagnostics::Source source(path.get_view(), Count::max, Count::max, View::Bytes());
 
   const View::Bytes header =
       Diagnostics::Log::generate_header(Diagnostics::Log::Level::Info, source, output);
 
   EXPECT(header.get_size() <= Diagnostics::Log::header_capacity);
   EXPECT(contains(header, "...pppppppp"_view));
-  EXPECT(contains(header, "18446744073709551615:18446744073709551615"_view));
+  EXPECT(contains(header, "9223372036854775807:9223372036854775807"_view));
 }
 
 VALIDATION_TEST(DiagnosticsLog, suppress_messages) {
@@ -321,15 +321,15 @@ VALIDATION_TEST(DiagnosticsLog, attribution) {
 
 #ifdef TOOLCHAIN_LINUX
 
-static auto remove_log_files(const char* pattern) -> Count {
+static auto remove_log_files(const char* pattern) -> Storage::Option<Count> {
   glob_t matches;
   const S32 status = glob(pattern, 0, nullptr, &matches);
   if (status == GLOB_NOMATCH) {
-    return 0;
+    return Count();
   }
 
   if (status != 0) {
-    return Count(-1);
+    return {};
   }
 
   const Count count = matches.gl_pathc;
@@ -381,8 +381,16 @@ static auto write_large_file_log(void* context) -> void {
 VALIDATION_TEST(DiagnosticsLog, stable_sanitized_file_identity) {
   constexpr auto initial_pattern = "perimortem_diagnostics.validation_name_x_*.log";
   constexpr auto renamed_pattern = "perimortem_renamed_*.log";
-  EXPECT_EQ(remove_log_files(initial_pattern), Count(0));
-  EXPECT_EQ(remove_log_files(renamed_pattern), Count(0));
+  const auto expect_removed = [&](const char* pattern, Count expected) {
+    const auto compare = [&](Count removed) { EXPECT_EQ(removed, expected); };
+
+    const auto missing = [&] { EXPECT(False); };
+
+    remove_log_files(pattern).visit(compare, missing);
+  };
+
+  expect_removed(initial_pattern, 0);
+  expect_removed(renamed_pattern, 0);
 
   auto started =
       Process::Thread::start("diagnostics.validation/name\0x"_view, write_and_rename_file_log);
@@ -392,13 +400,17 @@ VALIDATION_TEST(DiagnosticsLog, stable_sanitized_file_identity) {
 
   started.visit(join, failed);
 
-  EXPECT_EQ(remove_log_files(initial_pattern), Count(1));
-  EXPECT_EQ(remove_log_files(renamed_pattern), Count(0));
+  expect_removed(initial_pattern, 1);
+  expect_removed(renamed_pattern, 0);
 }
 
 VALIDATION_TEST(DiagnosticsLog, file_sink_preserves_large_message) {
   constexpr auto pattern = "perimortem_diagnostics.validation.large_*.log";
-  EXPECT_EQ(remove_log_files(pattern), Count(0));
+  const auto removed = [](Count count) { return count == 0; };
+
+  const auto missing_cleanup = [] { return false; };
+
+  EXPECT(remove_log_files(pattern).visit(removed, missing_cleanup));
 
   const auto fill = [](Count) { return U8('x'); };
 

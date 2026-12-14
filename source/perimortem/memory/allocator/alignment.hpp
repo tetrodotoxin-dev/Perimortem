@@ -25,12 +25,13 @@ class Alignment {
       return 0;
     }
 
-    const Count bytes = count > Count(-1) / sizeof(type) ? Count(-1) : count * sizeof(type);
+    const Count bytes =
+        count > Count::max / sizeof(type) ? Count::max : count * Count(sizeof(type));
     if constexpr (required_alignment <= source_alignment) {
       return bytes;
     } else {
       constexpr Count overhead = required_alignment - 1 + sizeof(U8*);
-      return bytes > Count(-1) - overhead ? Count(-1) : bytes + overhead;
+      return bytes > Count::max - overhead ? Count::max : bytes + overhead;
     }
   }
 

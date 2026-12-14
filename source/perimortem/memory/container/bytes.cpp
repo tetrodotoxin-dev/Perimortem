@@ -27,7 +27,7 @@ auto Container::Bytes<allocator_type>::append(U8 byte, Count amount) -> void {
     return;
   }
 
-  if (amount > Count(-1) - size) {
+  if (amount > Count::max - size) {
     Diagnostics::Log::fatal("Bytes append exceeds the addressable size."_view);
   }
 
@@ -42,7 +42,7 @@ auto Container::Bytes<allocator_type>::concat(View::Bytes view) -> void {
     return;
   }
 
-  if (view.get_size() > Count(-1) - size) {
+  if (view.get_size() > Count::max - size) {
     Diagnostics::Log::fatal("Bytes concatenation exceeds the addressable size."_view);
   }
 
@@ -117,7 +117,7 @@ auto Container::Bytes<allocator_type>::slice(Count start, Count size) const -> V
 template <typename allocator_type>
 auto Container::Bytes<allocator_type>::resize(Count new_size) -> Access::Bytes {
   const Count old_size = size;
-  ensure_capacity(new_size == 0 ? 1 : new_size);
+  ensure_capacity(new_size == 0 ? Count(1) : new_size);
   if (new_size > old_size) {
     Data::set(source_block + old_size, 0, new_size - old_size);
   }
@@ -128,7 +128,7 @@ auto Container::Bytes<allocator_type>::resize(Count new_size) -> Access::Bytes {
 
 template <typename allocator_type>
 auto Container::Bytes<allocator_type>::forgetful_resize(Count new_size) -> Access::Bytes {
-  const Count required = new_size == 0 ? 1 : new_size;
+  const Count required = new_size == 0 ? Count(1) : new_size;
   Count replacement = get_allocator().next_capacity(0, required, 32);
   if constexpr (__is_same(allocator_type, Allocator::Thread)) {
     // Half a block already fits a smaller size class until Bibliotheca reaches its minimum.

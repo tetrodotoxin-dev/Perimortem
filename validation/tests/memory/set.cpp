@@ -258,23 +258,23 @@ VALIDATION_TEST(ThreadSet, capability_contract) {
 VALIDATION_TEST(ThreadSet, remove_collisions) {
   Thread::Set<ProbeKey> values;
   for (Count i = 0; i < 24; i++) {
-    EXPECT(values.insert(ProbeKey(Count(-1), i)));
+    EXPECT(values.insert(ProbeKey(Count::max, i)));
   }
 
   const Count capacity = values.get_capacity();
-  EXPECT(values.remove(ProbeKey(Count(-1), 8)));
-  EXPECT(!values.contains(ProbeKey(Count(-1), 8)));
+  EXPECT(values.remove(ProbeKey(Count::max, 8)));
+  EXPECT(!values.contains(ProbeKey(Count::max, 8)));
   for (Count i = 0; i < 24; i++) {
     if (i == 8) {
       continue;
     }
 
-    ASSERT(values.contains(ProbeKey(Count(-1), i)));
+    ASSERT(values.contains(ProbeKey(Count::max, i)));
   }
 
-  EXPECT(!values.insert(ProbeKey(Count(-1), 16)));
-  EXPECT(values.insert(ProbeKey(Count(-1), 8)));
-  EXPECT(values.contains(ProbeKey(Count(-1), 8)));
+  EXPECT(!values.insert(ProbeKey(Count::max, 16)));
+  EXPECT(values.insert(ProbeKey(Count::max, 8)));
+  EXPECT(values.contains(ProbeKey(Count::max, 8)));
   EXPECT_EQ(values.get_capacity(), capacity);
 }
 

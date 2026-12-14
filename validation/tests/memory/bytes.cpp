@@ -109,7 +109,7 @@ static auto
 
   fixed_bytes[1].visit(check_fixed, missing_fixed);
   EXPECT(!bytes[3]);
-  EXPECT(!bytes[Count(-1)]);
+  EXPECT(!bytes[Count::max]);
 
   auto replace_byte = [](U8& value) { value = U8('B'); };
 

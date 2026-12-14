@@ -19,7 +19,7 @@ static constexpr auto to_abi(View::Bytes view) -> perimortem_view_bytes {
   return perimortem_view_bytes(view.get_data(), view.get_size());
 }
 
-auto perimortem_view_bytes_create(const U8* data, Count size) -> perimortem_option_view_bytes {
+auto perimortem_view_bytes_create(const U8* data, U64 size) -> perimortem_option_view_bytes {
   if (data == nullptr && size != 0) {
     return {};
   }
@@ -32,7 +32,7 @@ auto perimortem_view_bytes_get_data(perimortem_view_bytes view) -> const U8* {
   return from_abi(view).get_data();
 }
 
-auto perimortem_view_bytes_get_size(perimortem_view_bytes view) -> Count {
+auto perimortem_view_bytes_get_size(perimortem_view_bytes view) -> U64 {
   return from_abi(view).get_size();
 }
 
@@ -40,11 +40,11 @@ auto perimortem_view_bytes_is_empty(perimortem_view_bytes view) -> U8 {
   return from_abi(view).is_empty().value;
 }
 
-auto perimortem_view_bytes_get(perimortem_view_bytes view, Count index) -> U8 {
+auto perimortem_view_bytes_get(perimortem_view_bytes view, U64 index) -> U8 {
   return from_abi(view)[index];
 }
 
-auto perimortem_view_bytes_slice(perimortem_view_bytes view, Count start, Count size)
+auto perimortem_view_bytes_slice(perimortem_view_bytes view, U64 start, U64 size)
     -> perimortem_view_bytes {
   return to_abi(from_abi(view).slice(start, size));
 }

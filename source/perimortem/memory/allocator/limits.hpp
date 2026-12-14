@@ -5,7 +5,7 @@
 
 #define TOOLCHAIN_PRIVATE_HEADER 1
 
-#include "toolchain/toolchain.h"
+#include "toolchain/toolchain.hpp"
 
 namespace Perimortem::Memory::Allocator {
 inline constexpr Count smallest_block_size = 64;

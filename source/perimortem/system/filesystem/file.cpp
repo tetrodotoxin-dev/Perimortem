@@ -26,7 +26,7 @@ static auto describe_failure(
     Perimortem::Core::View::Bytes stage) -> void {
   const auto native = path.get_view();
   const Count size = native.get_size() - 1;
-  const auto selected = native.slice(0, size < 512 ? size : 512);
+  const auto selected = native.slice(0, size < 512 ? size : Count(512));
   warning << "System::Filesystem::File "_view << operation << " failed. path="_view << selected;
   if (selected.get_size() != size) {
     warning << "..."_view;

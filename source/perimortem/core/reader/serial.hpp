@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Reader {
@@ -11,9 +12,9 @@ namespace Perimortem::Core::Reader {
 // eight byte little endian magnitude. Separate flags distinguish negative integers and blob byte
 // counts.
 //
-// A successful read advances past the complete field. Malformed or truncated input sets the cursor
-// to `Count(-1)`. Later reads return zero initialized values without accessing the source until
-// `reset`. A copy receives the same source and cursor, then advances independently.
+// A successful read advances past the complete field. Malformed or truncated input clears the
+// cursor. Later reads return zero initialized values without accessing the source until the caller
+// selects a position. A copy receives the same source and cursor, then advances independently.
 class Serial {
  public:
   // Value stores either one decoded integer or a View into the Serial source. A blob View points
@@ -70,7 +71,7 @@ class Serial {
   // A location beyond it causes the next read to report an overrun and enter the invalid state.
   constexpr auto set_location(Count location) -> void { cursor = location; }
 
-  constexpr auto get_location() const -> Count { return cursor; }
+  constexpr auto get_location() const -> Storage::Option<Count> { return cursor; }
 
   // Decodes the next integer or blob and advances past its complete encoding. Malformed or
   // truncated input invalidates the reader and returns the default Value. That value reports an
@@ -88,14 +89,20 @@ class Serial {
 
   constexpr auto get_size() const -> Count { return source.get_size(); }
 
-  constexpr auto has_content() const -> Bool { return cursor < source.get_size(); }
+  constexpr auto has_content() const -> Bool {
+    const auto selected = [this](Count index) { return Bool(index < source.get_size()); };
 
-  constexpr auto reset() -> void { cursor = 0; }
+    const auto missing = [] { return False; };
+
+    return cursor.visit(selected, missing);
+  }
+
+  constexpr auto reset() -> void { cursor = Count(0); }
 
  private:
   View::Bytes source = View::Bytes();
 
-  Count cursor = 0;
+  Storage::Option<Count> cursor = Count();
 };
 
 }  // namespace Perimortem::Core::Reader

@@ -430,19 +430,19 @@ VALIDATION_TEST(ThreadMap, replacement_materializes_before_retirement) {
 VALIDATION_TEST(ThreadMap, sentinel_reuse) {
   Thread::Map<ProbeKey, Count> values(32);
   for (Count value = 0; value < 24; value++) {
-    EXPECT(values.insert(ProbeKey(Count(-1), value), value));
+    EXPECT(values.insert(ProbeKey(Count::max, value), value));
   }
 
   const Count capacity = values.get_capacity();
-  EXPECT(values.remove(ProbeKey(Count(-1), 8)));
-  EXPECT(values.contains(ProbeKey(Count(-1), 16)));
-  EXPECT(!values.insert(ProbeKey(Count(-1), 16), 32));
-  EXPECT(values.insert(ProbeKey(Count(-1), 24), 24));
+  EXPECT(values.remove(ProbeKey(Count::max, 8)));
+  EXPECT(values.contains(ProbeKey(Count::max, 16)));
+  EXPECT(!values.insert(ProbeKey(Count::max, 16), 32));
+  EXPECT(values.insert(ProbeKey(Count::max, 24), 24));
   EXPECT_EQ(values.get_capacity(), capacity);
 
   auto visitor = [&](Count value) { EXPECT_EQ(value, Count(24)); };
 
-  expect_selected(values[ProbeKey(Count(-1), 24)], visitor, result);
+  expect_selected(values[ProbeKey(Count::max, 24)], visitor, result);
 }
 
 VALIDATION_TEST(ThreadMap, duplicate_empty_keys) {

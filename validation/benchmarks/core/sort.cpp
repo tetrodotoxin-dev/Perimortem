@@ -54,16 +54,16 @@ class SortWord {
   View::Bytes view = View::Bytes();
 };
 
-static Storage::Vector<Count, 1 << 6> count_64;
-static Storage::Vector<Count, 1 << 9> count_512;
-static Storage::Vector<Count, 1 << 12> count_4k;
-static Storage::Vector<Count, 1 << 14> count_16k;
+static Storage::Vector<U64, 1 << 6> count_64;
+static Storage::Vector<U64, 1 << 9> count_512;
+static Storage::Vector<U64, 1 << 12> count_4k;
+static Storage::Vector<U64, 1 << 14> count_16k;
 
 // Random input keeps the benchmark on the general sorting path instead of favoring an ordered or
 // reverse ordered case.
 template <typename count_array>
 static auto fill_random(count_array& target) -> void {
-  Count* data = target.get_access().get_data();
+  U64* data = target.get_access().get_data();
   for (Count i = 0; i < target.get_size(); i++) {
     data[i] = Random::generate();
   }

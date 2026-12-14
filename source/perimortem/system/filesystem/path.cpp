@@ -174,7 +174,7 @@ static auto append_path(
   const Bool join = location[size - 1] != separator;
   const Count start = size + Count(bool(join));
   const Count suffix_size = suffix.get_size();
-  if (suffix_size >= Count(-1) - start) {
+  if (suffix_size >= Count::max - start) {
     return False;
   }
 
@@ -182,7 +182,7 @@ static auto append_path(
   // the new allocation if the buffer grows.
   const auto base = Data::bit_cast<CppSize>(location.get_data());
   const auto address = Data::bit_cast<CppSize>(suffix.get_data());
-  const Count offset = Count(address - base);
+  const CppSize offset = address - base;
   const Bool aliases = offset < size;
   const Count required = start + suffix_size + 1;
   const auto write = [&](Access::Bytes resized) -> Bool {
@@ -213,7 +213,7 @@ static auto detach_path(
   const Count root_size = Filesystem::View::Path::get_root(location).get_size();
   const U8 separator = location[0];
   Count size = location.get_size() - 1;
-  if (layers == Count(-1)) {
+  if (layers == Count::max) {
     size = root_size;
   }
 
@@ -330,7 +330,7 @@ static auto get_directory(Perimortem::Core::View::Bytes source, Count root_size)
     -> Perimortem::Core::View::Bytes {
   for (Count index = source.get_size(); index > 0; --index) {
     if (source[index - 1] == host_separator) {
-      return source.slice(0, index == root_size ? index : index - 1);
+      return source.slice(0, index == root_size ? index : Count(index - 1));
     }
   }
 

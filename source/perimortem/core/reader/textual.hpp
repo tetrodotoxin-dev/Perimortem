@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/view/bytes.hpp"
 
 namespace Perimortem::Core::Reader {
@@ -15,9 +16,9 @@ namespace Perimortem::Core::Reader {
 // radices from two through sixteen. Signed integers and Reals use decimal with an optional minus
 // sign. Reals do not accept an exponent.
 //
-// A failed parse or numeric conversion outside the return type's supported range sets the cursor to
-// `Count(-1)` and returns zero. Later reads return zero without accessing the source until `reset`.
-// A copy receives the same source and cursor, then advances independently.
+// A failed parse or conversion outside the return type's range clears the cursor and returns zero.
+// Later reads return zero without accessing the source until the caller selects a valid position. A
+// copy receives the same source and cursor, then advances independently.
 class Textual {
  public:
   constexpr Textual(View::Bytes source) : source(source) {}
@@ -27,10 +28,11 @@ class Textual {
   // Selects the next byte to decode. The source size represents ordinary exhaustion. A larger
   // location enters the invalid state.
   constexpr auto set_location(Count location) -> void {
-    cursor = location <= source.get_size() ? location : Count(-1);
+    const auto selected = Storage::Option<Count>(location);
+    cursor = location <= source.get_size() ? selected : Storage::Option<Count>();
   }
 
-  constexpr auto get_location() const -> Count { return cursor; }
+  constexpr auto get_location() const -> Storage::Option<Count> { return cursor; }
 
   EXPORTED(PERIMORTEM) auto read_byte() -> U8;
   EXPORTED(PERIMORTEM) auto read_flag() -> Bool;
@@ -43,16 +45,24 @@ class Textual {
 
   constexpr auto get_size() const -> Count { return source.get_size(); }
 
-  constexpr auto is_valid() const -> Bool { return cursor != Count(-1); }
+  constexpr auto is_valid() const -> Bool { return Bool(cursor); }
 
-  constexpr auto has_content() const -> Bool { return cursor < source.get_size(); }
+  constexpr auto has_content() const -> Bool {
+    const auto selected = [this](Count index) { return Bool(index < source.get_size()); };
 
-  constexpr auto reset() -> void { cursor = 0; }
+    const auto missing = [] { return False; };
+
+    return cursor.visit(selected, missing);
+  }
+
+  constexpr auto reset() -> void { cursor = Count(0); }
 
  private:
+  auto get_index() const -> Count;
+
   View::Bytes source = View::Bytes();
 
-  Count cursor = 0;
+  Storage::Option<Count> cursor = Count();
 };
 
 }  // namespace Perimortem::Core::Reader

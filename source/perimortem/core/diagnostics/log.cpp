@@ -177,7 +177,7 @@ static auto send_to_sink(
 #ifdef TOOLCHAIN_LINUX
 
   Storage::Vector<void*, 64> frames;
-  const S32 frame_count = backtrace(frames.get_access().get_data(), frames.get_size());
+  const S32 frame_count = backtrace(frames.get_access().get_data(), S32(frames.get_size()));
   for (S32 index = 0; index < frame_count; index++) {
     Dl_info symbol;
     const S32 resolved = dladdr(frames[index], &symbol);

@@ -36,7 +36,7 @@ static auto to_abi(View::Bytes bytes) -> perimortem_view_bytes {
 
 auto perimortem_process_args_create(
     const perimortem_view_bytes* arguments,
-    Count argument_count,
+    U64 argument_count,
     perimortem_process_args_config config) -> perimortem_process_args* {
   const Bool summary_valid = valid_view(config.summary);
   const Bool positional_valid = valid_view(config.positional_description);
@@ -96,14 +96,14 @@ static auto values_for(const perimortem_process_args* args, perimortem_view_byte
 
 auto perimortem_process_args_query_count(
     const perimortem_process_args* args,
-    perimortem_view_bytes name) -> Count {
+    perimortem_view_bytes name) -> U64 {
   return values_for(args, name).get_size();
 }
 
 auto perimortem_process_args_query(
     const perimortem_process_args* args,
     perimortem_view_bytes name,
-    Count index) -> perimortem_option_view_bytes {
+    U64 index) -> perimortem_option_view_bytes {
   const auto values = values_for(args, name);
   if (index >= values.get_size()) {
     return {};
@@ -113,11 +113,11 @@ auto perimortem_process_args_query(
   return perimortem_option_view_bytes(value.get_data(), value.get_size());
 }
 
-auto perimortem_process_args_get_positional_count(const perimortem_process_args* args) -> Count {
-  return args ? Data::cast<Process::Args>(args)->get_positional_count() : 0;
+auto perimortem_process_args_get_positional_count(const perimortem_process_args* args) -> U64 {
+  return args ? U64(Data::cast<Process::Args>(args)->get_positional_count()) : 0;
 }
 
-auto perimortem_process_args_get_positional(const perimortem_process_args* args, Count index)
+auto perimortem_process_args_get_positional(const perimortem_process_args* args, U64 index)
     -> perimortem_option_view_bytes {
   if (!args) {
     return {};

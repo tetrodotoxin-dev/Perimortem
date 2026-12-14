@@ -45,7 +45,7 @@ auto Allocator::Arena::fetch_page(Count bytes_requested) -> void {
   // The page link and final bump alignment both need room. Bibliotheca sees only the resulting byte
   // count, so reject arithmetic overflow here first.
   constexpr Count overhead = arena_alignment + arena_alignment - 1;
-  if (bytes_requested > Count(-1) - overhead) {
+  if (bytes_requested > Count::max - overhead) {
     Diagnostics::Log::fatal("Arena allocation size overflow."_view);
   }
 

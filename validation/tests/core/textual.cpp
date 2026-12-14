@@ -15,6 +15,14 @@ static Harness CoreTextualReader = {
   .name = "Core::Reader::Textual",
 };
 
+static auto at_location(Storage::Option<Count> location, Count expected) -> Bool {
+  const auto selected = [expected](Count value) { return Bool(value == expected); };
+
+  const auto missing = [] { return False; };
+
+  return location.visit(selected, missing);
+}
+
 VALIDATION_TEST(CoreTextualReader, integers) {
   Reader::Textual reader("-1234 5678 -99999 100000 -1234567890123 9876543210"_view);
 
@@ -26,25 +34,25 @@ VALIDATION_TEST(CoreTextualReader, integers) {
   EXPECT_EQ(reader.read_signed(), S64(-1234567890123LL));
   EXPECT_EQ(reader.read_signed(), S64(9876543210ULL));
   EXPECT(reader.is_valid());
-  EXPECT_EQ(reader.get_location(), reader.get_size());
+  EXPECT(at_location(reader.get_location(), reader.get_size()));
 }
 
 VALIDATION_TEST(CoreTextualReader, integer_radix_limits) {
   Reader::Textual unsigned_maximum("18446744073709551615"_view);
   EXPECT_EQ(unsigned_maximum.read_unsigned(), U64(-1));
   EXPECT(unsigned_maximum.is_valid());
-  EXPECT_EQ(unsigned_maximum.get_location(), unsigned_maximum.get_size());
+  EXPECT(at_location(unsigned_maximum.get_location(), unsigned_maximum.get_size()));
 
   Reader::Textual signed_limits("-9223372036854775808 9223372036854775807"_view);
   EXPECT_EQ(signed_limits.read_signed(), S64(-9223372036854775807LL - 1));
   EXPECT_EQ(signed_limits.read_signed(), S64(9223372036854775807LL));
   EXPECT(signed_limits.is_valid());
-  EXPECT_EQ(signed_limits.get_location(), signed_limits.get_size());
+  EXPECT(at_location(signed_limits.get_location(), signed_limits.get_size()));
 
   Reader::Textual hexadecimal("FFFFFFFFFFFFFFFF"_view);
   EXPECT_EQ(hexadecimal.read_unsigned(16), U64(-1));
   EXPECT(hexadecimal.is_valid());
-  EXPECT_EQ(hexadecimal.get_location(), hexadecimal.get_size());
+  EXPECT(at_location(hexadecimal.get_location(), hexadecimal.get_size()));
 
   Reader::Textual unsigned_overflow("18446744073709551616"_view);
   EXPECT_EQ(unsigned_overflow.read_unsigned(), U64(0));
@@ -71,7 +79,7 @@ VALIDATION_TEST(CoreTextualReader, radix_prefix) {
   Reader::Textual reader("1012"_view);
 
   EXPECT_EQ(reader.read_unsigned(2), U64(5));
-  EXPECT_EQ(reader.get_location(), Count(3));
+  EXPECT(at_location(reader.get_location(), 3));
   EXPECT(reader.is_valid());
   EXPECT_EQ(reader.read_byte(), U8('2'));
 }
@@ -112,7 +120,7 @@ VALIDATION_TEST(CoreTextualReader, floats) {
   EXPECT_EQ(reader.read_r64(), R64(0.0));
   EXPECT_EQ(reader.read_r64(), R64(-0.5));
   EXPECT(reader.is_valid());
-  EXPECT_EQ(reader.get_location(), reader.get_size());
+  EXPECT(at_location(reader.get_location(), reader.get_size()));
   EXPECT_NOT(reader.has_content());
 }
 
@@ -121,7 +129,7 @@ VALIDATION_TEST(CoreTextualReader, real_limits) {
   Reader::Textual wide(wide_text);
   EXPECT(wide.read_r64() > R64(1e38));
   EXPECT(wide.is_valid());
-  EXPECT_EQ(wide.get_location(), wide.get_size());
+  EXPECT(at_location(wide.get_location(), wide.get_size()));
 
   Reader::Textual wide_32(wide_text);
   EXPECT_EQ(wide_32.read_r32(), R32(0));
@@ -131,7 +139,7 @@ VALIDATION_TEST(CoreTextualReader, real_limits) {
   Reader::Textual tiny(tiny_text);
   EXPECT(tiny.read_r64() > R64(0));
   EXPECT(tiny.is_valid());
-  EXPECT_EQ(tiny.get_location(), tiny.get_size());
+  EXPECT(at_location(tiny.get_location(), tiny.get_size()));
 
   Reader::Textual tiny_32(tiny_text);
   EXPECT_EQ(tiny_32.read_r32(), R32(0));
@@ -201,6 +209,13 @@ VALIDATION_TEST(CoreTextualReader, set_location) {
 
   reader.set_location(reader.get_size() + 1);
   EXPECT_NOT(reader.is_valid());
+  EXPECT_NOT(reader.get_location());
+  EXPECT_EQ(reader.read_unsigned(), U64(0));
+  EXPECT_NOT(reader.get_location());
+
+  reader.set_location(reader.get_size());
+  EXPECT(at_location(reader.get_location(), reader.get_size()));
+  EXPECT_NOT(reader.has_content());
 }
 
 VALIDATION_TEST(CoreTextualReader, multiple_readers) {
@@ -210,8 +225,8 @@ VALIDATION_TEST(CoreTextualReader, multiple_readers) {
   Reader::Textual readers[] = {Reader::Textual(source), Reader::Textual(source)};
 
   EXPECT_EQ(readers[0].read_byte(), readers[1].read_byte());
-  EXPECT_EQ(readers[0].get_location(), Count(1));
-  EXPECT_EQ(readers[1].get_location(), Count(1));
+  EXPECT(at_location(readers[0].get_location(), 1));
+  EXPECT(at_location(readers[1].get_location(), 1));
 
   EXPECT_EQ(readers[0].read_signed(), 12);
   EXPECT_EQ(readers[0].read_flag(), true);
@@ -284,7 +299,7 @@ VALIDATION_TEST(CoreTextual, pointer_bounds) {
   Storage::Bytes<4> buffer;
   Writer::Textual writer(buffer.get_access());
 
-  writer.set_pointer(Count(-1));
+  writer.set_pointer(Count::max);
   writer << 'x';
 
   EXPECT_EQ(writer.get_location(), writer.get_size());

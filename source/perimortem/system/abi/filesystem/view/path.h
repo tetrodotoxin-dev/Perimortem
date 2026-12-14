@@ -36,8 +36,8 @@ C_LINKAGE EXPORTED(PERIMORTEM)
 perimortem_view_bytes perimortem_filesystem_view_path_get_anchor(U8 index);
 
 // Returns the exact number of bytes encode writes. An empty record returns zero.
-C_LINKAGE EXPORTED(PERIMORTEM)
-Count perimortem_filesystem_view_path_calculate_encode_size(perimortem_filesystem_view_path path);
+C_LINKAGE EXPORTED(PERIMORTEM) ABI_CONTRACT(Count, U64)
+    perimortem_filesystem_view_path_calculate_encode_size(perimortem_filesystem_view_path path);
 
 // Writes the longest matching anchor spelling with '/' separators and uses [root]:/ as a fallback.
 // Output excludes a terminator and must not overlap the Path. Insufficient space returns None and

@@ -14,7 +14,7 @@ using namespace Perimortem::System;
 static_assert(sizeof(perimortem_process_thread) == sizeof(Process::Thread));
 static_assert(alignof(perimortem_process_thread) == alignof(Process::Thread));
 
-auto perimortem_process_thread_capacity() -> Count {
+auto perimortem_process_thread_capacity() -> U64 {
   return Process::Thread::capacity();
 }
 

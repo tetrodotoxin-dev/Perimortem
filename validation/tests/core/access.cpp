@@ -15,7 +15,7 @@ static Harness CoreAccess = {.name = "Core::Access"};
 
 static_assert(!__is_constructible(Access::Bytes));
 static_assert(!__is_constructible(Access::Bytes, U8*, Count));
-static_assert(Access::Vector<S32>(nullptr, Count(-1)).get_size() == 0);
+static_assert(Access::Vector<S32>(nullptr, Count::max).get_size() == 0);
 
 template <typename bytes_type>
 constexpr bool has_access = requires(bytes_type& bytes) { bytes.get_access(); };
@@ -58,7 +58,7 @@ VALIDATION_TEST(CoreAccess, bounds_vector) {
   EXPECT_EQ(values[2], 4);
 
   EXPECT_NOT(access[3]);
-  EXPECT_NOT(access[Count(-1)]);
+  EXPECT_NOT(access[Count::max]);
 
   S32 empty_value = 0;
   Access::Vector<S32> empty(empty_value, 0);
@@ -83,7 +83,7 @@ VALIDATION_TEST(CoreAccess, bounds_bytes) {
   EXPECT_EQ(values[2], 4);
 
   EXPECT_NOT(access[3]);
-  EXPECT_NOT(access[Count(-1)]);
+  EXPECT_NOT(access[Count::max]);
 
   U8 empty_value = 0;
   Access::Bytes empty(empty_value, 0);

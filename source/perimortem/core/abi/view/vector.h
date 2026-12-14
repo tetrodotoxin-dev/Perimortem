@@ -12,25 +12,25 @@
 //
 // Creation returns a null pointer and size one for an absent View. Indexing returns zero outside
 // the range. Slicing clamps the requested size to the elements available from start.
-#define PERIMORTEM_DECLARE_VIEW_VECTOR(type, record)                         \
-  typedef struct record {                                                    \
-    const type* data;                                                        \
-    Count size;                                                              \
-  } record;                                                                  \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                             \
-  record record##_create(const type* data, Count size);                      \
-  C_LINKAGE EXPORTED(PERIMORTEM) const type* record##_get_data(record view); \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                             \
-  Count record##_get_size(record view);                                      \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                             \
-  U8 record##_is_empty(record view);                                         \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                             \
-  type record##_get(record view, Count index);                               \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                             \
-  record record##_slice(record view, Count start, Count size);               \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                             \
-  U8 record##_equal(record left, record right);                              \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                             \
+#define PERIMORTEM_DECLARE_VIEW_VECTOR(type, record)                                      \
+  typedef struct record {                                                                 \
+    const type* data;                                                                     \
+    ABI_CONTRACT(Count, U64) size;                                                        \
+  } record;                                                                               \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                          \
+  record record##_create(const type* data, ABI_CONTRACT(Count, U64) size);                \
+  C_LINKAGE EXPORTED(PERIMORTEM) const type* record##_get_data(record view);              \
+  C_LINKAGE EXPORTED(PERIMORTEM) ABI_CONTRACT(Count, U64) record##_get_size(record view); \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                          \
+  U8 record##_is_empty(record view);                                                      \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                          \
+  type record##_get(record view, ABI_CONTRACT(Count, U64) index);                         \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                          \
+  record record##_slice(                                                                  \
+      record view, ABI_CONTRACT(Count, U64) start, ABI_CONTRACT(Count, U64) size);        \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                          \
+  U8 record##_equal(record left, record right);                                           \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                          \
   U8 record##_not_equal(record left, record right);
 
 PERIMORTEM_DECLARE_VIEW_VECTOR(U8, perimortem_view_vector_u8)

@@ -20,7 +20,7 @@ auto perimortem_arena_create() -> perimortem_arena* {
   return Data::cast<perimortem_arena>(arena);
 }
 
-auto perimortem_arena_allocate(perimortem_arena* arena, Count size)
+auto perimortem_arena_allocate(perimortem_arena* arena, U64 size)
     -> perimortem_option_access_bytes {
   if (!arena) {
     return {};

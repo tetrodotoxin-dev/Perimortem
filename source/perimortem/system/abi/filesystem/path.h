@@ -56,7 +56,8 @@ U8 perimortem_filesystem_path_managed_decode(
   perimortem_filesystem_view_path path##_get_view(const path* location);                    \
   C_LINKAGE EXPORTED(PERIMORTEM)                                                            \
   U8 path##_append(path* location, perimortem_view_bytes suffix);                           \
-  C_LINKAGE EXPORTED(PERIMORTEM) void path##_detach(path* location, Count layers);          \
+  C_LINKAGE EXPORTED(PERIMORTEM) void path##_detach(                                        \
+      path* location, ABI_CONTRACT(Count, U64) layers);                                     \
   C_LINKAGE EXPORTED(PERIMORTEM) void path##_move(path* source, path* destination);         \
   C_LINKAGE EXPORTED(PERIMORTEM)                                                            \
   perimortem_view_bytes path##_get_native(const path* location);                            \

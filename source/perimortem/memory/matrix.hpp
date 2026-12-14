@@ -4,10 +4,12 @@
 #pragma once
 
 #include "perimortem/core/access/matrix.hpp"
+#include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/math/domain.hpp"
 #include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/storage/result.hpp"
 #include "perimortem/core/view/matrix.hpp"
+#include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/thread/vector.hpp"
 
 namespace Perimortem::Memory {
@@ -17,11 +19,10 @@ namespace Perimortem::Memory {
 // and row independently before Matrix calculates that index, keeping each boundary rule on its
 // declared axis.
 //
-// Each axis extent is U32, so the product of the two extents fits in Count. A Matrix has exactly
-// that many live values. An empty axis leaves no addressable values. `get_view()` and
-// `get_access()` expose the shape together with its row major storage but do not carry the Domain's
-// boundary policies. They remain valid until Matrix storage changes. Matrix indexing retains those
-// policies.
+// A Matrix has one live value per coordinate. Its area must fit in the allocator's storage limit.
+// An empty axis leaves no addressable values. `get_view()` and `get_access()` expose the shape
+// together with its row major storage but do not carry the Domain's boundary policies. They remain
+// valid until Matrix storage changes. Matrix indexing retains those policies.
 //
 // Its Boundary arguments follow Domain directly. No arguments select Clip, one selects the same
 // rule for both axes, and two select column then row behavior.
@@ -57,8 +58,10 @@ class Matrix {
       Core::View::Vector<type> source) -> Matrix
     requires(__is_constructible(type, const type&) && __is_constructible(type))
   {
-    Count count = source_domain.get_extent(0);
-    count *= source_domain.get_extent(1);
+    Count count = source_domain.get_extent(0) * source_domain.get_extent(1);
+    if (count > Count::max) [[unlikely]] {
+      Core::Diagnostics::Log::fatal("Matrix area exceeds the range of Count."_view);
+    }
 
     Thread::Vector<type> copied(count);
     for (Count index = 0; index < count && index < source.get_size(); index++) {

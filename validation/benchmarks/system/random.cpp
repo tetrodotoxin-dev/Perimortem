@@ -27,7 +27,7 @@ VALIDATION_BENCHMARK(SystemRandom, generate_1024) {
 }
 
 VALIDATION_BENCHMARK(SystemRandom, generate_uuid_v4_x1024) {
-  Count value = 0;
+  U64 value = 0;
   for (Count i = 0; i < random_batch; i++) {
     auto uuid = Random::generate_uuid_v4();
     value ^= uuid.get_value().high;

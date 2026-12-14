@@ -26,7 +26,7 @@ class Heap : public Values {
   // values.
   template <Count alignment = 0, typename type>
   static auto deallocate(Allocation<type> block, Count count = 0) -> void {
-    constexpr Count required = alignment == 0 ? alignof(type) : alignment;
+    constexpr Count required = alignment == 0 ? Count(alignof(type)) : alignment;
     Values::destroy(block.get_data(), count);
     Global::release(
         Alignment<required, Global::allocation_alignment>::get_original(

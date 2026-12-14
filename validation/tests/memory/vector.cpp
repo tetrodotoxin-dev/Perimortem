@@ -235,7 +235,7 @@ static auto
   auto retained_values = from_view(View::Vector<U32>(source));
   const Count retained_values_capacity = retained_values.get_capacity();
   U32* retained_values_allocation = retained_values.get_access().get_data();
-  retained_values.retain(1, Count(-1));
+  retained_values.retain(1, Count::max);
   EXPECT_EQ(retained_values.get_size(), Count(2));
   EXPECT_EQ(retained_values.get_access().get_data()[0], U32(8));
   EXPECT_EQ(retained_values.get_access().get_data()[1], U32(16));
@@ -549,7 +549,7 @@ static auto check_retain_lifetimes(Test::TestResult& result) -> void {
 
     // A count beyond the available suffix clips to the remaining values. The operation still reuses
     // the allocation and retires the skipped value.
-    values.retain(1, Count(-1));
+    values.retain(1, Count::max);
     EXPECT(values.get_access().get_data() == storage);
     EXPECT_EQ(values.get_capacity(), capacity);
     EXPECT_EQ(values.get_size(), Count(2));
@@ -1057,7 +1057,7 @@ constexpr auto retained_capacity = [] {
 
   auto* storage = values.get_access().get_data();
   const Count capacity = values.get_capacity();
-  values.retain(1, Count(-1));
+  values.retain(1, Count::max);
 
   return values.get_access().get_data() == storage && values.get_capacity() == capacity &&
          values.get_size() == 3 && values.get_access().get_data()[0] == 20 &&

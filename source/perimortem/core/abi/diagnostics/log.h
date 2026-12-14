@@ -17,8 +17,8 @@ enum perimortem_log_level {
 typedef struct perimortem_log_source {
   perimortem_view_bytes file;
   perimortem_view_bytes function;
-  Count line;
-  Count column;
+  ABI_CONTRACT(Count, U64) line;
+  ABI_CONTRACT(Count, U64) column;
 } perimortem_log_source;
 
 // Selects a synchronous callback for the current thread and for Perimortem threads it starts. A

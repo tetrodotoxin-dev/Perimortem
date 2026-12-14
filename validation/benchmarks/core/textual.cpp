@@ -102,10 +102,10 @@ VALIDATION_BENCHMARK(TextualReadBench, read_ints_x1024) {
      "5131"_view, "-2147483648"_view, "2147483647"_view, "-9876543210"_view, "1234567890123"_view,
      "number"_view, "abc"_view, "--42"_view, "12.5"_view}};
 
-  Count accumulator = 0;
+  S64 accumulator = 0;
   for (Count i = 0; i < text_batch; i++) {
     Reader::Textual reader(values[i & 0xF]);
-    Count long_value = reader.read_signed();
+    S64 long_value = reader.read_signed();
     if (reader.has_content()) {
       accumulator += long_value;
     } else {

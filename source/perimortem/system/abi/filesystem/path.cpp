@@ -125,7 +125,7 @@ auto perimortem_filesystem_path_managed_decode(
   auto record##_append(record* location, perimortem_view_bytes suffix) -> U8 {                     \
     return from_abi(*location).append(from_abi(suffix)).value;                                     \
   }                                                                                                \
-  auto record##_detach(record* location, Count layers) -> void {                                   \
+  auto record##_detach(record* location, U64 layers) -> void {                                     \
     from_abi(*location).detach(layers);                                                            \
   }                                                                                                \
   auto record##_get_native(const record* location) -> perimortem_view_bytes {                      \

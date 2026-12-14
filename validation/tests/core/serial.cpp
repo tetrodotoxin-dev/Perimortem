@@ -22,6 +22,14 @@ static Harness CoreSerialReader = {
   .teardown = Log::end,
 };
 
+static auto at_location(Storage::Option<Count> location, Count expected) -> Bool {
+  const auto selected = [expected](Count value) { return Bool(value == expected); };
+
+  const auto missing = [] { return False; };
+
+  return location.visit(selected, missing);
+}
+
 VALIDATION_TEST(CoreSerialReader, regular_values) {
   Storage::Bytes<19> buffer =
       "\x01\xAB"
@@ -35,7 +43,7 @@ VALIDATION_TEST(CoreSerialReader, regular_values) {
   EXPECT_EQ(reader.read_value(), 0x1234);
   EXPECT_EQ(reader.read_value(), 'PERI');
   EXPECT_EQ(reader.read_value(), S64(0x0123456789ABCDEF));
-  EXPECT_EQ(reader.get_location(), reader.get_size());
+  EXPECT(at_location(reader.get_location(), reader.get_size()));
 }
 
 VALIDATION_TEST(CoreSerialReader, negative_values) {
@@ -53,7 +61,7 @@ VALIDATION_TEST(CoreSerialReader, negative_values) {
   EXPECT_EQ(reader.read_value(), -'PERI');
   EXPECT_EQ(reader.read_value(), S64(-0x0123456789ABCDEF));
   EXPECT_EQ(reader.read_value(), 0xFFFFFFFFFFFFFF9C);
-  EXPECT_EQ(reader.get_location(), reader.get_size());
+  EXPECT(at_location(reader.get_location(), reader.get_size()));
 }
 
 VALIDATION_TEST(CoreSerialReader, signed_boundaries) {
@@ -68,7 +76,7 @@ VALIDATION_TEST(CoreSerialReader, signed_boundaries) {
   EXPECT_EQ(reader.read_value(), maximum);
   EXPECT_EQ(reader.read_value(), -1);
   EXPECT_EQ(reader.read_value(), minimum);
-  EXPECT_EQ(reader.get_location(), reader.get_size());
+  EXPECT(at_location(reader.get_location(), reader.get_size()));
 }
 
 VALIDATION_TEST(CoreSerialReader, magnitude_overflow) {
@@ -84,7 +92,7 @@ VALIDATION_TEST(CoreSerialReader, magnitude_overflow) {
 
     EXPECT_EQ(value.get_value(), S64(0));
     EXPECT(value.get_view().is_empty());
-    EXPECT_EQ(reader.get_location(), Count(-1));
+    EXPECT_NOT(reader.get_location());
   }
 
   EXPECT(Log::error_contains("Serial magnitude exceeds the signed range at byte location 0."_view));
@@ -102,7 +110,7 @@ VALIDATION_TEST(CoreSerialReader, small_blobs) {
   EXPECT_EQ(reader.read_blob(), "Perimortem"_view);
   EXPECT_EQ(reader.read_value(), 4);
   EXPECT_EQ(reader.read_blob(), "Testing String"_view);
-  EXPECT_EQ(reader.get_location(), reader.get_size());
+  EXPECT(at_location(reader.get_location(), reader.get_size()));
 }
 
 VALIDATION_TEST(CoreSerialReader, large_blob) {
@@ -123,7 +131,7 @@ VALIDATION_TEST(CoreSerialReader, large_blob) {
   Reader::Serial reader(source);
 
   EXPECT_HEX(reader.read_blob(), expected.get_view());
-  EXPECT_EQ(reader.get_location(), reader.get_size());
+  EXPECT(at_location(reader.get_location(), reader.get_size()));
 }
 
 VALIDATION_TEST(CoreSerialReader, only_values) {
@@ -138,7 +146,7 @@ VALIDATION_TEST(CoreSerialReader, only_values) {
   EXPECT_EQ(reader.read_value(), 0);
   EXPECT_EQ(reader.read_value(), 4);
   EXPECT_EQ(reader.read_value(), 0);
-  EXPECT_EQ(reader.get_location(), reader.get_size());
+  EXPECT(at_location(reader.get_location(), reader.get_size()));
 }
 
 VALIDATION_TEST(CoreSerialReader, only_blobs) {
@@ -153,14 +161,14 @@ VALIDATION_TEST(CoreSerialReader, only_blobs) {
   EXPECT_EQ(reader.read_blob(), "Perimortem"_view);
   EXPECT_EQ(reader.read_blob(), ""_view);
   EXPECT_EQ(reader.read_blob(), "Testing String"_view);
-  EXPECT_EQ(reader.get_location(), reader.get_size());
+  EXPECT(at_location(reader.get_location(), reader.get_size()));
 }
 
 VALIDATION_TEST(CoreSerialReader, type_mismatch) {
   Reader::Serial reader("\x18\xAD\xDE\x00\x00"_view);
 
   EXPECT_EQ(reader.read_value(), 0);
-  EXPECT_EQ(reader.get_location(), Count(-1));
+  EXPECT_NOT(reader.get_location());
 
   constexpr auto error_message =
       "Serial read overran data buffer while reading value at byte location 1. source_size=5 encoded_size=8"_view;
@@ -171,7 +179,7 @@ VALIDATION_TEST(CoreSerialReader, bad_encoding) {
   Reader::Serial reader("\x13\xAD\xDE\x00\x00"_view);
 
   EXPECT_EQ(reader.read_value(), 0);
-  EXPECT_EQ(reader.get_location(), Count(-1));
+  EXPECT_NOT(reader.get_location());
 
   constexpr auto error_message =
       "Serial read found invalid encoding size 3 at byte location 1."_view;
@@ -182,7 +190,7 @@ VALIDATION_TEST(CoreSerialReader, bad_blob) {
   Reader::Serial reader("\x24\xAD\xDE\x00\x00"_view);
 
   EXPECT_EQ(reader.read_value(), 0);
-  EXPECT_EQ(reader.get_location(), Count(-1));
+  EXPECT_NOT(reader.get_location());
 
   constexpr auto error_message =
       "Serial read of blob sized 57005 bytes overran source buffer at location "
@@ -194,7 +202,7 @@ VALIDATION_TEST(CoreSerialReader, negative_blob) {
   Reader::Serial reader("\x31\x01"_view);
 
   EXPECT_EQ(reader.read_blob(), View::Bytes());
-  EXPECT_EQ(reader.get_location(), Count(-1));
+  EXPECT_NOT(reader.get_location());
 
   constexpr auto error_message = "Serial read found a negative blob size at byte location 0."_view;
   EXPECT(Log::error_contains(error_message));
@@ -204,11 +212,17 @@ VALIDATION_TEST(CoreSerialReader, read_from_empty) {
   Reader::Serial reader(""_view);
 
   EXPECT_EQ(reader.read_value(), 0);
-  EXPECT_EQ(reader.get_location(), Count(-1));
+  EXPECT_NOT(reader.get_location());
 
   constexpr auto error_message =
       "Serial read overran data buffer while reading type at byte location 0."_view;
   EXPECT(Log::error_contains(error_message));
+
+  EXPECT_EQ(reader.read_value(), S64(0));
+  EXPECT_NOT(reader.get_location());
+  reader.reset();
+  EXPECT(at_location(reader.get_location(), 0));
+  EXPECT_NOT(reader.has_content());
 }
 
 static Harness CoreSerialWriter = {
@@ -304,7 +318,7 @@ VALIDATION_TEST(CoreSerialWriter, empty_field) {
   EXPECT(blob.get_view().is_empty());
   EXPECT_NOT(number.is_blob());
   EXPECT_EQ(number.get_value(), S64(0));
-  EXPECT_EQ(reader.get_location(), buffer.get_size());
+  EXPECT(at_location(reader.get_location(), buffer.get_size()));
 }
 
 VALIDATION_TEST(CoreSerialWriter, large_blob) {
@@ -368,7 +382,7 @@ VALIDATION_TEST(CoreSerialWriter, pointer_bounds) {
   Storage::Bytes<4> buffer;
   Writer::Serial writer(buffer);
 
-  writer.set_pointer(Count(-1));
+  writer.set_pointer(Count::max);
   writer << U64(1);
 
   EXPECT_EQ(writer.get_location(), writer.get_size());

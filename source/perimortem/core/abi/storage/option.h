@@ -10,12 +10,12 @@
 // a null address and producers set its size to zero. Read the range only when present.
 typedef struct perimortem_option_view_bytes {
   const U8* data;
-  Count size;
+  ABI_CONTRACT(Count, U64) size;
 } perimortem_option_view_bytes;
 
 typedef struct perimortem_option_access_bytes {
   U8* data;
-  Count size;
+  ABI_CONTRACT(Count, U64) size;
 } perimortem_option_access_bytes;
 
 #endif

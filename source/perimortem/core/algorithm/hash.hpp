@@ -197,6 +197,8 @@ class Hash {
 
   constexpr Hash(U64 numeric) : value(hash_numeric(U64(numeric))) {}
 
+  constexpr Hash(Count numeric) : Hash(U64(numeric)) {}
+
   // Pointer identity is hashed from its complete object representation. No numeric address escapes
   // this operation or becomes a serializable value.
   template <typename pointer_type>

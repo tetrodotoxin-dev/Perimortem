@@ -20,7 +20,7 @@ using namespace Toolchain::Validation;
 static Storage::Bytes<1 << 12> io_buffer;
 
 auto fill_buffer() -> void {
-  Count* data = Data::cast<Count>(io_buffer.get_access().get_data());
+  U64* data = Data::cast<U64>(io_buffer.get_access().get_data());
   for (Count i = 0; i < io_buffer.get_size() / 8; i++) {
     data[i] = Random::generate();
   }
@@ -61,7 +61,7 @@ VALIDATION_BENCHMARK(BinaryBench, binary_read_64) {
 
 VALIDATION_BENCHMARK(BinaryBench, binary_read_view) {
   Reader::Binary<Data::ByteOrder::Little> reader(io_buffer.get_view());
-  Count accumulator = 0;
+  U64 accumulator = 0;
   while (reader.get_location() < io_buffer.get_size() - 64) {
     auto value_visitor = [&](View::Bytes chunk) { accumulator ^= chunk.get_size(); };
 

@@ -27,27 +27,27 @@ enum class ReadFailure : U8 {
   TruncatedBlob,
 };
 
-// Invalidate the cursor before a log sink can observe the failed read. The decoder's normal stack
-// frame does not reserve the diagnostic buffer.
+// Clear the cursor before a log sink can observe the failed read. The decoder's normal stack frame
+// does not reserve the diagnostic buffer.
 [[gnu::cold, clang::noinline]] static auto fail_read(
-    Reader::Serial& reader,
+    Storage::Option<Count>& cursor,
     ReadFailure failure,
     Count position,
+    Count source_size,
     U64 size = 0,
     Toolchain::Compile::SourceLocation location = Toolchain::Compile::SourceLocation::current())
     -> Reader::Serial::Value {
-  reader.set_location(Count(-1));
+  cursor = {};
 
   const auto describe = [&](Diagnostics::Message& message) {
     switch (failure) {
     case ReadFailure::MissingType:
       message << "Serial read overran data buffer while reading type at byte location "_view
-              << position << ". source_size="_view << reader.get_size();
+              << position << ". source_size="_view << source_size;
       break;
     case ReadFailure::TruncatedValue:
       message << "Serial read overran data buffer while reading value at byte location "_view
-              << position << ". source_size="_view << reader.get_size() << " encoded_size="_view
-              << size;
+              << position << ". source_size="_view << source_size << " encoded_size="_view << size;
       break;
     case ReadFailure::InvalidEncodingSize:
       message << "Serial read found invalid encoding size "_view << size
@@ -63,7 +63,7 @@ enum class ReadFailure : U8 {
     case ReadFailure::TruncatedBlob:
       message << "Serial read of blob sized "_view << size
               << " bytes overran source buffer at location "_view << position
-              << ". source_size="_view << reader.get_size() << " blob_size="_view << size;
+              << ". source_size="_view << source_size << " blob_size="_view << size;
       break;
     }
   };
@@ -75,43 +75,52 @@ enum class ReadFailure : U8 {
 
 auto Reader::Serial::read() -> Value {
   const Count source_size = source.get_size();
-  if (cursor >= source_size) [[unlikely]] {
-    return fail_read(*this, ReadFailure::MissingType, cursor);
+  if (!cursor) [[unlikely]] {
+    return Value();
   }
 
-  const Count field_start = cursor;
+  const auto selected = [](Count value) { return value; };
+
+  const auto missing = [source_size] { return source_size; };
+
+  Count index = cursor.visit(selected, missing);
+  const Count field_start = index;
+  if (index >= source_size) [[unlikely]] {
+    return fail_read(cursor, ReadFailure::MissingType, field_start, source_size);
+  }
+
   const auto* data = source.get_data();
-  const U8 byte_flag = data[cursor++];
+  const U8 byte_flag = data[index++];
   const U8 encoded_size = byte_flag & 0xF;
-  if (encoded_size > source_size - cursor) [[unlikely]] {
-    return fail_read(*this, ReadFailure::TruncatedValue, cursor, encoded_size);
+  if (encoded_size > source_size - index) [[unlikely]] {
+    return fail_read(cursor, ReadFailure::TruncatedValue, index, source_size, encoded_size);
   }
 
   U64 magnitude;
   switch (encoded_size) {
   case 1:
-    magnitude = data[cursor];
+    magnitude = data[index];
     break;
   case 2:
-    magnitude = Data::read<stream_endian, U16>(data + cursor);
+    magnitude = Data::read<stream_endian, U16>(data + index);
     break;
   case 4:
-    magnitude = Data::read<stream_endian, U32>(data + cursor);
+    magnitude = Data::read<stream_endian, U32>(data + index);
     break;
   case 8:
-    magnitude = Data::read<stream_endian, U64>(data + cursor);
+    magnitude = Data::read<stream_endian, U64>(data + index);
     break;
   default:
-    return fail_read(*this, ReadFailure::InvalidEncodingSize, cursor, encoded_size);
+    return fail_read(cursor, ReadFailure::InvalidEncodingSize, index, source_size, encoded_size);
   }
 
-  cursor += encoded_size;
+  index += encoded_size;
 
   const Bool negative = (byte_flag & negate_flag) != 0;
   constexpr U64 signed_maximum = U64(-1) >> 1;
   const U64 limit = negative ? signed_maximum + 1 : signed_maximum;
   if (magnitude > limit) [[unlikely]] {
-    return fail_read(*this, ReadFailure::MagnitudeOverflow, field_start);
+    return fail_read(cursor, ReadFailure::MagnitudeOverflow, field_start, source_size);
   }
 
   // Reconstruct the original two's complement bits with unsigned subtraction. This restores the
@@ -122,29 +131,28 @@ auto Reader::Serial::read() -> Value {
   }
 
   const S64 value = Data::bit_cast<S64>(signed_bits);
-
   if (!(byte_flag & blob_flag)) {
+    cursor = index;
     return Value(value);
   }
 
   if (value < 0) [[unlikely]] {
-    return fail_read(*this, ReadFailure::NegativeBlobSize, field_start);
+    return fail_read(cursor, ReadFailure::NegativeBlobSize, field_start, source_size);
   }
 
-  const Count blob_size = Count(value);
-  if (blob_size > source_size - cursor) [[unlikely]] {
-    return fail_read(*this, ReadFailure::TruncatedBlob, cursor, U64(value));
+  if (U64(value) > source_size - index) [[unlikely]] {
+    return fail_read(cursor, ReadFailure::TruncatedBlob, index, source_size, U64(value));
   }
 
   // The returned View references bytes in the Serial source. Advance past that range so the next
   // read begins at the following field.
-  auto blob_start = data + cursor;
-  cursor += blob_size;
+  const Count blob_size(value);
+  cursor = index + blob_size;
   if (blob_size == 0) {
     return View::Bytes();
   }
 
-  return View::Bytes(blob_start[0], blob_size);
+  return View::Bytes(data[index], blob_size);
 }
 
 auto Reader::Serial::read_value() -> S64 {

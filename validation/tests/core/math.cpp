@@ -31,6 +31,9 @@ VALIDATION_TEST(CoreMath, scalar_magnitude) {
   EXPECT_EQ(Math::Scalar::magnitude<U64>(signed_minimum), U64(1) << 63);
   EXPECT_EQ(Math::Scalar::magnitude<U64>(S8(-128)), U64(128));
   EXPECT_EQ(Math::Scalar::magnitude<U64>(U16(65535)), U64(65535));
+
+  static_assert(Math::Scalar::magnitude<Count>(S8(-128)) == 128);
+  EXPECT_EQ(Math::Scalar::magnitude<Count>(signed_minimum + 1), Count::max);
 }
 
 VALIDATION_TEST(CoreMath, scalar_bit_width) {

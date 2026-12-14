@@ -32,8 +32,9 @@ class Matrix {
   constexpr Matrix(Math::Size<U32, dimensions> source_size, Access::Vector<data_type> source) {
     Count count = 1;
     for (Count axis = 0; axis < dimensions; axis++) {
-      Count product;
-      if (__builtin_mul_overflow(count, Count(source_size[axis]), &product)) {
+      U64 product;
+      const Bool overflow = __builtin_mul_overflow(U64(count), source_size[axis], &product);
+      if (overflow || product > Count::max) {
         if (!source_size.is_empty()) {
           return;
         }
@@ -54,6 +55,10 @@ class Matrix {
   }
 
   constexpr auto operator[](Math::Point<S64, dimensions> point) -> Storage::Option<data_type&> {
+    if (values.is_empty()) {
+      return {};
+    }
+
     Count index = 0;
     Count stride = 1;
     for (Count axis = 0; axis < dimensions; axis++) {

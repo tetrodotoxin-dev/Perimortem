@@ -75,7 +75,7 @@ auto Algorithm::Search::match(View::Bytes src, View::Bytes value) -> Storage::Op
       const auto test_ranges = _mm256_and_si256(head_slots, tail_slots);
       auto range_mask = U32(_mm256_movemask_epi8(test_ranges));
       while (range_mask) {
-        const auto index = __builtin_ctzg(range_mask);
+        const Count index = __builtin_ctzg(range_mask);
         range_mask &= range_mask - 1;
 
         // Zero bytes beyond the target length before comparing the complete register. One vector
@@ -129,7 +129,7 @@ auto Algorithm::Search::match(View::Bytes src, U8 value) -> Storage::Option<Coun
       const auto source_hits = _mm256_cmpeq_epi8(source_block, test_mask);
       const auto range_mask = U32(_mm256_movemask_epi8(source_hits));
       if (range_mask) {
-        auto index = __builtin_ctzg(range_mask);
+        const Count index = __builtin_ctzg(range_mask);
         return i + index;
       }
     }

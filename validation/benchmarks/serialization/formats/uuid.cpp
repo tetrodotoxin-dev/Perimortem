@@ -50,7 +50,7 @@ VALIDATION_BENCHMARK(SerializationUuid, serialize_x1024) {
 }
 
 VALIDATION_BENCHMARK(SerializationUuid, deserialize_dashed_x1024) {
-  Count value = 0;
+  U64 value = 0;
   for (Count i = 0; i < uuid_batch; i++) {
     const auto* source =
         ((U64(i) + uuid_source_offset) & 1) == 0 ? &dashed_source_a : &dashed_source_b;
@@ -64,7 +64,7 @@ VALIDATION_BENCHMARK(SerializationUuid, deserialize_dashed_x1024) {
 }
 
 VALIDATION_BENCHMARK(SerializationUuid, deserialize_packed_x1024) {
-  Count value = 0;
+  U64 value = 0;
   for (Count i = 0; i < uuid_batch; i++) {
     const auto* source =
         ((U64(i) + uuid_source_offset) & 1) == 0 ? &packed_source_a : &packed_source_b;
@@ -78,7 +78,7 @@ VALIDATION_BENCHMARK(SerializationUuid, deserialize_packed_x1024) {
 }
 
 VALIDATION_BENCHMARK(SerializationUuid, validate_dashed_x1024) {
-  Count value = 0;
+  U64 value = 0;
   for (Count i = 0; i < uuid_batch; i++) {
     const auto* source =
         ((U64(i) + uuid_source_offset) & 1) == 0 ? &dashed_source_a : &dashed_source_b;
@@ -92,7 +92,7 @@ VALIDATION_BENCHMARK(SerializationUuid, validate_dashed_x1024) {
 }
 
 VALIDATION_BENCHMARK(SerializationUuid, validate_packed_x1024) {
-  Count value = 0;
+  U64 value = 0;
   for (Count i = 0; i < uuid_batch; i++) {
     const auto* source =
         ((U64(i) + uuid_source_offset) & 1) == 0 ? &packed_source_a : &packed_source_b;

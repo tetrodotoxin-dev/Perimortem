@@ -63,7 +63,7 @@ class Bytes {
 
   constexpr auto operator[](Count index) const -> U8 { return index < size ? data[index] : U8(); }
 
-  constexpr auto slice(Count start, Count requested_size = Count(-1)) const -> Bytes {
+  constexpr auto slice(Count start, Count requested_size = Count::max) const -> Bytes {
     if (start >= size) {
       return Bytes();
     }

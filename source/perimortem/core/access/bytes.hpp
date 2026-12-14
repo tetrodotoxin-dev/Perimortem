@@ -49,7 +49,7 @@ class Bytes {
     return data[index];
   }
 
-  constexpr auto slice(Count start, Count requested_size = Count(-1)) const -> Bytes {
+  constexpr auto slice(Count start, Count requested_size = Count::max) const -> Bytes {
     if (start >= size) [[unlikely]] {
       return Bytes(*data, 0);
     }

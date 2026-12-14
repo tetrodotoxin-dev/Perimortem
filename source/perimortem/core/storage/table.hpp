@@ -69,7 +69,8 @@ class Table {
   static consteval auto max_length() -> Count {
     Count max = 0;
     for (Count i = 0; i < get_source_count(); i++) {
-      max = max > source[i].key.get_size() + 1 ? max : source[i].key.get_size() + 1;
+      const Count length = source[i].key.get_size() + 1;
+      max = max > length ? max : length;
     }
 
     return max;
@@ -94,7 +95,7 @@ class Table {
 
       Count total = 0;
       for (Count i = 0; i < max_length(); i++) {
-        buffer_coordinates[i].byte_index = total;
+        buffer_coordinates[i].byte_index = U16(total);
         total += buckets[i];
 
         buckets[i] = buffer_coordinates[i].byte_index;
@@ -102,7 +103,7 @@ class Table {
 
       total = 0;
       for (Count size = 0; size < max_length(); size++) {
-        buffer_coordinates[size].item_index = total;
+        buffer_coordinates[size].item_index = U8(total);
         for (Count i = 0; i < get_source_count(); i++) {
           if (source[i].key.get_size() != size) {
             continue;

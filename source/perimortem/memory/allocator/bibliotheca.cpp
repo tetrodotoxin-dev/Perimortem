@@ -53,7 +53,7 @@ class alignas(64) Slab {
   static constexpr Count allocator_size = (megabytes_2 << 4) + megabytes_2;
   static auto get(Count block_size) -> Slab* {
     // The block extent includes its Preface. Leave room for the Slab header before rounding.
-    const Count required_size = Math::Scalar::max(allocator_size, sizeof(Slab) + block_size);
+    const Count required_size = Math::Scalar::max(allocator_size, Count(sizeof(Slab)) + block_size);
     void* mapped_memory = nullptr;
 
 #ifdef TOOLCHAIN_WASM
@@ -63,7 +63,7 @@ class alignas(64) Slab {
 
     // Count remains a 64 bit quantity on Wasm32. The allocator boundary accepts a CppSize so every
     // Slab records the exact size passed to aligned_alloc.
-    if (size > Count(CppSize(-1))) [[unlikely]] {
+    if (size > CppSize(-1)) [[unlikely]] {
       Diagnostics::Log::fatal("Requested slab exceeds the address space."_view);
     }
 

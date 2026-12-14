@@ -81,20 +81,16 @@ class Set : private allocator_type {
   // Removal marks its bucket as a sentinel so later probes continue to keys displaced by the
   // removed key. A missing key returns False.
   auto remove(const key_type& key) -> Bool {
-    const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1)) {
-      return False;
-    }
+    const auto erase = [this](Count bucket) {
+      get_allocator().destroy(keys + bucket, 1);
+      mark_sentinel(bucket);
+      size--;
+      return True;
+    };
 
-    if (!is_occupied(hashes[bucket])) {
-      return False;
-    }
+    const auto missing = [] { return False; };
 
-    get_allocator().destroy(keys + bucket, 1);
-    mark_sentinel(bucket);
-
-    size--;
-    return True;
+    return find_key(key).visit(erase, missing);
   }
 
   // Removes every current key while retaining table capacity for reuse. `reset()` returns the Set
@@ -123,16 +119,13 @@ class Set : private allocator_type {
   // The returned reference designates the stored key until a call to `ensure_capacity()`,
   // `insert()`, `remove()`, `clear()`, or `reset()`.
   auto find(const key_type& key) const -> Core::Storage::Option<const key_type&> {
-    const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1)) {
-      return {};
-    }
+    const auto selected = [this](Count bucket) -> Core::Storage::Option<const key_type&> {
+      return keys[bucket];
+    };
 
-    if (!is_occupied(hashes[bucket])) {
-      return {};
-    }
+    const auto missing = [] { return Core::Storage::Option<const key_type&>(); };
 
-    return keys[bucket];
+    return find_key(key).visit(selected, missing);
   }
 
   auto contains(const key_type& key) const -> Bool { return bool(find(key)); }
@@ -213,9 +206,9 @@ class Set : private allocator_type {
 
   static constexpr auto allocation_size(Count capacity) -> Count {
     const Count offset = key_offset(capacity);
-    constexpr Count maximum_size = Count(-1);
+    constexpr Count maximum_size = Count::max;
     if (offset == maximum_size || capacity > (maximum_size - offset) / sizeof(key_type)) {
-      return Count(-1);
+      return maximum_size;
     }
 
     return offset + sizeof(key_type) * capacity;
@@ -243,12 +236,12 @@ class Set : private allocator_type {
     }
 
     const U32 hash = get_hash(key);
-    const Count bucket = find_bucket(key, hash);
-    if (is_occupied(hashes[bucket])) {
+    const auto probe = probe_key(key, hash);
+    if (probe.found) {
       return False;
     }
 
-    construct_key(bucket, hash, Core::Data::take(factory));
+    construct_key(probe.bucket, hash, Core::Data::take(factory));
     if (requires_rehash()) {
       U32 requested_buckets = bucket_count;
       if (Count(size) * 10 > Count(bucket_count) * 9) {
@@ -288,14 +281,29 @@ class Set : private allocator_type {
     }
   }
 
-  auto find_bucket(const key_type& key, U32 hash) const -> Count {
+  class Probe {
+   public:
+    Count bucket;
+    Bool found;
+  };
+
+  auto find_key(const key_type& key) const -> Core::Storage::Option<Count> {
     if (bucket_count == 0) {
-      return Count(-1);
+      return {};
     }
 
+    const auto probe = probe_key(key, get_hash(key));
+    if (probe.found) {
+      return probe.bucket;
+    }
+
+    return {};
+  }
+
+  auto probe_key(const key_type& key, U32 hash) const -> Probe {
     const U32 control_hash = mark_occupied(hash);
     Count bucket = compute_bucket_index(hash);
-    Count first_sentinel = Count(-1);
+    Core::Storage::Option<Count> first_sentinel;
 
     // A sentinel can accept insertion, but lookup must continue in case the key appears later in
     // the probe chain. A genuinely empty bucket terminates the search and returns the earliest
@@ -303,18 +311,20 @@ class Set : private allocator_type {
     while (True) {
       const U32 stored_hash = hashes[bucket];
       if (stored_hash == 0) {
-        return first_sentinel == Count(-1) ? bucket : first_sentinel;
+        const auto selected = [](Count index) { return index; };
+
+        const auto missing = [bucket] { return bucket; };
+
+        return Probe(first_sentinel.visit(selected, missing), False);
       }
 
       const Bool occupied = is_occupied(stored_hash);
       if (occupied && stored_hash == control_hash && keys[bucket] == key) {
-        return bucket;
+        return Probe(bucket, True);
       }
 
-      if (!occupied) {
-        if (first_sentinel == Count(-1)) {
-          first_sentinel = bucket;
-        }
+      if (!occupied && !first_sentinel) {
+        first_sentinel = bucket;
       }
 
       bucket = (bucket + 1) & (bucket_count - 1);
@@ -344,7 +354,7 @@ class Set : private allocator_type {
         continue;
       }
 
-      const Count destination = find_bucket(old_keys[bucket], old_hashes[bucket]);
+      const Count destination = probe_key(old_keys[bucket], old_hashes[bucket]).bucket;
       relocate_key(keys + destination, old_keys[bucket]);
       hashes[destination] = old_hashes[bucket];
       active_buckets++;
@@ -357,13 +367,13 @@ class Set : private allocator_type {
   }
 
   static constexpr auto key_offset(Count capacity) -> Count {
-    if (capacity > Count(-1) / sizeof(U32)) {
-      return Count(-1);
+    if (capacity > Count::max / sizeof(U32)) {
+      return Count::max;
     }
 
     const Count controls = sizeof(U32) * capacity;
-    if (controls > Count(-1) - (alignof(key_type) - 1)) {
-      return Count(-1);
+    if (controls > Count::max - (alignof(key_type) - 1)) {
+      return Count::max;
     }
 
     return Core::Data::align<alignof(key_type)>(controls);

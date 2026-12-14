@@ -12,24 +12,24 @@
 //
 // Indexing returns the element address or null outside the range. Slicing clamps the requested
 // size. A start outside the range returns an empty Access with the original address.
-#define PERIMORTEM_DECLARE_ACCESS_VECTOR(type, record, view_record) \
-  typedef struct record {                                           \
-    type* data;                                                     \
-    Count size;                                                     \
-  } record;                                                         \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                    \
-  record record##_create(type* data, Count size);                   \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                    \
-  type* record##_get_data(record access);                           \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                    \
-  Count record##_get_size(record access);                           \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                    \
-  U8 record##_is_empty(record access);                              \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                    \
-  type* record##_get(record access, Count index);                   \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                    \
-  record record##_slice(record access, Count start, Count size);    \
-  C_LINKAGE EXPORTED(PERIMORTEM)                                    \
+#define PERIMORTEM_DECLARE_ACCESS_VECTOR(type, record, view_record)                         \
+  typedef struct record {                                                                   \
+    type* data;                                                                             \
+    ABI_CONTRACT(Count, U64) size;                                                          \
+  } record;                                                                                 \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                            \
+  record record##_create(type* data, ABI_CONTRACT(Count, U64) size);                        \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                            \
+  type* record##_get_data(record access);                                                   \
+  C_LINKAGE EXPORTED(PERIMORTEM) ABI_CONTRACT(Count, U64) record##_get_size(record access); \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                            \
+  U8 record##_is_empty(record access);                                                      \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                            \
+  type* record##_get(record access, ABI_CONTRACT(Count, U64) index);                        \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                            \
+  record record##_slice(                                                                    \
+      record access, ABI_CONTRACT(Count, U64) start, ABI_CONTRACT(Count, U64) size);        \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                            \
   view_record record##_get_view(record access);
 
 PERIMORTEM_DECLARE_ACCESS_VECTOR(U8, perimortem_access_vector_u8, perimortem_view_vector_u8)

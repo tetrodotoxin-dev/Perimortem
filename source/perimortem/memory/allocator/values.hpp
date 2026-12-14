@@ -81,7 +81,7 @@ class Values {
 
   // Doubles retained capacity while preserving requests too large to double.
   static constexpr auto next_capacity(Count current, Count required, Count initial = 32) -> Count {
-    const Count doubled = current > Count(-1) / 2 ? Count(-1) : current * 2;
+    const Count doubled = current > Count::max / 2 ? Count::max : current * Count(2);
     const Count grown = doubled > initial ? doubled : initial;
     return grown > required ? grown : required;
   }

@@ -129,8 +129,8 @@ class Path {
   // succeeds without changing the path. The suffix may refer to this Path.
   EXPORTED(PERIMORTEM) auto append(Core::View::Bytes relative) -> Bool;
 
-  // Removes up to `layers` from the path. `Count(-1)` moves directly to the filesystem root. Detach
-  // stops at the root and keeps the buffer for later appends.
+  // Removes up to `layers` from the path. `Count::max` reaches the filesystem root. Detach stops at
+  // the root and keeps the buffer for later appends.
   EXPORTED(PERIMORTEM) auto detach(Count layers) -> void;
 
   template <typename other_bytes_type>

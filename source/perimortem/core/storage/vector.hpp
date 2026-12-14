@@ -67,7 +67,7 @@ class Vector {
 
   constexpr auto operator[](Count index) const -> const type& { return values.source_block[index]; }
 
-  constexpr auto slice(Count start, Count size = Count(-1)) const -> Core::View::Vector<type> {
+  constexpr auto slice(Count start, Count size = Count::max) const -> Core::View::Vector<type> {
     return get_view().slice(start, size);
   }
 

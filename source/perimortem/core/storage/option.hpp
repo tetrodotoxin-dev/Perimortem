@@ -176,6 +176,35 @@ class Option {
   }
 };
 
+// Count is a U64 that reserves it's highest bit for it's null state. Option uses that bit to encode `None`
+// allowing it to fit in 8 bytes which U64 can't as the whole bit range needs to be expressable for uses cases such as 64 bit masks.
+template <>
+class Option<Count> {
+ public:
+  constexpr Option() = default;
+  constexpr Option(Count selected) : value(selected) {}
+
+  constexpr explicit operator bool() const { return value != none; }
+
+  constexpr explicit operator Bool() const { return value != none; }
+
+  template <typename value_visitor, typename none_visitor>
+  constexpr auto visit(value_visitor selected, none_visitor missing) const -> decltype(auto) {
+    if (value == none) {
+      return missing();
+    }
+
+    return selected(Count(value));
+  }
+
+ private:
+  static constexpr U64 none = ~U64(0);
+
+  static_assert(none > Count::max);
+
+  U64 value = none;
+};
+
 template <typename value_type>
   requires(__is_same(value_type, __remove_cvref(value_type))) &&
           requires { typename value_type::option_data_type; }

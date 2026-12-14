@@ -44,6 +44,10 @@ class Matrix {
   }
 
   constexpr auto operator[](Math::Point<S64, dimensions> point) const -> data_type {
+    if (values.is_empty()) {
+      return data_type();
+    }
+
     Count index = 0;
     Count stride = 1;
     for (Count axis = 0; axis < dimensions; axis++) {
@@ -74,8 +78,9 @@ class Matrix {
       -> Storage::Option<Count> {
     Count count = 1;
     for (Count axis = 0; axis < dimensions; axis++) {
-      Count product;
-      if (__builtin_mul_overflow(count, Count(source_size[axis]), &product)) {
+      U64 product;
+      const Bool overflow = __builtin_mul_overflow(U64(count), source_size[axis], &product);
+      if (overflow || product > Count::max) {
         // An empty axis makes the total zero even when the preceding extents overflow.
         if (source_size.is_empty()) {
           return Count(0);

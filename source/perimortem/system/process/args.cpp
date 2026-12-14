@@ -111,7 +111,11 @@ static auto valid_value(Process::Args::Type type, View::Bytes value) -> Bool {
     return False;
   }
 
-  return reader.is_valid() && reader.get_location() == value.get_size();
+  const auto complete = [&](Count position) { return Bool(position == value.get_size()); };
+
+  const auto missing = [] { return False; };
+
+  return reader.get_location().visit(complete, missing);
 }
 
 static auto log_argument_error(View::Bytes message, View::Bytes argument) -> void {
@@ -121,7 +125,7 @@ static auto log_argument_error(View::Bytes message, View::Bytes argument) -> voi
 }
 
 static constexpr auto help_label_size(View::Bytes key) -> Count {
-  return key.is_empty() ? "<value>"_view.get_size() : key.get_size() + 1;
+  return key.is_empty() ? "<value>"_view.get_size() : Count(key.get_size() + 1);
 }
 
 static auto append_help_label(Global::Bytes& output, View::Bytes key) -> void {
@@ -151,7 +155,7 @@ static auto render_help(
     Process::Args::Configuration config) -> void {
   const auto rule = config.positional;
   const Bool show_positional = rule.required != 0 || rule.extra != 0;
-  Count width = show_positional ? help_label_size({}) : 0;
+  Count width = show_positional ? help_label_size({}) : Count();
   for (Count index = 0; index < config.options.get_size(); ++index) {
     width = Math::Scalar::max(width, help_label_size(config.options[index].name));
   }
@@ -198,14 +202,11 @@ static auto store_text(Global::Bytes& storage, View::Bytes source) -> View::Byte
   return storage.get_view().slice(offset, source.get_size());
 }
 
-static auto find_option(View::Vector<Process::Args::Option> options, View::Bytes name) -> Count {
-  for (Count index = 0; index < options.get_size(); ++index) {
-    if (options[index].name == name) {
-      return index;
-    }
-  }
+static auto find_option(View::Vector<Process::Args::Option> options, View::Bytes name)
+    -> Storage::Option<Count> {
+  const auto matches = [name](const Process::Args::Option& option) { return option.name == name; };
 
-  return Count(-1);
+  return Algorithm::Search::candidate(options, matches);
 }
 
 auto Process::Args::parse(View::Vector<View::Bytes> arguments, Configuration configuration)
@@ -230,7 +231,7 @@ Process::Args::Args(View::Vector<View::Bytes> arguments, Configuration configura
 
     const Bool named = valid_name(option.name);
     const Bool supported = valid_rule(option.rule);
-    const Bool unique = find_option(options, option.name) == Count(-1);
+    const Bool unique = !find_option(options, option.name);
     if (!named || !supported || !unique) {
       log_argument_error("invalid option configuration"_view, option.name);
       valid = False;
@@ -258,14 +259,19 @@ Process::Args::Args(View::Vector<View::Bytes> arguments, Configuration configura
     Type type = positional_rule.type;
     if (argument[0] == '-') {
       const auto option = parse_option(argument);
-      const Count selected = find_option(configured, option.key);
-      if (selected != Count(-1)) {
+      const auto select = [&](Count selected) {
         value = option.value;
         values = &named_groups[selected].values;
         type = configured[selected].rule.type;
-      } else if (!signed_positional || argument[1] < '0' || argument[1] > '9') {
-        values = nullptr;
-      }
+      };
+
+      const auto missing = [&] {
+        if (!signed_positional || argument[1] < '0' || argument[1] > '9') {
+          values = nullptr;
+        }
+      };
+
+      find_option(configured, option.key).visit(select, missing);
     }
 
     const Bool positional_value = values == &positional;
@@ -299,7 +305,7 @@ Process::Args::Args(View::Vector<View::Bytes> arguments, Configuration configura
 
   Count byte_count = 0;
   const auto measure = [&](View::Bytes value) {
-    if (value.get_size() > Count(CppSize(-1)) - byte_count) [[unlikely]] {
+    if (value.get_size() > Count::max - byte_count) [[unlikely]] {
       Diagnostics::Log::fatal("Args text exceeds the platform address range."_view);
     }
 

@@ -115,16 +115,13 @@ class Map : private allocator_type {
   auto assign(const key_type& key, const value_type& value) -> Core::Storage::Option<value_type&>
     requires(__is_constructible(value_type, const value_type&))
   {
-    const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1)) {
-      return {};
-    }
+    const auto selected = [&](value_type& current) -> Core::Storage::Option<value_type&> {
+      return replace_value(current, value);
+    };
 
-    if (!is_occupied(hashes[bucket])) {
-      return {};
-    }
+    const auto missing = [] { return Core::Storage::Option<value_type&>(); };
 
-    return replace_value(buckets[bucket].value, value);
+    return find(key).visit(selected, missing);
   }
 
   // Moves a replacement value only when the key is already stored. A missing key leaves the Map and
@@ -132,45 +129,36 @@ class Map : private allocator_type {
   auto assign(const key_type& key, value_type&& value) -> Core::Storage::Option<value_type&>
     requires(__is_constructible(value_type, value_type &&))
   {
-    const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1)) {
-      return {};
-    }
+    const auto selected = [&](value_type& current) -> Core::Storage::Option<value_type&> {
+      return replace_value_by_move(current, value);
+    };
 
-    if (!is_occupied(hashes[bucket])) {
-      return {};
-    }
+    const auto missing = [] { return Core::Storage::Option<value_type&>(); };
 
-    return replace_value_by_move(buckets[bucket].value, value);
+    return find(key).visit(selected, missing);
   }
 
   // Returns the current value for `key`, or None when the Map does not contain that key. The
   // returned reference follows the Map reference lifetime contract and permits direct value
   // mutation.
   auto find(const key_type& key) -> Core::Storage::Option<value_type&> {
-    const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1)) {
-      return {};
-    }
+    const auto selected = [this](Count bucket) -> Core::Storage::Option<value_type&> {
+      return buckets[bucket].value;
+    };
 
-    if (!is_occupied(hashes[bucket])) {
-      return {};
-    }
+    const auto missing = [] { return Core::Storage::Option<value_type&>(); };
 
-    return buckets[bucket].value;
+    return find_key(key).visit(selected, missing);
   }
 
   auto find(const key_type& key) const -> Core::Storage::Option<const value_type&> {
-    const Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1)) {
-      return {};
-    }
+    const auto selected = [this](Count bucket) -> Core::Storage::Option<const value_type&> {
+      return buckets[bucket].value;
+    };
 
-    if (!is_occupied(hashes[bucket])) {
-      return {};
-    }
+    const auto missing = [] { return Core::Storage::Option<const value_type&>(); };
 
-    return buckets[bucket].value;
+    return find_key(key).visit(selected, missing);
   }
 
   auto contains(const key_type& key) const -> Bool { return bool(find(key)); }
@@ -204,20 +192,16 @@ class Map : private allocator_type {
   // Removal marks its bucket as a sentinel so later probes continue to keys displaced by the
   // removed key. A missing key returns False.
   auto remove(const key_type& key) -> Bool {
-    Count bucket = find_bucket(key, get_hash(key));
-    if (bucket == Count(-1)) {
-      return False;
-    }
+    const auto erase = [this](Count bucket) {
+      get_allocator().destroy(buckets + bucket, 1);
+      mark_sentinel(bucket);
+      size--;
+      return True;
+    };
 
-    if (!is_occupied(hashes[bucket])) {
-      return False;
-    }
+    const auto missing = [] { return False; };
 
-    get_allocator().destroy(buckets + bucket, 1);
-    mark_sentinel(bucket);
-
-    size--;
-    return True;
+    return find_key(key).visit(erase, missing);
   }
 
   // Returns the current value for `key`. When the key is missing, copies the key and default
@@ -230,16 +214,16 @@ class Map : private allocator_type {
     }
 
     const U32 hash = get_hash(key);
-    Count bucket = find_bucket(key, hash);
-    if (is_occupied(hashes[bucket])) {
-      return buckets[bucket].value;
+    const auto probe = probe_key(key, hash);
+    if (probe.found) {
+      return buckets[probe.bucket].value;
     }
 
     const auto create_pair = [&key] { return Bucket(key, value_type()); };
 
-    construct_bucket(bucket, hash, create_pair);
+    construct_bucket(probe.bucket, hash, create_pair);
 
-    bucket = rehash_after_insert(bucket);
+    const Count bucket = rehash_after_insert(probe.bucket);
     return buckets[bucket].value;
   }
 
@@ -313,10 +297,10 @@ class Map : private allocator_type {
 
   static constexpr auto allocation_size(Count capacity) -> Count {
     const Count offset = pair_offset(capacity);
-    constexpr Count maximum_size = Count(-1);
+    constexpr Count maximum_size = Count::max;
     if (offset == maximum_size ||
         capacity > (maximum_size - offset) / sizeof(Container::Bucket<key_type, value_type>)) {
-      return Count(-1);
+      return maximum_size;
     }
 
     return offset + sizeof(Container::Bucket<key_type, value_type>) * capacity;
@@ -355,7 +339,11 @@ class Map : private allocator_type {
       requested_buckets <<= 1;
     }
 
-    return grow(requested_buckets, inserted_bucket);
+    const auto selected = [](Count bucket) { return bucket; };
+
+    const auto missing = []() -> Count { __builtin_trap(); };
+
+    return grow(requested_buckets, inserted_bucket).visit(selected, missing);
   }
 
   template <typename factory_type>
@@ -378,13 +366,14 @@ class Map : private allocator_type {
     }
 
     const U32 hash = get_hash(key);
-    Count bucket = find_bucket(key, hash);
-    if (is_occupied(hashes[bucket])) {
+    const auto probe = probe_key(key, hash);
+    if (probe.found) {
       return {};
     }
 
-    construct_bucket(bucket, hash, Core::Data::take(factory));
-    bucket = rehash_after_insert(bucket);
+    construct_bucket(probe.bucket, hash, Core::Data::take(factory));
+
+    const Count bucket = rehash_after_insert(probe.bucket);
     return buckets[bucket].value;
   }
 
@@ -421,14 +410,29 @@ class Map : private allocator_type {
     }
   }
 
-  auto find_bucket(const key_type& key, U32 hash) const -> Count {
+  class Probe {
+   public:
+    Count bucket;
+    Bool found;
+  };
+
+  auto find_key(const key_type& key) const -> Core::Storage::Option<Count> {
     if (bucket_count == 0) {
-      return Count(-1);
+      return {};
     }
 
+    const auto probe = probe_key(key, get_hash(key));
+    if (probe.found) {
+      return probe.bucket;
+    }
+
+    return {};
+  }
+
+  auto probe_key(const key_type& key, U32 hash) const -> Probe {
     const U32 control_hash = mark_occupied(hash);
     Count bucket = compute_bucket_index(hash);
-    Count first_sentinel = Count(-1);
+    Core::Storage::Option<Count> first_sentinel;
 
     // A sentinel can accept insertion, but lookup must continue in case the key appears later in
     // the probe chain. A genuinely empty bucket terminates the search and returns the earliest
@@ -436,25 +440,28 @@ class Map : private allocator_type {
     while (True) {
       const U32 stored_hash = hashes[bucket];
       if (stored_hash == 0) {
-        return first_sentinel == Count(-1) ? bucket : first_sentinel;
+        const auto selected = [](Count index) { return index; };
+
+        const auto missing = [bucket] { return bucket; };
+
+        return Probe(first_sentinel.visit(selected, missing), False);
       }
 
       const Bool occupied = is_occupied(stored_hash);
       if (occupied && stored_hash == control_hash && buckets[bucket].key == key) {
-        return bucket;
+        return Probe(bucket, True);
       }
 
-      if (!occupied) {
-        if (first_sentinel == Count(-1)) {
-          first_sentinel = bucket;
-        }
+      if (!occupied && !first_sentinel) {
+        first_sentinel = bucket;
       }
 
       bucket = (bucket + 1) & (bucket_count - 1);
     }
   }
 
-  auto grow(U32 new_bucket_count, Count tracked_bucket = Count(-1)) -> Count {
+  auto grow(U32 new_bucket_count, Core::Storage::Option<Count> tracked = {})
+      -> Core::Storage::Option<Count> {
     // Contiguous control hashes reject most probes before loading a key or value. Sharing their
     // allocation with the aligned buckets keeps table growth and release to one allocator operation
     // each.
@@ -474,20 +481,25 @@ class Map : private allocator_type {
       hashes[bucket] = 0;
     }
 
-    Count relocated_bucket = Count(-1);
+    Core::Storage::Option<Count> relocated_bucket;
+
     for (Count bucket = 0; bucket < old_bucket_count; bucket++) {
       if (!is_occupied(old_hashes[bucket])) {
         continue;
       }
 
-      const Count destination = find_bucket(old_buckets[bucket].key, old_hashes[bucket]);
+      const Count destination = probe_key(old_buckets[bucket].key, old_hashes[bucket]).bucket;
       relocate_bucket(buckets + destination, old_buckets[bucket]);
       hashes[destination] = old_hashes[bucket];
       active_buckets++;
       size++;
       get_allocator().destroy(old_buckets + bucket, 1);
 
-      if (bucket == tracked_bucket) {
+      const auto untracked = [] { return False; };
+
+      const auto is_tracked = [bucket](Count index) { return Bool(bucket == index); };
+
+      if (tracked.visit(is_tracked, untracked)) {
         relocated_bucket = destination;
       }
     }
@@ -498,13 +510,13 @@ class Map : private allocator_type {
   }
 
   static constexpr auto pair_offset(Count capacity) -> Count {
-    if (capacity > Count(-1) / sizeof(U32)) {
-      return Count(-1);
+    if (capacity > Count::max / sizeof(U32)) {
+      return Count::max;
     }
 
     const Count controls = sizeof(U32) * capacity;
-    if (controls > Count(-1) - (alignof(Container::Bucket<key_type, value_type>) - 1)) {
-      return Count(-1);
+    if (controls > Count::max - (alignof(Container::Bucket<key_type, value_type>) - 1)) {
+      return Count::max;
     }
 
     return Core::Data::align<alignof(Container::Bucket<key_type, value_type>)>(controls);

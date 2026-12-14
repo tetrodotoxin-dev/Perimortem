@@ -15,7 +15,7 @@ static Harness CoreMathRange = {
 VALIDATION_TEST(CoreMathRange, overlap) {
   constexpr Math::Range source = {2, 4};
 
-  constexpr Math::Range invalid = {Count(-1), 1};
+  constexpr Math::Range invalid = {Count::max, 1};
 
   EXPECT(source.has_overlap({5, 3}));
   EXPECT_NOT(source.has_overlap({6, 3}));
@@ -35,24 +35,25 @@ VALIDATION_TEST(CoreMathRange, include) {
 
 VALIDATION_TEST(CoreMathRange, representable_end) {
   Math::Range range;
-  EXPECT(range.include(Count(-2)));
-  EXPECT_EQ(range.start, Count(-2));
+  const Count last_index(Count::max - 1);
+  EXPECT(range.include(last_index));
+  EXPECT_EQ(range.start, last_index);
   EXPECT_EQ(range.size, Count(1));
 
   const auto end = range.try_end();
   ASSERT(end);
 
-  auto value_visitor = [&](Count value) { EXPECT_EQ(value, Count(-1)); };
+  auto value_visitor = [&](Count value) { EXPECT_EQ(value, Count::max); };
 
   auto none_visitor = []() {};
 
   end.visit(value_visitor, none_visitor);
 
-  EXPECT_NOT(range.include(Count(-1)));
-  EXPECT_EQ(range.start, Count(-2));
+  EXPECT_NOT(range.include(Count::max));
+  EXPECT_EQ(range.start, last_index);
   EXPECT_EQ(range.size, Count(1));
 
-  Math::Range invalid = {Count(-1), 1};
+  Math::Range invalid = {Count::max, 1};
 
   EXPECT_NOT(invalid.is_valid());
   EXPECT_NOT(invalid.try_end());

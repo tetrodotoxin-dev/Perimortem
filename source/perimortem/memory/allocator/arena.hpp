@@ -73,7 +73,7 @@ class Arena {
 
     // Keep an overflowing element count on the allocation failure path rather than returning a
     // small buffer with a large advertised range.
-    const Count bytes = size > Count(-1) / sizeof(type) ? Count(-1) : sizeof(type) * size;
+    const Count bytes = size > Count::max / sizeof(type) ? Count::max : Count(sizeof(type)) * size;
     auto ptr = allocate(bytes).get_data();
     return Core::Access::Vector<type>(Core::Data::cast<type>(ptr), size);
   }

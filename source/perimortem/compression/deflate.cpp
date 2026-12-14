@@ -475,7 +475,7 @@ auto Deflate::get_bound(Count source_size) -> Storage::Option<Count> {
   }
 
   const Count overhead = zlib_wrapper_size + block_count * stored_block_header_size;
-  if (source_size > Count(-1) - overhead) [[unlikely]] {
+  if (source_size > Count::max - overhead) [[unlikely]] {
     return {};
   }
 

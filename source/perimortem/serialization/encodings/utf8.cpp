@@ -78,7 +78,7 @@ auto Encodings::Utf8::utf8_size(View::Vector<U16> source) -> Storage::Option<Cou
       width = 2;
     }
 
-    if (width > Count(-1) - size) {
+    if (width > Count::max - size) {
       return {};
     }
 

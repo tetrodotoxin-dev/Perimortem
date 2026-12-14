@@ -22,7 +22,7 @@ static Storage::Bytes<264> hash_buffer;
 
 template <typename byte_array>
 static auto fill_hash(byte_array& target) -> void {
-  Count* data = Data::cast<Count>(target.get_access().get_data());
+  U64* data = Data::cast<U64>(target.get_access().get_data());
   for (Count i = 0; i < target.get_size() / 8; i++) {
     data[i] = Random::generate();
   }

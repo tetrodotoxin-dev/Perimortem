@@ -30,9 +30,10 @@ class Matrix {
   static constexpr auto calculate_value_count() -> Count {
     Count count = 1;
     for (Count axis = 0; axis < dimension_count; axis++) {
-      Count product;
-      if (__builtin_mul_overflow(count, Count(shape[axis]), &product)) {
-        return Count();
+      U64 product;
+      const Bool overflow = __builtin_mul_overflow(U64(count), shape[axis], &product);
+      if (overflow || product > Count::max) {
+        return 0;
       }
 
       count = product;

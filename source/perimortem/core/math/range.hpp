@@ -13,7 +13,7 @@ struct Range {
   Count size = 0;
 
   constexpr auto try_end() const -> Core::Storage::Option<Count> {
-    if (size > Count(-1) - start) {
+    if (size > Count::max - start) {
       return Core::Storage::Option<Count>();
     }
 
@@ -47,12 +47,12 @@ struct Range {
   }
 
   // Expands the interval to include `index` while preserving every index it already contains. An
-  // empty interval begins at `index`. `Count(-1)` cannot be included because its exclusive end is
+  // empty interval begins at `index`. `Count::max` cannot be included because its exclusive end is
   // not representable. False leaves both bounds unchanged when the current interval or requested
   // index is invalid.
   constexpr auto include(Count index) -> Bool {
     auto value_visitor = [&](Count end) {
-      if (index == Count(-1)) {
+      if (index == Count::max) {
         return False;
       }
 

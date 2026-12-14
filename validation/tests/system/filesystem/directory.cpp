@@ -61,7 +61,7 @@ VALIDATION_TEST(SystemDirectory, tree) {
     for (Count index = 0; index < 3; ++index) {
       auto branch = directory;
       char name[32];
-      const S32 size = snprintf(name, sizeof(name), "branch-%llu", index);
+      const S32 size = snprintf(name, sizeof(name), "branch-%llu", U64(index));
       ASSERT(size > 0);
       ASSERT(Count(size) < sizeof(name));
       ASSERT(branch.append(View::Bytes(name[0], Count(size))));
@@ -73,7 +73,7 @@ VALIDATION_TEST(SystemDirectory, tree) {
     constexpr Count file_count = 96;
     for (Count index = 0; index < file_count; ++index) {
       char name[32];
-      const S32 size = snprintf(name, sizeof(name), "item-%llu.txt", index);
+      const S32 size = snprintf(name, sizeof(name), "item-%llu.txt", U64(index));
       ASSERT(size > 0);
       ASSERT(Count(size) < sizeof(name));
 
@@ -132,7 +132,7 @@ VALIDATION_TEST(SystemDirectory, tree) {
     EXPECT_EQ(leaves, Count(3));
     for (Count index = 0; index < file_count; ++index) {
       char name[32];
-      const S32 size = snprintf(name, sizeof(name), "item-%llu.txt", index);
+      const S32 size = snprintf(name, sizeof(name), "item-%llu.txt", U64(index));
       ASSERT(size > 0);
       EXPECT(observed.contains(Global::Bytes(View::Bytes(name[0], Count(size)))));
     }

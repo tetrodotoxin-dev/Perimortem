@@ -15,7 +15,7 @@ static constexpr auto to_abi(Access::Bytes access) -> perimortem_access_bytes {
   return perimortem_access_bytes(access.get_data(), access.get_size());
 }
 
-auto perimortem_access_bytes_create(U8* data, Count size) -> perimortem_option_access_bytes {
+auto perimortem_access_bytes_create(U8* data, U64 size) -> perimortem_option_access_bytes {
   if (!data) {
     return {};
   }
@@ -27,7 +27,7 @@ auto perimortem_access_bytes_get_data(perimortem_access_bytes access) -> U8* {
   return from_abi(access).get_data();
 }
 
-auto perimortem_access_bytes_get_size(perimortem_access_bytes access) -> Count {
+auto perimortem_access_bytes_get_size(perimortem_access_bytes access) -> U64 {
   return from_abi(access).get_size();
 }
 
@@ -35,7 +35,7 @@ auto perimortem_access_bytes_is_empty(perimortem_access_bytes access) -> U8 {
   return from_abi(access).is_empty().value;
 }
 
-auto perimortem_access_bytes_get(perimortem_access_bytes access, Count index) -> U8* {
+auto perimortem_access_bytes_get(perimortem_access_bytes access, U64 index) -> U8* {
   const auto found = [](U8& byte) { return &byte; };
 
   const auto missing = []() -> U8* { return nullptr; };
@@ -43,7 +43,7 @@ auto perimortem_access_bytes_get(perimortem_access_bytes access, Count index) ->
   return from_abi(access)[index].visit(found, missing);
 }
 
-auto perimortem_access_bytes_slice(perimortem_access_bytes access, Count start, Count size)
+auto perimortem_access_bytes_slice(perimortem_access_bytes access, U64 start, U64 size)
     -> perimortem_access_bytes {
   return to_abi(from_abi(access).slice(start, size));
 }

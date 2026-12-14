@@ -195,7 +195,7 @@ static auto inflate_dynamic(BitStream::Reader& reader, Access::Bytes output, Cou
     }
 
     U8 value = 0;
-    Count element_count = Count(-1);
+    Count element_count;
     switch (symbol) {
     case 0 ... U16(Codes::Encodings::Standard):
       value = U8(symbol);

@@ -12,8 +12,8 @@
 // address. Resizing can move the allocation and invalidate earlier ranges.
 typedef struct perimortem_resizable_bytes {
   void* context;
-  perimortem_option_access_bytes (*resize)(void* context, Count size);
-  perimortem_option_access_bytes (*forgetful_resize)(void* context, Count size);
+  perimortem_option_access_bytes (*resize)(void* context, ABI_CONTRACT(Count, U64) size);
+  perimortem_option_access_bytes (*forgetful_resize)(void* context, ABI_CONTRACT(Count, U64) size);
 } perimortem_resizable_bytes;
 
 #endif

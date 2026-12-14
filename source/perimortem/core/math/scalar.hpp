@@ -38,21 +38,25 @@ class Scalar {
   // Converting a negative value to a wide enough unsigned type wraps within the unsigned range.
   // Negative one becomes the maximum value, so subtracting those bits from zero produces magnitude
   // one. The same subtraction represents the signed minimum without forming a positive value its
-  // signed type cannot hold.
+  // signed type cannot hold. A Count result requires a magnitude within its range.
   template <typename unsigned_type, typename value_type>
   static constexpr auto magnitude(value_type value) -> unsigned_type {
     static_assert(__is_integral(value_type));
     static_assert(!__is_same(value_type, bool));
-    static_assert(__is_integral(unsigned_type));
-    static_assert(!__is_signed(unsigned_type));
-    static_assert(!__is_same(unsigned_type, bool));
-    static_assert(sizeof(unsigned_type) >= sizeof(value_type));
-
-    unsigned_type bits = unsigned_type(value);
-    if constexpr (__is_signed(value_type)) {
-      return value < 0 ? unsigned_type(0) - bits : bits;
+    if constexpr (__is_same(unsigned_type, Count)) {
+      return Count(magnitude<U64>(value));
     } else {
-      return bits;
+      static_assert(__is_integral(unsigned_type));
+      static_assert(!__is_signed(unsigned_type));
+      static_assert(!__is_same(unsigned_type, bool));
+      static_assert(sizeof(unsigned_type) >= sizeof(value_type));
+
+      unsigned_type bits = unsigned_type(value);
+      if constexpr (__is_signed(value_type)) {
+        return value < 0 ? unsigned_type(0) - bits : bits;
+      } else {
+        return bits;
+      }
     }
   }
 

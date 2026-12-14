@@ -120,7 +120,7 @@ auto Huffman::compute_lengths(
   }
 
   const Count target_kraft = Count(1) << limit;
-  Count overflow = kraft_sum > target_kraft ? kraft_sum - target_kraft : 0;
+  Count overflow = kraft_sum > target_kraft ? kraft_sum - target_kraft : Count();
   if (overflow > 0) {
     while (overflow > 0) {
       Count bits = limit;

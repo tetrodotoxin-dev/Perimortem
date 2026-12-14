@@ -27,7 +27,7 @@ class Vector {
   constexpr Vector(const Vector&) = default;
 
   constexpr Vector(data_type* source, Count source_size)
-      : source_block(source), size(source ? source_size : 0) {}
+      : source_block(source), size(source ? source_size : Count()) {}
 
   // `source` begins one contiguous range containing `source_size` writable values. The caller keeps
   // that complete range accessible throughout use of the Access.
@@ -50,13 +50,13 @@ class Vector {
     return source_block[index];
   }
 
-  constexpr auto slice(Count start, Count size = Count(-1)) const -> Access::Vector<data_type> {
+  constexpr auto slice(Count start, Count size = Count::max) const -> Access::Vector<data_type> {
     if (start >= get_size()) {
       return Access::Vector<data_type>(source_block, 0);
     }
 
     return Access::Vector<data_type>(
-        source_block + start, Core::Math::Scalar::min(size, get_size() - start));
+        source_block + start, Core::Math::Scalar::min<Count>(size, get_size() - start));
   };
 
   constexpr auto is_empty() const -> Bool { return size == 0; };

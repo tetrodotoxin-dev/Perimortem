@@ -7,6 +7,7 @@
 
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/diagnostics/message.hpp"
+#include "perimortem/core/math/scalar.hpp"
 #include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
@@ -52,7 +53,7 @@ using namespace Perimortem::System;
   const auto describe = [&](Diagnostics::Message& message) {
     const auto native = path.get_view();
     const Count path_size = native.get_size() - 1;
-    const auto selected_path = native.slice(0, path_size < 512 ? path_size : 512);
+    const auto selected_path = native.slice(0, path_size < 512 ? path_size : Count(512));
     message << "System::Filesystem::Directory enumeration failed. path="_view << selected_path;
     if (selected_path.get_size() != path_size) {
       message << "..."_view;
@@ -154,9 +155,8 @@ auto Filesystem::Directory::list(
   Count slots = sizeof(Entry);
   Count paths = 0;
   const auto measure = [&](const Entry& entry) -> Bool {
-    constexpr Count limit = CppSize(-1);
     const Count path_size = entry.get_path().get_view().get_size();
-    const Count remaining = limit - slots - paths;
+    const Count remaining = Count::max - slots - paths;
     if (remaining < sizeof(Entry) || path_size > remaining - sizeof(Entry)) {
       return False;
     }

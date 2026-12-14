@@ -162,10 +162,10 @@ VALIDATION_TEST(CoreBinaryReader, invalid_pointer) {
 
   Reader::Binary<Data::ByteOrder::Little> reader("\x0A\x00"_view);
 
-  reader.set_location(Count(-1));
-  EXPECT_EQ(reader.get_location(), Count(-1));
+  reader.set_location(Count::max);
+  EXPECT_EQ(reader.get_location(), Count::max);
   EXPECT_NOT(reader.read_u16());
-  EXPECT_EQ(reader.get_location(), Count(-1));
+  EXPECT_EQ(reader.get_location(), Count::max);
 }
 
 VALIDATION_TEST(CoreBinaryReader, multiple_readers) {

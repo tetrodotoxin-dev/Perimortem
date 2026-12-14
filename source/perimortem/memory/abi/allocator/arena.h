@@ -17,7 +17,9 @@ perimortem_arena* perimortem_arena_create(void);
 // A null Arena returns an absent Access. The allocator treats exhaustion or requests beyond its
 // supported size as fatal.
 C_LINKAGE EXPORTED(PERIMORTEM)
-perimortem_option_access_bytes perimortem_arena_allocate(perimortem_arena* arena, Count size);
+perimortem_option_access_bytes perimortem_arena_allocate(
+    perimortem_arena* arena,
+    ABI_CONTRACT(Count, U64) size);
 
 // Invalidates earlier allocations and retains the first page for reuse. Passing null does nothing.
 C_LINKAGE EXPORTED(PERIMORTEM) void perimortem_arena_reset(perimortem_arena* arena);

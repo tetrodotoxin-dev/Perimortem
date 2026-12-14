@@ -124,13 +124,12 @@ constexpr auto write_decimal(Access::Bytes& target, Count& cursor, value_type va
 
   storage_type magnitude = Math::Scalar::magnitude<storage_type>(value);
 
-  Count digit_position = digits - 1;
   while (magnitude >= 10) {
     auto two_digits = Count(magnitude % 100) << 1;
     magnitude /= 100;
-    output_digits[digit_position] = digit_buffer.get_view().get_data()[two_digits + 1];
-    output_digits[digit_position - 1] = digit_buffer.get_view().get_data()[two_digits];
-    digit_position -= 2;
+    digits -= 2;
+    output_digits[digits + 1] = digit_buffer.get_view().get_data()[two_digits + 1];
+    output_digits[digits] = digit_buffer.get_view().get_data()[two_digits];
   }
 
   if (magnitude > 0) {

@@ -63,7 +63,7 @@ auto perimortem_filesystem_view_path_get_anchor(U8 index) -> perimortem_view_byt
 }
 
 auto perimortem_filesystem_view_path_calculate_encode_size(perimortem_filesystem_view_path path)
-    -> Count {
+    -> ABI_CONTRACT(Count, U64) {
   if (!path.native.data || path.native.size == 0) {
     return 0;
   }

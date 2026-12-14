@@ -43,13 +43,13 @@ class Union {
 
   static consteval auto storage_size() -> Count {
     Count size = 0;
-    ((size = size < sizeof(value_types) ? sizeof(value_types) : size), ...);
+    ((size = size < sizeof(value_types) ? Count(sizeof(value_types)) : size), ...);
     return size;
   }
 
   static consteval auto storage_alignment() -> Count {
     Count alignment = 0;
-    ((alignment = alignment < alignof(value_types) ? alignof(value_types) : alignment), ...);
+    ((alignment = alignment < alignof(value_types) ? Count(alignof(value_types)) : alignment), ...);
     return alignment;
   }
 

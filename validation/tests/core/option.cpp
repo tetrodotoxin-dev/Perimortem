@@ -24,12 +24,33 @@ static_assert(requires(Storage::Option<U64> value) { value ? true : false; });
 static_assert(requires(Storage::Option<U64&> value) { value ? true : false; });
 static_assert(Bool(Storage::Option<U64>(U64(0))) == True);
 static_assert(Bool(Storage::Option<U64>()) == False);
+static_assert(Bool(Storage::Option<U64>(~U64(0))) == True);
 constexpr auto callback = [] {
   U64 value = 0;
   return Bool(Storage::Option<U64&>(value)) == True && Bool(Storage::Option<U64&>()) == False;
 };
 
 static_assert(callback());
+
+constexpr auto check_count() -> bool {
+  static_assert(sizeof(Storage::Option<Count>) == sizeof(U64));
+  static_assert(__is_trivially_copyable(Storage::Option<Count>));
+
+  const Storage::Option<Count> zero(0);
+  const Storage::Option<Count> largest(Count::max);
+  const Storage::Option<Count> absent;
+  const auto read = [](Count value) { return value; };
+
+  const auto missing = [] { return Count(1); };
+
+  const auto zero_value = zero.visit(read, missing);
+  const auto largest_value = largest.visit(read, missing);
+  const auto absent_value = absent.visit(read, missing);
+  return zero && zero_value == 0 && largest && largest_value == Count::max && !absent &&
+         absent_value == 1;
+}
+
+static_assert(check_count());
 
 static_assert(sizeof(Storage::Option<View::Bytes>) == sizeof(View::Bytes));
 static_assert(sizeof(Storage::Option<Access::Bytes>) == sizeof(Access::Bytes));

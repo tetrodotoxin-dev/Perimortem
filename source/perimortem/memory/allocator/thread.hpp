@@ -29,7 +29,7 @@ class Thread : public Values {
       return;
     }
 
-    constexpr Count required = alignment == 0 ? alignof(type) : alignment;
+    constexpr Count required = alignment == 0 ? Count(alignof(type)) : alignment;
     Values::destroy(block.get_data(), count);
     Bibliotheca::remit(
         Alignment<required, Bibliotheca::allocation_alignment>::get_original(

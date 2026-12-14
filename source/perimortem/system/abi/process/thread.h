@@ -20,8 +20,7 @@ enum perimortem_process_thread_start_status {
 
 // Reports the number of online logical processors. A host that cannot report a positive count
 // supplies one. Process affinity and host quotas can reduce useful parallelism.
-C_LINKAGE EXPORTED(PERIMORTEM)
-Count perimortem_process_thread_capacity(void);
+C_LINKAGE EXPORTED(PERIMORTEM) ABI_CONTRACT(Count, U64) perimortem_process_thread_capacity(void);
 
 // Starts one callback and constructs a Thread in unused destination storage. Startup copies name
 // and inherits the current logger. Keep context available until the callback returns. A failed

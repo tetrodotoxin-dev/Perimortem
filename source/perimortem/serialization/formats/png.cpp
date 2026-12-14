@@ -377,7 +377,7 @@ auto score_row(View::Bytes current_row, View::Bytes previous_row) -> FilterType 
     }
   }
 
-  return FilterType(Algorithm::Search::min(View::Vector<U64>(scores)));
+  return FilterType(U8(Algorithm::Search::min(View::Vector<U64>(scores))));
 }
 
 // Encodes one unfiltered RGBA row into PNG residual bytes. All three ranges have the same extent.
@@ -764,28 +764,27 @@ constexpr auto read_header(const View::Bytes source) -> ImageInfo {
 }
 
 constexpr auto get_scanline_size(const ImageInfo info) -> Count {
-  // Both pixel extents are U32, so their product fits in Count. The filtered stream also carries
-  // one control byte per row, so its byte extent needs a separate check before allocating the
-  // destination.
-  const Count pixel_count = Count(info.get_width()) * info.get_height();
-  const Count bytes_per_pixel = number_of_color_channels(info.get_color_type());
-  constexpr Count max_bytes = CppSize(-1);
+  const Count width = info.get_width();
   const Count height = info.get_height();
+  const Count bytes_per_pixel = number_of_color_channels(info.get_color_type());
 
-  if (bytes_per_pixel == 0 || pixel_count > max_bytes / sizeof(Formats::Rgba8) ||
-      pixel_count > (max_bytes - height) / bytes_per_pixel) [[unlikely]] {
+  // The larger stride bounds both allocations. Include the filter byte in each scanline and check
+  // the height before multiplying.
+  const Count scanline_stride = width * bytes_per_pixel + 1;
+  const Count pixel_stride = width * sizeof(Formats::Rgba8);
+  const Count largest_stride = Math::Scalar::max(scanline_stride, pixel_stride);
+  if (height > Count::max / largest_stride) [[unlikely]] {
     Diagnostics::Log::error("Png: Decoded extent exceeds address space"_view);
     return 0;
   }
 
-  const Count scanline_size = pixel_count * bytes_per_pixel + height;
-  if (pixel_count > Allocator::largest_block_size / sizeof(Formats::Rgba8) ||
-      scanline_size > Allocator::largest_block_size) [[unlikely]] {
+  const Count required = largest_stride * height;
+  if (required > Allocator::largest_block_size) [[unlikely]] {
     Diagnostics::Log::error("Png: Decoded extent exceeds allocator limit"_view);
     return 0;
   }
 
-  return scanline_size;
+  return scanline_stride * height;
 }
 
 constexpr auto

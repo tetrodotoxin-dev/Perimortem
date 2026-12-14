@@ -14,24 +14,24 @@ using namespace Perimortem::Core;
   static constexpr auto to_abi(Access::Vector<type> access) -> record {   \
     return record(access.get_data(), access.get_size());                  \
   }                                                                       \
-  auto record##_create(type* data, Count size) -> record {                \
+  auto record##_create(type* data, U64 size) -> record {                  \
     return to_abi(Access::Vector<type>(data, size));                      \
   }                                                                       \
   auto record##_get_data(record access) -> type* {                        \
     return from_abi(access).get_data();                                   \
   }                                                                       \
-  auto record##_get_size(record access) -> Count {                        \
+  auto record##_get_size(record access) -> U64 {                          \
     return from_abi(access).get_size();                                   \
   }                                                                       \
   auto record##_is_empty(record access) -> U8 {                           \
     return from_abi(access).is_empty().value;                             \
   }                                                                       \
-  auto record##_get(record access, Count index) -> type* {                \
+  auto record##_get(record access, U64 index) -> type* {                  \
     const auto found = [](type& value) { return &value; };                \
     const auto missing = []() -> type* { return nullptr; };               \
     return from_abi(access)[index].visit(found, missing);                 \
   }                                                                       \
-  auto record##_slice(record access, Count start, Count size) -> record { \
+  auto record##_slice(record access, U64 start, U64 size) -> record {     \
     return to_abi(from_abi(access).slice(start, size));                   \
   }                                                                       \
   auto record##_get_view(record access) -> view_record {                  \
