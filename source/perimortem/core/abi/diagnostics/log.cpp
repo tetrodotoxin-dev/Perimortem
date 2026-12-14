@@ -13,6 +13,14 @@ static_assert(U8(Diagnostics::Log::Level::Warning) == PERIMORTEM_LOG_WARNING);
 static_assert(U8(Diagnostics::Log::Level::Error) == PERIMORTEM_LOG_ERROR);
 static_assert(U8(Diagnostics::Log::Level::Fatal) == PERIMORTEM_LOG_FATAL);
 
+static constexpr auto from_abi(perimortem_view_bytes bytes) -> View::Bytes {
+  if (bytes.size == 0) {
+    return View::Bytes();
+  }
+
+  return View::Bytes(bytes.data[0], bytes.size);
+}
+
 static constexpr auto to_abi(View::Bytes bytes) -> perimortem_view_bytes {
   return perimortem_view_bytes(bytes.get_data(), bytes.get_size());
 }
@@ -38,4 +46,29 @@ auto perimortem_log_set_sink(
   };
 
   Diagnostics::Log::set_sink(sink);
+}
+
+auto perimortem_log_set_level(U8 level) -> void {
+  if (level <= PERIMORTEM_LOG_FATAL) {
+    Diagnostics::Log::set_level(Diagnostics::Log::Level(level));
+  }
+}
+
+auto perimortem_log_get_level() -> U8 {
+  return U8(Diagnostics::Log::get_level());
+}
+
+auto perimortem_log_set_thread_name(perimortem_view_bytes name) -> void {
+  Diagnostics::Log::set_thread_name(from_abi(name));
+}
+
+auto perimortem_log_write(U8 level, perimortem_view_bytes message, perimortem_log_source location)
+    -> void {
+  if (level > PERIMORTEM_LOG_FATAL) {
+    return;
+  }
+
+  const Diagnostics::Source source(
+      from_abi(location.file), location.line, location.column, from_abi(location.function));
+  Diagnostics::Log::log(Diagnostics::Log::Level(level), from_abi(message), source);
 }

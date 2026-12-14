@@ -14,6 +14,7 @@
 
 #include "toolchain/validation/test.hpp"
 
+#include "perimortem/core/abi/diagnostics/log.h"
 #include "perimortem/core/algorithm/search.hpp"
 #include "perimortem/core/data.hpp"
 #include "perimortem/core/storage/bytes.hpp"
@@ -182,6 +183,16 @@ VALIDATION_TEST(DiagnosticsLog, display_name) {
   EXPECT(contains(entry, "[worker/name]"_view));
   EXPECT(contains(entry, "renamed thread"_view));
   EXPECT(has_valid_header(entry));
+}
+
+VALIDATION_TEST(DiagnosticsLog, abi_name) {
+  constexpr auto name = "foreign-worker"_view;
+  const perimortem_view_bytes view(name.get_data(), name.get_size());
+  perimortem_log_set_thread_name(view);
+  Diagnostics::Log::info("test thread display name"_view);
+
+  const View::Bytes entry = last_entry();
+  EXPECT(contains(entry, "[foreign-worker]"_view));
 }
 
 VALIDATION_TEST(DiagnosticsLog, empty_message) {

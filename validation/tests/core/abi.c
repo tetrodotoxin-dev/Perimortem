@@ -645,3 +645,37 @@ void perimortem_test_capture_log(U32* matches) {
 void perimortem_test_clear_log(void) {
   perimortem_log_set_sink(0, 0);
 }
+
+U32 perimortem_test_filter_log(void) {
+  perimortem_log_set_level(PERIMORTEM_LOG_ERROR);
+  perimortem_log_set_level(255);
+
+  const U8 level = perimortem_log_get_level();
+  if (level != PERIMORTEM_LOG_ERROR) {
+    return __LINE__;
+  }
+
+  const perimortem_view_bytes message = {0, 0};
+
+  const perimortem_log_source source = {0};
+
+  perimortem_log_write(PERIMORTEM_LOG_WARNING, message, source);
+  perimortem_log_write(255, message, source);
+  return 0;
+}
+
+void perimortem_test_write_log(void) {
+  const U8 message[] = "message";
+  const U8 file[] = "file";
+  const U8 function[] = "function";
+  const perimortem_view_bytes text = {message, sizeof(message) - 1};
+
+  const perimortem_log_source source = {
+    .file = {file, sizeof(file) - 1},
+    .function = {function, sizeof(function) - 1},
+    .line = 42,
+    .column = 7,
+  };
+
+  perimortem_log_write(PERIMORTEM_LOG_ERROR, text, source);
+}

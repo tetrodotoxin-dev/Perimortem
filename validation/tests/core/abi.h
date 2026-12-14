@@ -16,5 +16,7 @@ C_LINKAGE U32 perimortem_test_vector_exports(void);
 C_LINKAGE U32 perimortem_test_time(U64 expected_boot);
 C_LINKAGE void perimortem_test_capture_log(U32* matches);
 C_LINKAGE void perimortem_test_clear_log(void);
+C_LINKAGE U32 perimortem_test_filter_log(void);
+C_LINKAGE void perimortem_test_write_log(void);
 
 #endif

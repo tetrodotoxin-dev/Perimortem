@@ -133,8 +133,7 @@ VALIDATION_TEST(CoreAbi, c_vectors) {
 }
 
 static auto write_log(void*) -> void {
-  constexpr Diagnostics::Source source("file"_view, 42, 7, "function"_view);
-  Diagnostics::Log::error("message"_view, source);
+  perimortem_test_write_log();
 }
 
 VALIDATION_TEST(CoreAbi, c_log_sink) {
@@ -142,8 +141,7 @@ VALIDATION_TEST(CoreAbi, c_log_sink) {
   const auto previous_level = Diagnostics::Log::get_level();
   U32 matches = 0;
   perimortem_test_capture_log(&matches);
-  Diagnostics::Log::set_level(Diagnostics::Log::Level::Error);
-  Diagnostics::Log::warning("filtered"_view);
+  EXPECT_EQ(perimortem_test_filter_log(), U32(0));
   write_log(nullptr);
 
   auto started = Process::Thread::start("abi.log"_view, write_log);
