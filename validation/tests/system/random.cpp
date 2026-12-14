@@ -51,14 +51,21 @@ VALIDATION_TEST(SystemRandom, generate_uuid_v4) {
 }
 
 VALIDATION_TEST(SystemRandom, generate_uuid_v7) {
-  const U64 before = U64(time(nullptr)) * 1'000;
+  // On WSL, `time` can still report the previous second after the UUID clock has advanced.
+  const auto milliseconds = [](const timespec& stamp) -> U64 {
+    return U64(stamp.tv_sec) * 1'000 + U64(stamp.tv_nsec) / 1'000'000;
+  };
+
+  timespec before;
+  timespec after;
+  ASSERT_EQ(timespec_get(&before, TIME_UTC), TIME_UTC);
   const Identity::Uuid uuid = Random::generate_uuid_v7();
-  const U64 after = U64(time(nullptr) + 1) * 1'000;
+  ASSERT_EQ(timespec_get(&after, TIME_UTC), TIME_UTC);
 
   const auto value = uuid.get_value();
   const U64 timestamp = value.high >> 16;
-  EXPECT(timestamp >= before);
-  EXPECT(timestamp < after);
+  EXPECT(timestamp >= milliseconds(before));
+  EXPECT(timestamp <= milliseconds(after));
   EXPECT_EQ((value.high >> 12) & 15, U64(7));
   EXPECT_EQ(value.low >> 62, U64(2));
   EXPECT(uuid.is_set());
