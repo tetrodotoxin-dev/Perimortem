@@ -7,6 +7,7 @@
 #include "perimortem/core/diagnostics/log.hpp"
 #include "perimortem/core/math/scalar.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
+#include "perimortem/memory/allocator/callback.hpp"
 #include "perimortem/memory/allocator/heap.hpp"
 #include "perimortem/memory/allocator/limits.hpp"
 #include "perimortem/memory/allocator/managed.hpp"
@@ -238,6 +239,7 @@ auto Container::Bytes<allocator_type>::ensure_capacity(Count required_size) -> v
 template class Container::Bytes<Allocator::Thread>;
 template class Container::Bytes<Allocator::Heap>;
 template class Container::Bytes<Allocator::Managed>;
+template class Container::Bytes<Allocator::Callback<U8>>;
 
 #else
 
@@ -246,5 +248,6 @@ template class Container::Bytes<Allocator::Managed>;
 template class EXPORTED(PERIMORTEM) Container::Bytes<Allocator::Thread>;
 template class EXPORTED(PERIMORTEM) Container::Bytes<Allocator::Heap>;
 template class EXPORTED(PERIMORTEM) Container::Bytes<Allocator::Managed>;
+template class EXPORTED(PERIMORTEM) Container::Bytes<Allocator::Callback<U8>>;
 
 #endif

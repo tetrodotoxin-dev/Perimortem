@@ -7,5 +7,7 @@
 #include "toolchain/toolchain.h"
 
 C_LINKAGE U32 perimortem_validation_arena(void);
+C_LINKAGE U32 perimortem_validation_bytes(void);
+C_LINKAGE U32 perimortem_validation_vector(void);
 
 #endif

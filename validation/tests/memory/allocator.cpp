@@ -20,12 +20,19 @@
 #include "perimortem/memory/managed/vector.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/memory/thread/vector.hpp"
+#include "validation/tests/memory/arena_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Toolchain::Validation;
 
 static Harness Allocators = {.name = "Memory::Allocator"};
+
+VALIDATION_TEST(Allocators, c_vector) {
+  const Count before = Allocator::Bibliotheca::allocated_memory();
+  EXPECT_EQ(perimortem_validation_vector(), U32(0));
+  EXPECT_EQ(Allocator::Bibliotheca::allocated_memory(), before);
+}
 
 VALIDATION_TEST(Allocators, large_slab) {
   const Count requested = Count(1) << 26;

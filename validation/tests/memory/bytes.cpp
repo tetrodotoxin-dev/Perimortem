@@ -12,6 +12,7 @@
 #include "perimortem/memory/managed/bytes.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/process/thread.hpp"
+#include "validation/tests/memory/arena_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -32,6 +33,12 @@ static_assert(empty_thread_bytes());
 static Harness ThreadBytes = {
   .name = "Thread::Bytes",
 };
+
+VALIDATION_TEST(ThreadBytes, c_abi) {
+  const Count before = Allocator::Bibliotheca::allocated_memory();
+  EXPECT_EQ(perimortem_validation_bytes(), U32(0));
+  EXPECT_EQ(Allocator::Bibliotheca::allocated_memory(), before);
+}
 
 template <typename bytes_type>
 static auto access_address(bytes_type& bytes) -> U8* {
