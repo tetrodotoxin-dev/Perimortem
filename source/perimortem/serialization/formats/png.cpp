@@ -377,7 +377,11 @@ auto score_row(View::Bytes current_row, View::Bytes previous_row) -> FilterType 
     }
   }
 
-  return FilterType(U8(Algorithm::Search::min(View::Vector<U64>(scores))));
+  const auto select_filter = [](Count index) { return FilterType(U8(index)); };
+
+  const auto no_filter = [] { return FilterType::None; };
+
+  return Algorithm::Search::min(scores.get_view()).visit(select_filter, no_filter);
 }
 
 // Encodes one unfiltered RGBA row into PNG residual bytes. All three ranges have the same extent.

@@ -53,10 +53,13 @@ class Search {
     return {};
   }
 
-  // Performs a stable search for the minimum element in a container returning it's index. Returns
-  // the earliest element in the vector in the event of a tie. Empty Views always return 0.
+  // Returns the first index of the smallest element. An empty View returns None.
   template <typename element_type>
-  static constexpr auto min(View::Vector<element_type> source) -> Count {
+  static constexpr auto min(View::Vector<element_type> source) -> Storage::Option<Count> {
+    if (source.is_empty()) {
+      return {};
+    }
+
     const auto* data = source.get_data();
     Count target_index = 0;
     for (Count index = 1; index < source.get_size(); index++) {
@@ -68,10 +71,13 @@ class Search {
     return target_index;
   }
 
-  // Performs a stable search for the maximum element in a container returning it's index. Returns
-  // the earliest element in the vector in the event of a tie. Empty Views always return 0.
+  // Returns the first index of the largest element. An empty View returns None.
   template <typename element_type>
-  static constexpr auto max(View::Vector<element_type> source) -> Count {
+  static constexpr auto max(View::Vector<element_type> source) -> Storage::Option<Count> {
+    if (source.is_empty()) {
+      return {};
+    }
+
     const auto* data = source.get_data();
     Count target_index = 0;
     for (Count index = 1; index < source.get_size(); index++) {

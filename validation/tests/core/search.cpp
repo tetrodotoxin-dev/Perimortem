@@ -64,8 +64,15 @@ VALIDATION_TEST(AlgoSearch, extrema) {
   const U32 values[] = {4, 2, 7, 2, 7};
 
   const View::Vector<U32> source(values);
-  EXPECT_EQ(Algorithm::Search::min(source), Count(1));
-  EXPECT_EQ(Algorithm::Search::max(source), Count(2));
+  const auto single = source.slice(0, 1);
+  const View::Vector<U32> empty;
+
+  expect_index(Algorithm::Search::min(source), 1, result);
+  expect_index(Algorithm::Search::max(source), 2, result);
+  expect_index(Algorithm::Search::min(single), 0, result);
+  expect_index(Algorithm::Search::max(single), 0, result);
+  EXPECT_NOT(Algorithm::Search::min(empty));
+  EXPECT_NOT(Algorithm::Search::max(empty));
 }
 
 VALIDATION_TEST(AlgoSearch, values) {
