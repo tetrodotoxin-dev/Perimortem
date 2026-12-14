@@ -14,12 +14,13 @@
 // the range. Slicing clamps the requested size to the elements available from start.
 #define PERIMORTEM_DECLARE_VIEW_VECTOR(type, record)                                      \
   typedef struct record {                                                                 \
-    const type* data;                                                                     \
+    type const* data;                                                                     \
     ABI_CONTRACT(Count, U64) size;                                                        \
   } record;                                                                               \
   C_LINKAGE EXPORTED(PERIMORTEM)                                                          \
-  record record##_create(const type* data, ABI_CONTRACT(Count, U64) size);                \
-  C_LINKAGE EXPORTED(PERIMORTEM) const type* record##_get_data(record view);              \
+  record record##_create(type const* data, ABI_CONTRACT(Count, U64) size);                \
+  C_LINKAGE EXPORTED(PERIMORTEM)                                                          \
+  type const* record##_get_data(record view);                                             \
   C_LINKAGE EXPORTED(PERIMORTEM) ABI_CONTRACT(Count, U64) record##_get_size(record view); \
   C_LINKAGE EXPORTED(PERIMORTEM)                                                          \
   U8 record##_is_empty(record view);                                                      \
@@ -43,6 +44,11 @@ PERIMORTEM_DECLARE_VIEW_VECTOR(S32, perimortem_view_vector_s32)
 PERIMORTEM_DECLARE_VIEW_VECTOR(S64, perimortem_view_vector_s64)
 PERIMORTEM_DECLARE_VIEW_VECTOR(R32, perimortem_view_vector_r32)
 PERIMORTEM_DECLARE_VIEW_VECTOR(R64, perimortem_view_vector_r64)
+PERIMORTEM_DECLARE_VIEW_VECTOR(ABI_CONTRACT(Count, U64), perimortem_view_vector_count)
+
+// A Handle View reads a vector of object addresses. The provider establishes the type and lifetime
+// of each object. Equality compares addresses.
+PERIMORTEM_DECLARE_VIEW_VECTOR(void*, perimortem_view_vector_handle)
 
 #undef PERIMORTEM_DECLARE_VIEW_VECTOR
 

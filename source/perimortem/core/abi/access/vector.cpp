@@ -7,15 +7,17 @@
 
 using namespace Perimortem::Core;
 
+template <typename record_type, typename element_type>
+static constexpr auto to_abi(Access::Vector<element_type> access) -> record_type {
+  return record_type(access.get_data(), access.get_size());
+}
+
 #define PERIMORTEM_DEFINE_ACCESS_VECTOR(type, record, view_record)        \
   static constexpr auto from_abi(record access) -> Access::Vector<type> { \
     return Access::Vector<type>(access.data, access.size);                \
   }                                                                       \
-  static constexpr auto to_abi(Access::Vector<type> access) -> record {   \
-    return record(access.get_data(), access.get_size());                  \
-  }                                                                       \
   auto record##_create(type* data, U64 size) -> record {                  \
-    return to_abi(Access::Vector<type>(data, size));                      \
+    return to_abi<record>(Access::Vector<type>(data, size));              \
   }                                                                       \
   auto record##_get_data(record access) -> type* {                        \
     return from_abi(access).get_data();                                   \
@@ -32,7 +34,7 @@ using namespace Perimortem::Core;
     return from_abi(access)[index].visit(found, missing);                 \
   }                                                                       \
   auto record##_slice(record access, U64 start, U64 size) -> record {     \
-    return to_abi(from_abi(access).slice(start, size));                   \
+    return to_abi<record>(from_abi(access).slice(start, size));           \
   }                                                                       \
   auto record##_get_view(record access) -> view_record {                  \
     const auto view = from_abi(access).get_view();                        \
@@ -49,5 +51,10 @@ PERIMORTEM_DEFINE_ACCESS_VECTOR(S32, perimortem_access_vector_s32, perimortem_vi
 PERIMORTEM_DEFINE_ACCESS_VECTOR(S64, perimortem_access_vector_s64, perimortem_view_vector_s64)
 PERIMORTEM_DEFINE_ACCESS_VECTOR(R32, perimortem_access_vector_r32, perimortem_view_vector_r32)
 PERIMORTEM_DEFINE_ACCESS_VECTOR(R64, perimortem_access_vector_r64, perimortem_view_vector_r64)
+PERIMORTEM_DEFINE_ACCESS_VECTOR(U64, perimortem_access_vector_count, perimortem_view_vector_count)
+PERIMORTEM_DEFINE_ACCESS_VECTOR(
+    void*,
+    perimortem_access_vector_handle,
+    perimortem_view_vector_handle)
 
 #undef PERIMORTEM_DEFINE_ACCESS_VECTOR

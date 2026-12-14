@@ -216,18 +216,18 @@ class Hash {
 
   // Avalanche another numeric hash before combining it with this value. The ordered mixing prevents
   // composite fields from collapsing to a plain XOR.
-  constexpr auto Rehash(U64 hash) const -> U64 {
-    U64 result;
-
-    result = hash * const_values[0];
+  static constexpr auto rehash(U64 hash, U64 next) -> U64 {
+    U64 result = next * const_values[0];
     result ^= result >> 27;
     result *= const_values[2];
     result ^= result >> 33;
     result *= const_values[4];
     result ^= result >> 33;
-    result ^= value;
+    result ^= hash;
     return result;
   }
+
+  constexpr auto Rehash(U64 hash) const -> U64 { return rehash(value, hash); }
 
  private:
   // One or two lanes cover the useful benchmarked range. More lanes increased generated code

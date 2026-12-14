@@ -20,3 +20,15 @@ auto perimortem_time_measure(U64 start, U64 endpoint) -> U64 {
   const auto last = Diagnostics::Time::from_nanoseconds(endpoint);
   return first.measure(last).convert_to_nanoseconds();
 }
+
+auto perimortem_duration_convert_to_microseconds(U64 nanoseconds) -> R64 {
+  return Diagnostics::Time::Duration(nanoseconds).convert_to_microseconds();
+}
+
+auto perimortem_duration_convert_to_milliseconds(U64 nanoseconds) -> R64 {
+  return Diagnostics::Time::Duration(nanoseconds).convert_to_milliseconds();
+}
+
+auto perimortem_duration_convert_to_seconds(U64 nanoseconds) -> R64 {
+  return Diagnostics::Time::Duration(nanoseconds).convert_to_seconds();
+}

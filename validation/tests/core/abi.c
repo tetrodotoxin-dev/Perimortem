@@ -4,7 +4,9 @@
 #include "validation/tests/core/abi.h"
 
 #include "perimortem/core/abi/access/vector.h"
+#include "perimortem/core/abi/algorithm/hash.h"
 #include "perimortem/core/abi/algorithm/search.h"
+#include "perimortem/core/abi/algorithm/sort.h"
 #include "perimortem/core/abi/diagnostics/log.h"
 #include "perimortem/core/abi/diagnostics/time.h"
 #include "perimortem/core/abi/reader/binary.h"
@@ -149,6 +151,125 @@ static U32 test_search_exports(void) {
   const perimortem_option_count empty_byte = perimortem_search_match_byte(empty, 0);
   if (first != 0 || later != 2 || absent_byte != PERIMORTEM_OPTION_COUNT_NONE ||
       empty_byte != PERIMORTEM_OPTION_COUNT_NONE) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+#define CHECK_ALGORITHM_VECTOR(type, suffix, low, high)                                  \
+  do {                                                                                   \
+    type elements[] = {high, low, high, low};                                            \
+    const perimortem_view_vector_##suffix source = {elements, 4};                        \
+    const perimortem_view_vector_##suffix empty = {0, 0};                                \
+    const perimortem_access_vector_##suffix access = {elements, 4};                      \
+    const perimortem_option_count match = perimortem_search_match_##suffix(source, low); \
+    const perimortem_option_count min = perimortem_search_min_##suffix(source);          \
+    const perimortem_option_count max = perimortem_search_max_##suffix(source);          \
+    const perimortem_option_count absent = perimortem_search_max_##suffix(empty);        \
+    if (match != 1 || min != 1 || max != 0 || absent != PERIMORTEM_OPTION_COUNT_NONE) {  \
+      return __LINE__;                                                                   \
+    }                                                                                    \
+    const perimortem_access_vector_##suffix sorted = perimortem_sort_##suffix(access);   \
+    if (sorted.data != elements || sorted.size != 4 || elements[0] != (low) ||           \
+        elements[1] != (low) || elements[2] != (high) || elements[3] != (high)) {        \
+      return __LINE__;                                                                   \
+    }                                                                                    \
+  } while (0)
+
+static U32 test_algorithm_vectors(void) {
+  CHECK_ALGORITHM_VECTOR(U8, u8, 7, 251);
+  CHECK_ALGORITHM_VECTOR(U16, u16, 7, 60'000);
+  CHECK_ALGORITHM_VECTOR(U32, u32, 7, 4'000'000'000U);
+  CHECK_ALGORITHM_VECTOR(U64, u64, 7, 0xFEDCBA9876543210ULL);
+  CHECK_ALGORITHM_VECTOR(S8, s8, -120, 5);
+  CHECK_ALGORITHM_VECTOR(S16, s16, -30'000, 5);
+  CHECK_ALGORITHM_VECTOR(S32, s32, -2'000'000'000, 5);
+  CHECK_ALGORITHM_VECTOR(S64, s64, -8'000'000'000'000'000'000LL, 5);
+  CHECK_ALGORITHM_VECTOR(R32, r32, -1.25f, 0.5f);
+  CHECK_ALGORITHM_VECTOR(R64, r64, -2.125, 0.5);
+  CHECK_ALGORITHM_VECTOR(Count, count, 7, 0x7FFFFFFFFFFFFFFFULL);
+  return 0;
+}
+
+#undef CHECK_ALGORITHM_VECTOR
+
+typedef struct candidate_context {
+  U32 threshold;
+  Count visited;
+} candidate_context;
+
+static U8 reaches_threshold(void* context, void* handle) {
+  candidate_context* state = context;
+  const U32* value = handle;
+  ++state->visited;
+  return value && *value >= state->threshold;
+}
+
+static U32 test_candidate(void) {
+  U32 below = 2;
+  U32 above = 9;
+  void* handles[] = {0, &below, &below, &above};
+
+  const perimortem_access_vector_handle access = perimortem_access_vector_handle_create(handles, 4);
+  void** slot = perimortem_access_vector_handle_get(access, 2);
+  if (slot != &handles[2]) {
+    return __LINE__;
+  }
+
+  *slot = &above;
+
+  const perimortem_view_vector_handle view = perimortem_access_vector_handle_get_view(access);
+  const perimortem_view_vector_handle empty = perimortem_view_vector_handle_create(0, 0);
+  const perimortem_view_vector_handle same = perimortem_view_vector_handle_create(handles, 4);
+  const U8 equal = perimortem_view_vector_handle_equal(view, same);
+  if (!equal) {
+    return __LINE__;
+  }
+
+  candidate_context state = {8, 0};
+
+  const perimortem_option_count found =
+      perimortem_search_candidate(view, reaches_threshold, &state);
+  if (found != 2 || state.visited != 3) {
+    return __LINE__;
+  }
+
+  state.threshold = 10;
+  state.visited = 0;
+
+  const perimortem_option_count missing =
+      perimortem_search_candidate(view, reaches_threshold, &state);
+  const perimortem_option_count absent =
+      perimortem_search_candidate(empty, reaches_threshold, &state);
+  const perimortem_option_count no_callback = perimortem_search_candidate(view, 0, &state);
+  if (missing != PERIMORTEM_OPTION_COUNT_NONE || absent != PERIMORTEM_OPTION_COUNT_NONE ||
+      no_callback != PERIMORTEM_OPTION_COUNT_NONE || state.visited != 4) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+static U32 test_hash(void) {
+  const U8 bytes[] = {8, 0, 4};
+
+  const perimortem_view_bytes source = {bytes, sizeof(bytes)};
+
+  const perimortem_view_bytes prefix = {bytes, 2};
+
+  const U64 first = perimortem_hash_bytes(source);
+  const U64 second = perimortem_hash_bytes(prefix);
+  const U64 combined = perimortem_hash_rehash(first, second);
+  const U64 reversed = perimortem_hash_rehash(second, first);
+  const U64 expected = perimortem_hash_u64(19);
+  const U64 count = perimortem_hash_count(19);
+  const U64 negative = perimortem_hash_s32(-1);
+  const U64 negative_bits = perimortem_hash_u64(0xFFFFFFFFFFFFFFFFULL);
+  const U64 address = perimortem_hash_pointer(bytes);
+  const U64 other_address = perimortem_hash_pointer(bytes + 1);
+  if (first == second || combined == reversed || expected != count || negative != negative_bits ||
+      address == other_address) {
     return __LINE__;
   }
 
@@ -368,6 +489,13 @@ U32 perimortem_test_time(U64 expected_boot) {
     return __LINE__;
   }
 
+  const R64 microseconds = perimortem_duration_convert_to_microseconds(1500);
+  const R64 milliseconds = perimortem_duration_convert_to_milliseconds(1'500'000);
+  const R64 seconds = perimortem_duration_convert_to_seconds(forward);
+  if (microseconds != 1.5 || milliseconds != 1.5 || seconds != 2.5) {
+    return __LINE__;
+  }
+
   return 0;
 }
 
@@ -385,6 +513,21 @@ U32 perimortem_test_core_exports(void) {
   const U32 search_failure = test_search_exports();
   if (search_failure) {
     return search_failure;
+  }
+
+  const U32 algorithm_failure = test_algorithm_vectors();
+  if (algorithm_failure) {
+    return algorithm_failure;
+  }
+
+  const U32 candidate_failure = test_candidate();
+  if (candidate_failure) {
+    return candidate_failure;
+  }
+
+  const U32 hash_failure = test_hash();
+  if (hash_failure) {
+    return hash_failure;
   }
 
   const U32 reader_failure = test_textual_reader();

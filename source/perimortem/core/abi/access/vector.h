@@ -42,6 +42,15 @@ PERIMORTEM_DECLARE_ACCESS_VECTOR(S32, perimortem_access_vector_s32, perimortem_v
 PERIMORTEM_DECLARE_ACCESS_VECTOR(S64, perimortem_access_vector_s64, perimortem_view_vector_s64)
 PERIMORTEM_DECLARE_ACCESS_VECTOR(R32, perimortem_access_vector_r32, perimortem_view_vector_r32)
 PERIMORTEM_DECLARE_ACCESS_VECTOR(R64, perimortem_access_vector_r64, perimortem_view_vector_r64)
+PERIMORTEM_DECLARE_ACCESS_VECTOR(
+    ABI_CONTRACT(Count, U64),
+    perimortem_access_vector_count,
+    perimortem_view_vector_count)
+
+PERIMORTEM_DECLARE_ACCESS_VECTOR(
+    void*,
+    perimortem_access_vector_handle,
+    perimortem_view_vector_handle)
 
 #undef PERIMORTEM_DECLARE_ACCESS_VECTOR
 

@@ -7,6 +7,11 @@
 
 using namespace Perimortem::Core;
 
+template <typename record_type, typename element_type>
+static constexpr auto to_abi(View::Vector<element_type> view) -> record_type {
+  return record_type(view.get_data(), view.get_size());
+}
+
 #define PERIMORTEM_DEFINE_VIEW_VECTOR(type, record)                   \
   static constexpr auto from_abi(record view) -> View::Vector<type> { \
     if (view.size == 0) {                                             \
@@ -14,16 +19,13 @@ using namespace Perimortem::Core;
     }                                                                 \
     return View::Vector<type>(view.data[0], view.size);               \
   }                                                                   \
-  static constexpr auto to_abi(View::Vector<type> view) -> record {   \
-    return record(view.get_data(), view.get_size());                  \
-  }                                                                   \
-  auto record##_create(const type* data, U64 size) -> record {        \
+  auto record##_create(type const* data, U64 size) -> record {        \
     if (data == nullptr && size != 0) {                               \
       return record(nullptr, 1);                                      \
     }                                                                 \
-    return to_abi(from_abi(record(data, size)));                      \
+    return to_abi<record>(from_abi(record(data, size)));              \
   }                                                                   \
-  auto record##_get_data(record view) -> const type* {                \
+  auto record##_get_data(record view) -> type const* {                \
     return from_abi(view).get_data();                                 \
   }                                                                   \
   auto record##_get_size(record view) -> U64 {                        \
@@ -36,7 +38,7 @@ using namespace Perimortem::Core;
     return from_abi(view)[index];                                     \
   }                                                                   \
   auto record##_slice(record view, U64 start, U64 size) -> record {   \
-    return to_abi(from_abi(view).slice(start, size));                 \
+    return to_abi<record>(from_abi(view).slice(start, size));         \
   }                                                                   \
   auto record##_equal(record left, record right) -> U8 {              \
     const auto equal = from_abi(left) == from_abi(right);             \
@@ -57,5 +59,7 @@ PERIMORTEM_DEFINE_VIEW_VECTOR(S32, perimortem_view_vector_s32)
 PERIMORTEM_DEFINE_VIEW_VECTOR(S64, perimortem_view_vector_s64)
 PERIMORTEM_DEFINE_VIEW_VECTOR(R32, perimortem_view_vector_r32)
 PERIMORTEM_DEFINE_VIEW_VECTOR(R64, perimortem_view_vector_r64)
+PERIMORTEM_DEFINE_VIEW_VECTOR(U64, perimortem_view_vector_count)
+PERIMORTEM_DEFINE_VIEW_VECTOR(void*, perimortem_view_vector_handle)
 
 #undef PERIMORTEM_DEFINE_VIEW_VECTOR
