@@ -42,19 +42,20 @@ class Callback : public Values {
       U64 (*growth)(void*, U64, U64, U64))
       : context(context), allocate_callback(allocate), release_callback(release), growth(growth) {}
 
-  template <typename type>
+  template <typename type, Count alignment = alignof(type)>
   auto allocate(Count requested) const -> Block<type> {
     static_assert(__is_same(type, element_type));
+    static_assert(alignment >= alignof(type) && (alignment & (alignment - 1)) == 0);
     if (requested > Count::max / sizeof(type)) [[unlikely]] {
       Core::Diagnostics::Log::fatal("Allocation size exceeds the Count range."_view);
     }
 
     const U64 required = U64(requested) * sizeof(type);
     U64 capacity = required;
-    U8* data = allocate_callback(context, required, alignof(type), &capacity);
+    U8* data = allocate_callback(context, required, alignment, &capacity);
     const auto address = Core::Data::bit_cast<CppSize>(data);
     if (!data || capacity < required || capacity > CppSize(-1) || capacity > Count::max ||
-        (address & (alignof(type) - 1)) != 0) [[unlikely]] {
+        (address & (alignment - 1)) != 0) [[unlikely]] {
       Core::Diagnostics::Log::fatal(
           "Allocator did not supply the requested capacity and alignment."_view);
     }
@@ -62,9 +63,10 @@ class Callback : public Values {
     return Block<type>(Core::Data::cast<type>(data), capacity);
   }
 
+  template <Count alignment = alignof(U8)>
   auto deallocate(Memory::Allocation<U8> block) const -> void {
     if (block.get_data()) {
-      release_callback(context, block.get_data(), block.get_capacity(), alignof(U8));
+      release_callback(context, block.get_data(), block.get_capacity(), alignment);
     }
   }
 

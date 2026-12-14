@@ -6,6 +6,7 @@
 #include "perimortem/core/data.hpp"
 #include "perimortem/memory/allocator/arena.hpp"
 #include "perimortem/memory/allocator/bibliotheca.hpp"
+#include "perimortem/memory/allocator/callback.hpp"
 #include "perimortem/memory/global/map.hpp"
 #include "perimortem/memory/global/set.hpp"
 #include "perimortem/memory/global/vector.hpp"
@@ -121,6 +122,75 @@ VALIDATION_TEST(Alignment, extended) {
   check_alignment<64>(result);
   check_alignment<256>(result);
   EXPECT_EQ(Allocator::Bibliotheca::allocated_memory(), allocated);
+}
+
+class CallbackBlocks {
+ public:
+  auto get_allocator() -> Allocator::Callback<U8> {
+    const auto allocate = [](void* context, U64 requested, U64 alignment, U64* capacity) -> U8* {
+      auto& blocks = *Data::cast<CallbackBlocks>(context);
+      if (alignment != 64 || blocks.allocated >= 2) {
+        return nullptr;
+      }
+
+      const Bool first = blocks.allocated++ == 0;
+      *capacity = first ? sizeof(blocks.first) : sizeof(blocks.second);
+      return requested <= *capacity ? (first ? blocks.first : blocks.second) : nullptr;
+    };
+
+    const auto release = [](void* context, U8* block, U64 capacity, U64 alignment) {
+      auto& blocks = *Data::cast<CallbackBlocks>(context);
+      const Bool first = blocks.released++ == 0;
+      const U8* expected = first ? blocks.first : blocks.second;
+      const Count expected_capacity = first ? sizeof(blocks.first) : sizeof(blocks.second);
+      if (block != expected || capacity != expected_capacity || alignment != 64) {
+        blocks.valid = False;
+      }
+    };
+
+    return Allocator::Callback<U8>(this, allocate, release, nullptr);
+  }
+
+  auto is_valid() const -> Bool { return valid && allocated == 2 && released == 2; }
+
+ private:
+  alignas(64) U8 first[3072];
+  alignas(64) U8 second[6144];
+  Count allocated = 0;
+  Count released = 0;
+  Bool valid = True;
+};
+
+class CallbackMap : public Container::Map<U32, AlignedStorageValue<64>, Allocator::Callback<U8>> {
+ public:
+  // Selects the callback provider without allowing the allocator to convert into a table.
+  explicit CallbackMap(Allocator::Callback<U8> allocator)
+      : Container::Map<U32, AlignedStorageValue<64>, Allocator::Callback<U8>>(allocator) {}
+};
+
+class CallbackSet : public Container::Set<AlignedStorageValue<64>, Allocator::Callback<U8>> {
+ public:
+  // Selects the callback provider without allowing the allocator to convert into a table.
+  explicit CallbackSet(Allocator::Callback<U8> allocator)
+      : Container::Set<AlignedStorageValue<64>, Allocator::Callback<U8>>(allocator) {}
+};
+
+VALIDATION_TEST(Alignment, callback_tables) {
+  CallbackBlocks blocks;
+  CallbackMap mapping(blocks.get_allocator());
+  mapping.ensure_capacity(1);
+  mapping.ensure_capacity(17);
+  mapping.reset();
+  EXPECT(blocks.is_valid());
+
+  CallbackBlocks key_blocks;
+  {
+    CallbackSet keys(key_blocks.get_allocator());
+    keys.ensure_capacity(1);
+    keys.ensure_capacity(17);
+  }
+
+  EXPECT(key_blocks.is_valid());
 }
 
 VALIDATION_TEST(Alignment, reuse) {

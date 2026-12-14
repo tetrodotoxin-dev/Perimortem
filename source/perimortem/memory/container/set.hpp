@@ -184,11 +184,13 @@ class Set : private allocator_type {
   constexpr auto take(Set&& rhs) -> void {
     hashes = rhs.hashes;
     keys = rhs.keys;
+    allocation_capacity = rhs.allocation_capacity;
     bucket_count = rhs.bucket_count;
     active_buckets = rhs.active_buckets;
     size = rhs.size;
     rhs.hashes = nullptr;
     rhs.keys = nullptr;
+    rhs.allocation_capacity = 0;
     rhs.bucket_count = 0;
     rhs.active_buckets = 0;
     rhs.size = 0;
@@ -197,9 +199,10 @@ class Set : private allocator_type {
   auto reset_storage() -> void {
     clear();
     get_allocator().template deallocate<allocation_alignment>(
-        Allocation<U8>(Core::Data::cast<U8>(hashes), allocation_size(bucket_count)));
+        Allocation<U8>(Core::Data::cast<U8>(hashes), allocation_capacity));
     hashes = nullptr;
     keys = nullptr;
+    allocation_capacity = 0;
     bucket_count = 0;
     active_buckets = 0;
   }
@@ -336,12 +339,14 @@ class Set : private allocator_type {
     // with the aligned keys keeps table growth and release to one allocator operation each.
     U32* old_hashes = hashes;
     key_type* old_keys = keys;
+    const Count old_capacity = allocation_capacity;
     const U32 old_bucket_count = bucket_count;
 
     auto allocation = get_allocator().template allocate<U8, allocation_alignment>(
         allocation_size(new_bucket_count));
     hashes = Core::Data::cast<U32>(allocation.get_data());
     keys = Core::Data::cast<key_type>(allocation.get_data() + key_offset(new_bucket_count));
+    allocation_capacity = allocation.get_capacity();
     bucket_count = new_bucket_count;
     active_buckets = 0;
     size = 0;
@@ -363,7 +368,7 @@ class Set : private allocator_type {
     }
 
     get_allocator().template deallocate<allocation_alignment>(
-        Allocation<U8>(Core::Data::cast<U8>(old_hashes), allocation_size(old_bucket_count)));
+        Allocation<U8>(Core::Data::cast<U8>(old_hashes), old_capacity));
   }
 
   static constexpr auto key_offset(Count capacity) -> Count {
@@ -395,6 +400,7 @@ class Set : private allocator_type {
 
   U32* hashes = nullptr;
   key_type* keys = nullptr;
+  Count allocation_capacity = 0;
   U32 bucket_count = 0;
   U32 active_buckets = 0;
   U32 size = 0;

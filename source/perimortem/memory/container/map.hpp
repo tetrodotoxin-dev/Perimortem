@@ -275,11 +275,13 @@ class Map : private allocator_type {
   constexpr auto take(Map&& rhs) -> void {
     hashes = rhs.hashes;
     buckets = rhs.buckets;
+    allocation_capacity = rhs.allocation_capacity;
     bucket_count = rhs.bucket_count;
     active_buckets = rhs.active_buckets;
     size = rhs.size;
     rhs.hashes = nullptr;
     rhs.buckets = nullptr;
+    rhs.allocation_capacity = 0;
     rhs.bucket_count = 0;
     rhs.active_buckets = 0;
     rhs.size = 0;
@@ -288,9 +290,10 @@ class Map : private allocator_type {
   auto reset_storage() -> void {
     clear();
     get_allocator().template deallocate<allocation_alignment>(
-        Allocation<U8>(Core::Data::cast<U8>(hashes), allocation_size(bucket_count)));
+        Allocation<U8>(Core::Data::cast<U8>(hashes), allocation_capacity));
     hashes = nullptr;
     buckets = nullptr;
+    allocation_capacity = 0;
     bucket_count = 0;
     active_buckets = 0;
   }
@@ -467,6 +470,7 @@ class Map : private allocator_type {
     // each.
     U32* old_hashes = hashes;
     Container::Bucket<key_type, value_type>* old_buckets = buckets;
+    const Count old_capacity = allocation_capacity;
     const U32 old_bucket_count = bucket_count;
 
     auto allocation = get_allocator().template allocate<U8, allocation_alignment>(
@@ -474,6 +478,7 @@ class Map : private allocator_type {
     hashes = Core::Data::cast<U32>(allocation.get_data());
     buckets = Core::Data::cast<Container::Bucket<key_type, value_type>>(
         allocation.get_data() + pair_offset(new_bucket_count));
+    allocation_capacity = allocation.get_capacity();
     bucket_count = new_bucket_count;
     active_buckets = 0;
     size = 0;
@@ -505,7 +510,7 @@ class Map : private allocator_type {
     }
 
     get_allocator().template deallocate<allocation_alignment>(
-        Allocation<U8>(Core::Data::cast<U8>(old_hashes), allocation_size(old_bucket_count)));
+        Allocation<U8>(Core::Data::cast<U8>(old_hashes), old_capacity));
     return relocated_bucket;
   }
 
@@ -538,6 +543,7 @@ class Map : private allocator_type {
 
   U32* hashes = nullptr;
   Container::Bucket<key_type, value_type>* buckets = nullptr;
+  Count allocation_capacity = 0;
   U32 bucket_count = 0;
   U32 active_buckets = 0;
   U32 size = 0;
