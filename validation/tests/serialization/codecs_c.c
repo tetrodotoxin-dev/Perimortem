@@ -6,6 +6,7 @@
 #include "perimortem/serialization/abi/encodings/base64.h"
 #include "perimortem/serialization/abi/encodings/utf8.h"
 #include "perimortem/serialization/abi/formats/uuid.h"
+#include "perimortem/serialization/abi/formats/version.h"
 
 static U32 check_base64(perimortem_arena* arena) {
   const U8 data[] = {0, 255};
@@ -242,4 +243,59 @@ U32 perimortem_validation_uuid_text(void) {
   }
 
   return check_uuid_near_misses();
+}
+
+U32 perimortem_validation_version(void) {
+  static_assert(sizeof(perimortem_version) == 6);
+  static_assert(sizeof(perimortem_option_version) == 8);
+
+  const perimortem_view_bytes zero_text = {(const U8*)"0.0.0", 5};
+
+  const perimortem_view_bytes release_text = {(const U8*)"0.10.2", 6};
+
+  const perimortem_view_bytes suffix = {(const U8*)"0.10.2-rc", 9};
+
+  const perimortem_view_bytes metadata = {(const U8*)"0.10.2+dev", 10};
+
+  const perimortem_option_version zero = perimortem_version_parse(zero_text);
+  const perimortem_option_version release = perimortem_version_parse(release_text);
+  const perimortem_option_version prerelease = perimortem_version_parse(suffix);
+  const perimortem_option_version build = perimortem_version_parse(metadata);
+  if (!zero.present || !release.present || prerelease.present || build.present ||
+      release.value.major || release.value.minor != 10 || release.value.patch != 2) {
+    return __LINE__;
+  }
+
+  const perimortem_version expected_zero = {0};
+
+  const perimortem_version earlier_patch = {0, 10, 1};
+
+  const U8 is_zero = perimortem_version_equal(zero.value, expected_zero);
+  const U8 ordered = perimortem_version_less(earlier_patch, release.value);
+  if (!is_zero || !ordered) {
+    return __LINE__;
+  }
+
+  U8 output[7] = {[0] = 'x', [6] = 'y'};
+
+  const perimortem_access_bytes too_short = {output, 5};
+
+  const perimortem_option_view_bytes refused =
+      perimortem_version_serialize(release.value, too_short);
+  if (refused.data || output[0] != 'x') {
+    return __LINE__;
+  }
+
+  const perimortem_access_bytes destination = {output, sizeof(output)};
+
+  const perimortem_option_view_bytes serialized =
+      perimortem_version_serialize(release.value, destination);
+  const perimortem_view_bytes text = {serialized.data, serialized.size};
+
+  const U8 matches = perimortem_view_bytes_equal(text, release_text);
+  if (serialized.data != output || !matches || output[6] != 'y') {
+    return __LINE__;
+  }
+
+  return 0;
 }

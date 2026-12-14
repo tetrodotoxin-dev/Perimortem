@@ -3,99 +3,88 @@
 
 #pragma once
 
-#include "toolchain/toolchain.hpp"
-
 #include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/storage/option.hpp"
 #include "perimortem/core/view/bytes.hpp"
-#include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Serialization::Formats {
-// Version represents an ordered sequence of exactly `component_extent` U16 components. The
-// component count is part of the type and defaults to two. Construction and parsing zero fill
-// unspecified trailing components, while comparison reads every component from left to right. Every
-// sequence, including all zeroes, is a valid version. Absence is represented by Option instead of
-// reserving one sequence.
-//
-// Text contains decimal components separated by periods. Leading zeroes and values larger than U16
-// are rejected so every accepted component has one representation. Parsing stops before a suffix
-// that cannot begin another decimal component. A period followed by a decimal digit always begins a
-// new component and returns None when accepting that component would narrow the source into the
-// selected component count.
-template <Count component_extent = 2>
-  requires(component_extent > 0)
+// Version uses the `major.minor.patch` release form and numeric order of SemVer 2.0.0. Each
+// component ranges from 0 to 65,535, with prerelease labels and build metadata excluded.
 class Version {
- private:
-  struct Components {
-    U16 source_block[component_extent];
-  };
-
  public:
   constexpr Version() = default;
 
-  // Aggregate construction accepts up to `component_extent` components and zero fills the
-  // remainder. Call sites use an extra pair of braces, as in `Version<4> version = {{1, 2}}`.
-  constexpr Version(const Components& components) : components(components) {}
+  constexpr Version(U16 major, U16 minor, U16 patch) : components(major, minor, patch) {}
 
+  constexpr auto get_major() const -> U16 { return components[0]; }
+
+  constexpr auto get_minor() const -> U16 { return components[1]; }
+
+  constexpr auto get_patch() const -> U16 { return components[2]; }
+
+  static constexpr auto get_max_serialized_size() -> Count { return 17; }
+
+  // Parses a complete version in decimal. The version `0.0.0` is valid.
   static constexpr auto parse(Core::View::Bytes text) -> Core::Storage::Option<Version> {
-    const Count text_size = text.get_size();
-    if (text_size == 0 || text[0] < '0' || text[0] > '9') {
+    const Count size = text.get_size();
+    constexpr Count maximum_size = get_max_serialized_size();
+    if (size < 5 || size > maximum_size) {
       return {};
     }
 
     Version parsed;
-    Count component = 0;
-    Count digits = 0;
+    Count cursor = 0;
+    for (Count index = 0; index < 3; ++index) {
+      const Count begin = cursor;
+      U32 value = 0;
+      for (; cursor < size; ++cursor) {
+        const U8 byte = text[cursor];
+        if (byte < '0' || byte > '9') {
+          break;
+        }
 
-    for (Count i = 0; i < text.get_size(); i++) {
-      const U8 byte = text[i];
-      if (byte >= '0' && byte <= '9') {
-        const U16 digit = U16(byte - '0');
-        if (digits != 0 && parsed.components.source_block[component] == 0) {
+        if (cursor != begin && value == 0) {
           return {};
         }
 
-        if (parsed.components.source_block[component] > (U16(-1) - digit) / 10) {
+        value = value * 10 + U32(byte - '0');
+        if (value > 65'535) {
           return {};
         }
-
-        parsed.components.source_block[component] =
-            U16(parsed.components.source_block[component] * 10 + digit);
-        digits++;
-        continue;
       }
 
-      if (byte != '.' || i + 1 == text_size || text[i + 1] < '0' || text[i + 1] > '9') {
-        break;
-      }
-
-      if (component + 1 == component_extent) {
+      if (cursor == begin) {
         return {};
       }
 
-      component++;
-      digits = 0;
+      parsed.components[index] = U16(value);
+      if (index != 2) {
+        if (text[cursor] != '.') {
+          return {};
+        }
+
+        ++cursor;
+      }
+    }
+
+    if (cursor != size) {
+      return {};
     }
 
     return parsed;
   }
 
   constexpr auto operator==(const Version& rhs) const -> Bool {
-    for (Count i = 0; i < component_extent; i++) {
-      if (components.source_block[i] != rhs.components.source_block[i]) {
-        return False;
-      }
-    }
-
-    return True;
+    return components[0] == rhs.components[0] && components[1] == rhs.components[1] &&
+           components[2] == rhs.components[2];
   }
 
   constexpr auto operator!=(const Version& rhs) const -> Bool { return !(*this == rhs); }
 
   constexpr auto operator<(const Version& rhs) const -> Bool {
-    for (Count i = 0; i < component_extent; i++) {
-      if (components.source_block[i] != rhs.components.source_block[i]) {
-        return components.source_block[i] < rhs.components.source_block[i];
+    for (Count index = 0; index < 3; ++index) {
+      if (components[index] != rhs.components[index]) {
+        return components[index] < rhs.components[index];
       }
     }
 
@@ -104,48 +93,33 @@ class Version {
 
   constexpr auto operator>(const Version& rhs) const -> Bool { return rhs < *this; }
 
-  // Serializes every component into caller supplied storage and returns a View over exactly the
-  // written range. Trailing zeroes remain in the text, so the selected component count determines
-  // the exact output shape. Insufficient storage returns None without changing the supplied bytes.
+  // Writes all three components without a null terminator. Insufficient space leaves output intact.
   constexpr auto serialize(Core::Access::Bytes output) const
       -> Core::Storage::Option<Core::View::Bytes> {
-    Count required_size = component_extent - 1;
-    for (Count i = 0; i < component_extent; i++) {
-      required_size += decimal_size(components.source_block[i]);
+    Count required_size = 2;
+    for (const U16 component : components) {
+      required_size += decimal_size(component);
     }
 
     if (output.get_size() < required_size) {
       return {};
     }
 
-    Count cursor = 0;
-    for (Count i = 0; i < component_extent; i++) {
-      if (i != 0) {
-        output.get_data()[cursor++] = '.';
-      }
-
-      U16 value = components.source_block[i];
-      const Count end = cursor + decimal_size(value);
-      Count write = end;
+    U8* data = output.get_data();
+    Count cursor = required_size;
+    for (Count index = 3; index > 0; --index) {
+      U16 value = components[index - 1];
       do {
-        output.get_data()[--write] = U8('0' + value % 10);
+        data[--cursor] = U8('0' + value % 10);
         value /= 10;
-      } while (write != cursor);
+      } while (value != 0);
 
-      cursor = end;
+      if (index > 1) {
+        data[--cursor] = '.';
+      }
     }
 
-    return Core::View::Bytes(output.get_data()[0], required_size);
-  }
-
-  static constexpr auto get_component_count() -> Count { return component_extent; }
-
-  static constexpr auto get_max_serialized_size() -> Count { return component_extent * 6 - 1; }
-
-  // Returns every component in comparison order. The View remains valid while this Version remains
-  // alive at the same address.
-  constexpr auto get_components() const -> Core::View::Vector<U16> {
-    return Core::View::Vector<U16>(components.source_block[0], component_extent);
+    return Core::View::Bytes(data[0], required_size);
   }
 
  private:
@@ -153,13 +127,13 @@ class Version {
     Count size = 1;
     while (value >= 10) {
       value /= 10;
-      size++;
+      ++size;
     }
 
     return size;
   }
 
-  Components components = Components();
+  U16 components[3] = {};
 };
 
 }  // namespace Perimortem::Serialization::Formats
