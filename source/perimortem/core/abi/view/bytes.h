@@ -20,6 +20,13 @@ perimortem_option_view_bytes perimortem_view_bytes_create(
     const U8* data,
     ABI_CONTRACT(Count, U64) size);
 
+// Reads up to capacity bytes of a C string, excluding the first zero byte. Null and zero capacity
+// produce the empty View. A string with no terminator within capacity uses the entire range.
+C_LINKAGE EXPORTED(PERIMORTEM)
+perimortem_view_bytes perimortem_view_bytes_from_c_string(
+    const char* source,
+    ABI_CONTRACT(Count, U64) capacity);
+
 C_LINKAGE EXPORTED(PERIMORTEM) const U8* perimortem_view_bytes_get_data(perimortem_view_bytes view);
 
 C_LINKAGE EXPORTED(PERIMORTEM) ABI_CONTRACT(Count, U64)

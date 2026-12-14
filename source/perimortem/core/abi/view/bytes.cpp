@@ -4,6 +4,7 @@
 #include "perimortem/core/abi/view/bytes.h"
 
 #include "perimortem/core/view/bytes.hpp"
+#include "perimortem/core/view/null_terminated.hpp"
 
 using namespace Perimortem::Core;
 
@@ -26,6 +27,11 @@ auto perimortem_view_bytes_create(const U8* data, U64 size) -> perimortem_option
 
   const auto view = from_abi(perimortem_view_bytes(data, size));
   return perimortem_option_view_bytes(view.get_data(), view.get_size());
+}
+
+auto perimortem_view_bytes_from_c_string(const char* source, U64 capacity)
+    -> perimortem_view_bytes {
+  return to_abi(View::NullTerminated(source, capacity).get_view());
 }
 
 auto perimortem_view_bytes_get_data(perimortem_view_bytes view) -> const U8* {

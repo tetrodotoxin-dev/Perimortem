@@ -3,18 +3,24 @@
 
 #include "validation/tests/core/abi.h"
 
+#include "perimortem/core/abi/access/matrix.h"
 #include "perimortem/core/abi/access/vector.h"
 #include "perimortem/core/abi/algorithm/hash.h"
 #include "perimortem/core/abi/algorithm/search.h"
 #include "perimortem/core/abi/algorithm/sort.h"
+#include "perimortem/core/abi/data.h"
 #include "perimortem/core/abi/diagnostics/log.h"
 #include "perimortem/core/abi/diagnostics/time.h"
+#include "perimortem/core/abi/math/range.h"
+#include "perimortem/core/abi/math/scalar.h"
 #include "perimortem/core/abi/reader/binary.h"
 #include "perimortem/core/abi/reader/serial.h"
 #include "perimortem/core/abi/reader/textual.h"
+#include "perimortem/core/abi/synchronization/mutex.h"
 #include "perimortem/core/abi/writer/binary.h"
 #include "perimortem/core/abi/writer/serial.h"
 #include "perimortem/core/abi/writer/textual.h"
+#include "perimortem/system/abi/process/thread.h"
 
 C_LINKAGE perimortem_view_bytes perimortem_test_view(const U8* data, Count size) {
   return (perimortem_view_bytes){data, size};
@@ -123,6 +129,185 @@ static U32 test_uuid_exports(void) {
   }
 
   return 0;
+}
+
+static U32 test_data(void) {
+  U8 bytes[] = {1, 2, 3, 4};
+
+  const U8 moved[] = {1, 1, 2, 3};
+
+  void* destination = perimortem_data_move(bytes + 1, bytes, 3);
+  const U8 matches = perimortem_data_compare(bytes, moved, 4);
+  if (destination != bytes + 1 || !matches) {
+    return __LINE__;
+  }
+
+  const U8 replacement[] = {5, 6};
+
+  const U8 expected[] = {5, 6, 7, 7};
+
+  perimortem_data_copy(bytes, replacement, 2);
+  perimortem_data_set(bytes + 2, 7, 2);
+
+  const U8 written = perimortem_data_compare(bytes, expected, 4);
+  const U8 empty = perimortem_data_compare(0, 0, 0);
+  if (!written || !empty) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+static U32 test_c_string(void) {
+  const char buffer[] = {'a', 'b', 0, 'c'};
+
+  const perimortem_view_bytes terminated = perimortem_view_bytes_from_c_string(buffer, 4);
+  const perimortem_view_bytes bounded = perimortem_view_bytes_from_c_string(buffer, 1);
+  const perimortem_view_bytes empty = perimortem_view_bytes_from_c_string(0, 4);
+  if (terminated.size != 2 || terminated.data[1] != 'b' || bounded.size != 1 ||
+      bounded.data[0] != 'a' || !empty.data || empty.size) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+static U32 test_range(void) {
+  perimortem_range range = {2, 3};
+
+  const perimortem_range next = {5, 2};
+
+  const perimortem_range invalid = {0x7FFFFFFFFFFFFFFFULL, 1};
+
+  const perimortem_option_count endpoint = perimortem_range_try_end(range);
+  const perimortem_option_count absent = perimortem_range_try_end(invalid);
+  const U8 adjacent = perimortem_range_has_overlap(range, next);
+  const U8 included = perimortem_range_include(&range, 5);
+  const U8 overlap = perimortem_range_has_overlap(range, next);
+  const U8 rejected = perimortem_range_include(&range, 0x7FFFFFFFFFFFFFFFULL);
+  const U8 valid = perimortem_range_is_valid(range);
+  const U8 empty = perimortem_range_is_empty(range);
+  if (endpoint != 5 || absent != PERIMORTEM_OPTION_COUNT_NONE || adjacent || !included ||
+      !overlap || rejected || !valid || empty || range.start != 2 || range.size != 4) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+static U32 test_scalar(void) {
+  const U64 empty = perimortem_scalar_bit_width(0);
+  const U64 width = perimortem_scalar_bit_width(0x8000000000000000ULL);
+  const R64 root = perimortem_scalar_sqrt(81.0);
+  const R64 lower = perimortem_scalar_floor(-1.5);
+  const R64 higher = perimortem_scalar_ceil(-1.5);
+  if (empty || width != 64 || root != 9.0 || lower != -2.0 || higher != -1.0) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+static U32 test_matrix_2d(void) {
+  U32 cells[] = {1, 2, 3, 4, 5, 6};
+
+  const perimortem_access_vector_u32 values = {cells, 6};
+
+  const perimortem_matrix_size_2d shape = {{3, 2}};
+
+  const perimortem_matrix_point_2d middle = {{1, 1}};
+
+  const perimortem_matrix_point_2d outside = {{-1, 1}};
+
+  const perimortem_access_matrix_2d_u32 matrix =
+      perimortem_access_matrix_2d_u32_create(shape, values);
+  U32* cell = perimortem_access_matrix_2d_u32_get(matrix, middle);
+  U32* missing = perimortem_access_matrix_2d_u32_get(matrix, outside);
+  if (cell != cells + 4 || missing) {
+    return __LINE__;
+  }
+
+  const perimortem_view_matrix_2d_u32 view = perimortem_access_matrix_2d_u32_get_view(matrix);
+  *cell = 17;
+
+  const U32 changed = perimortem_view_matrix_2d_u32_get(view, middle);
+  const U32 zero = perimortem_view_matrix_2d_u32_get(view, outside);
+  if (view.size.axes[0] != 3 || view.size.axes[1] != 2 || view.values.data != cells ||
+      view.values.size != 6 || changed != 17 || zero) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+static U32 test_matrix_3d(void) {
+  const R32 cells[] = {1, 2, 3, 4};
+
+  const perimortem_view_vector_r32 values = {cells, 4};
+
+  const perimortem_view_vector_r32 no_values = {0, 0};
+
+  const perimortem_matrix_size_3d shape = {{2, 1, 2}};
+
+  const perimortem_matrix_size_3d mismatch = {{2, 2, 2}};
+
+  const perimortem_matrix_size_3d empty_axis = {{0xFFFFFFFFU, 0xFFFFFFFFU, 0}};
+
+  const perimortem_matrix_size_3d overflow = {{0xFFFFFFFFU, 0xFFFFFFFFU, 2}};
+
+  const perimortem_matrix_point_3d middle = {{0, 0, 1}};
+
+  const perimortem_view_matrix_3d_r32 matrix = perimortem_view_matrix_3d_r32_create(shape, values);
+  const perimortem_view_matrix_3d_r32 invalid =
+      perimortem_view_matrix_3d_r32_create(mismatch, values);
+  const perimortem_view_matrix_3d_r32 empty =
+      perimortem_view_matrix_3d_r32_create(empty_axis, no_values);
+  const perimortem_view_matrix_3d_r32 oversized =
+      perimortem_view_matrix_3d_r32_create(overflow, no_values);
+  const R32 selected = perimortem_view_matrix_3d_r32_get(matrix, middle);
+  if (selected != 3 || invalid.size.axes[0] || invalid.values.size ||
+      empty.size.axes[1] != 0xFFFFFFFFU || empty.values.size || oversized.size.axes[0] ||
+      oversized.values.size) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+typedef struct mutex_test_context {
+  perimortem_mutex mutex;
+  Count count;
+} mutex_test_context;
+
+static void increment_shared_count(void* context) {
+  mutex_test_context* state = context;
+  for (Count i = 0; i < 1000; ++i) {
+    perimortem_mutex_lock(&state->mutex);
+    ++state->count;
+    perimortem_mutex_unlock(&state->mutex);
+  }
+}
+
+static U32 test_mutex(void) {
+  const U8 name[] = "abi.mutex";
+  const perimortem_view_bytes thread_name = {name, sizeof(name) - 1};
+
+  mutex_test_context state;
+  perimortem_process_thread thread;
+  state.count = 0;
+  perimortem_mutex_initialize(&state.mutex);
+
+  const U8 started =
+      perimortem_process_thread_start(thread_name, increment_shared_count, &state, &thread);
+  if (started != PERIMORTEM_PROCESS_THREAD_STARTED) {
+    perimortem_mutex_destroy(&state.mutex);
+    return __LINE__;
+  }
+
+  increment_shared_count(&state);
+  perimortem_process_thread_join(&thread);
+  perimortem_mutex_destroy(&state.mutex);
+  return state.count == 2000 ? 0 : __LINE__;
 }
 
 static U32 test_search_exports(void) {
@@ -508,6 +693,41 @@ U32 perimortem_test_core_exports(void) {
   const U32 uuid_failure = test_uuid_exports();
   if (uuid_failure) {
     return uuid_failure;
+  }
+
+  const U32 data_failure = test_data();
+  if (data_failure) {
+    return data_failure;
+  }
+
+  const U32 string_failure = test_c_string();
+  if (string_failure) {
+    return string_failure;
+  }
+
+  const U32 range_failure = test_range();
+  if (range_failure) {
+    return range_failure;
+  }
+
+  const U32 scalar_failure = test_scalar();
+  if (scalar_failure) {
+    return scalar_failure;
+  }
+
+  const U32 matrix_2d_failure = test_matrix_2d();
+  if (matrix_2d_failure) {
+    return matrix_2d_failure;
+  }
+
+  const U32 matrix_3d_failure = test_matrix_3d();
+  if (matrix_3d_failure) {
+    return matrix_3d_failure;
+  }
+
+  const U32 mutex_failure = test_mutex();
+  if (mutex_failure) {
+    return mutex_failure;
   }
 
   const U32 search_failure = test_search_exports();
