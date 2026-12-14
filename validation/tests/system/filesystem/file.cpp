@@ -145,7 +145,7 @@ VALIDATION_TEST(SystemFile, lifecycle) {
     expect_missing(source, result);
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 VALIDATION_TEST(SystemFile, c_abi) {
@@ -174,7 +174,7 @@ VALIDATION_TEST(SystemFile, c_abi) {
     expect_native(source, "{\"value\":42}\0\xff\n\0"_view, result);
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 VALIDATION_TEST(SystemFile, short_read) {
@@ -209,7 +209,7 @@ VALIDATION_TEST(SystemFile, short_read) {
     EXPECT(Log::warning_contains("reason=eof"_view));
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 VALIDATION_TEST(SystemFile, failures) {
@@ -241,7 +241,7 @@ VALIDATION_TEST(SystemFile, failures) {
     expect_missing(absent, result);
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 VALIDATION_TEST(SystemFile, long_paths) {
@@ -295,7 +295,7 @@ VALIDATION_TEST(SystemFile, long_paths) {
     Filesystem::Directory::list(location, children).visit(visit, missing);
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 static auto resize_sparse(Filesystem::View::Path path, Count size) -> Bool {
@@ -353,7 +353,7 @@ VALIDATION_TEST(SystemFile, limit) {
     EXPECT(Log::warning_contains("stage=size value=34359738361 limit=34359738360"_view));
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 #ifdef TOOLCHAIN_LINUX

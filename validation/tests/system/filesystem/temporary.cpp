@@ -17,7 +17,7 @@ using namespace Perimortem::Tests;
 
 #if defined(TOOLCHAIN_WINDOWS) || defined(TOOLCHAIN_LINUX)
 
-auto Perimortem::Tests::create_directory(Toolchain::Validation::Test::TestResult& result)
+auto Temporary::create_directory(Toolchain::Validation::Test::TestResult& result)
     -> Storage::Option<Filesystem::Path<>> {
   Storage::Option<Filesystem::Path<>> directory;
   const auto create = [&](Filesystem::Path<>& root) {
@@ -37,7 +37,7 @@ auto Perimortem::Tests::create_directory(Toolchain::Validation::Test::TestResult
   return directory;
 }
 
-auto Perimortem::Tests::remove_tree(Filesystem::View::Path path) -> Bool {
+auto Temporary::remove_tree(Filesystem::View::Path path) -> Bool {
   Memory::Thread::Bytes storage;
   const auto remove = [](const Filesystem::Entry& first) -> Bool {
     for (auto entry = first; !entry.is_null(); entry = entry.get_next()) {

@@ -138,7 +138,7 @@ VALIDATION_TEST(SystemDirectory, tree) {
     }
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 VALIDATION_TEST(SystemDirectory, rename) {
@@ -168,7 +168,7 @@ VALIDATION_TEST(SystemDirectory, rename) {
     EXPECT_EQ(contents.get_view(), "content"_view);
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 VALIDATION_TEST(SystemDirectory, list_abi) {
@@ -234,7 +234,7 @@ VALIDATION_TEST(SystemDirectory, list_abi) {
         perimortem_validation_entry_inspect(file_record, missing_record, missing_code), U32(0));
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 VALIDATION_TEST(SystemDirectory, changes) {
@@ -298,7 +298,7 @@ VALIDATION_TEST(SystemDirectory, changes) {
     Filesystem::Directory::list(ordinary, bytes).visit(unexpected, host_error);
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 static auto change_directory(Filesystem::View::Path path) -> Bool {
@@ -336,7 +336,7 @@ VALIDATION_TEST(SystemDirectory, anchors) {
     Filesystem::Path<>::decode("[work]:/"_view).visit(inspect, missing);
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 #ifdef TOOLCHAIN_LINUX
@@ -417,7 +417,7 @@ VALIDATION_TEST(SystemDirectory, links) {
     EXPECT_EQ(links, Count(1));
   };
 
-  with_directory(exercise, result);
+  Temporary::with_directory(exercise, result);
 }
 
 #endif

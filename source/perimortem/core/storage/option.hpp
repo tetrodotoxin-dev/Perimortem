@@ -176,8 +176,10 @@ class Option {
   }
 };
 
-// Count is a U64 that reserves it's highest bit for it's null state. Option uses that bit to encode `None`
-// allowing it to fit in 8 bytes which U64 can't as the whole bit range needs to be expressable for uses cases such as 64 bit masks.
+// Option<Count> fits in eight bytes because valid counts leave the high bit clear. Option uses the
+// invalid value of all bits set to represent it's None state. Option<U64> uses a separate tag since
+// uses cases like U64 bit masks consume every possible value leaving no invalid values to use for
+// representing None.
 template <>
 class Option<Count> {
  public:

@@ -75,8 +75,7 @@ class Data {
   // Copies one complete object representation into caller supplied storage.
   template <typename storage_type>
   static auto copy(U8* dest, const storage_type* src) -> storage_type* {
-    return reinterpret_cast<storage_type*>(
-        __builtin_memcpy(dest, src, sizeof(storage_type)));
+    return reinterpret_cast<storage_type*>(__builtin_memcpy(dest, src, sizeof(storage_type)));
   }
 
   // Copies `count` consecutive object representations. A zero count performs no memory access and
@@ -109,8 +108,7 @@ class Data {
   template <typename storage_type>
     requires(!__is_pointer(storage_type))
   static auto copy(U8* dest, storage_type src) -> storage_type* {
-    return reinterpret_cast<storage_type*>(
-        __builtin_memcpy(dest, &src, sizeof(storage_type)));
+    return reinterpret_cast<storage_type*>(__builtin_memcpy(dest, &src, sizeof(storage_type)));
   }
 
   static auto set(U8* dest, U8 value, Count count = 1) -> void {

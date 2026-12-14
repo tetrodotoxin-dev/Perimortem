@@ -8,7 +8,9 @@
 #include "perimortem/core/view/vector.hpp"
 
 namespace Perimortem::Core::Algorithm {
-// Contains functions for evaluating positional queries over contiguous storage.
+// Search finds positions in byte ranges and vectors so callers can index or slice the source. A
+// match returns the first position that satisfies the query. A query with no match returns None.
+// Minimum and maximum searches return the first index when several elements share the same value.
 class Search {
  public:
   // Optimized search for quickly finding a byte sequence inside of an arbitrary byte blob. Returns
@@ -34,8 +36,7 @@ class Search {
     return {};
   }
 
-  // Flexible search that uses a provided comparision to evaluate each candidate. Evaluation is only
-  // run once for each element until the first valid candidate is found.
+  // Evaluates each element with `evaluation` in order. The first true result gives the index.
   template <typename value_type, typename evaluation_func>
     requires requires(evaluation_func candidate, const value_type& value) {
       Bool(candidate(value));
