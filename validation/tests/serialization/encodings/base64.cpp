@@ -13,6 +13,7 @@
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
+#include "validation/tests/serialization/codecs_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -24,6 +25,10 @@ using namespace Toolchain::Validation;
 static Harness SerializationBase64 = {
   .name = "Serialization::Encodings::Base64",
 };
+
+VALIDATION_TEST(SerializationBase64, c_abi) {
+  EXPECT_EQ(perimortem_validation_base64(), U32(0));
+}
 
 static auto decode(View::Bytes source, Test::TestResult& result) -> Thread::Bytes {
   auto decoded = Encodings::Base64::decode(source);

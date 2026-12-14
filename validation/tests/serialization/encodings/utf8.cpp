@@ -6,6 +6,7 @@
 #include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/view/null_terminated.hpp"
+#include "validation/tests/serialization/codecs_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -15,6 +16,10 @@ using namespace Toolchain::Validation;
 static Harness SerializationUtf8 = {
   .name = "Serialization::Encodings::Utf8",
 };
+
+VALIDATION_TEST(SerializationUtf8, c_abi) {
+  EXPECT_EQ(perimortem_validation_utf8(), U32(0));
+}
 
 static_assert(!__is_constructible(Encodings::Utf8));
 static_assert(Encodings::Utf8::decode("ASCII"_view));

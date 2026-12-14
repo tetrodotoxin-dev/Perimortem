@@ -1,0 +1,245 @@
+// Tetrodotoxin Project
+// Copyright (c) 2023-present Matt Kaes and contributors
+
+#include "validation/tests/serialization/codecs_c.h"
+
+#include "perimortem/serialization/abi/encodings/base64.h"
+#include "perimortem/serialization/abi/encodings/utf8.h"
+#include "perimortem/serialization/abi/formats/uuid.h"
+
+static U32 check_base64(perimortem_arena* arena) {
+  const U8 data[] = {0, 255};
+
+  const U8 padded[] = "AP8=";
+  const perimortem_view_bytes source = {data, sizeof(data)};
+
+  const perimortem_view_bytes expected = {padded, sizeof(padded) - 1};
+
+  const perimortem_option_view_bytes encoded = perimortem_base64_encode(arena, source);
+  const perimortem_view_bytes text = {encoded.data, encoded.size};
+
+  const U8 padded_match = encoded.data ? perimortem_view_bytes_equal(text, expected) : 0;
+  if (!padded_match) {
+    return __LINE__;
+  }
+
+  const perimortem_option_view_bytes decoded = perimortem_base64_decode(arena, text);
+  const perimortem_view_bytes bytes = {decoded.data, decoded.size};
+
+  const U8 decoded_match = decoded.data ? perimortem_view_bytes_equal(bytes, source) : 0;
+  if (!decoded_match) {
+    return __LINE__;
+  }
+
+  const U8 noncanonical[] = "AP9=";
+  const perimortem_view_bytes malformed = {noncanonical, sizeof(noncanonical) - 1};
+
+  const perimortem_view_bytes empty = {0};
+
+  const perimortem_option_view_bytes rejected = perimortem_base64_decode(arena, malformed);
+  const perimortem_option_view_bytes empty_decoded = perimortem_base64_decode(arena, empty);
+  const perimortem_option_view_bytes empty_encoded = perimortem_base64_encode(arena, empty);
+  if (rejected.data || !empty_decoded.data || empty_decoded.size || !empty_encoded.data ||
+      empty_encoded.size) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+U32 perimortem_validation_base64(void) {
+  perimortem_arena* arena = perimortem_arena_create();
+  const U32 result = check_base64(arena);
+  perimortem_arena_destroy(arena);
+  return result;
+}
+
+static U32 check_utf16(perimortem_view_vector_u16 words, perimortem_view_bytes expected) {
+  U8 bytes[16] = {0};
+
+  const perimortem_access_bytes destination = {bytes, sizeof(bytes)};
+
+  const perimortem_option_count size = perimortem_utf8_size(words);
+  const perimortem_utf8_result text = perimortem_utf8_from_utf16(words, destination);
+  if (size != expected.size || text.kind != PERIMORTEM_UTF8_VALUE || text.value.data != bytes) {
+    return __LINE__;
+  }
+
+  if (!perimortem_view_bytes_equal(text.value, expected)) {
+    return __LINE__;
+  }
+
+  const U16 unpaired[] = {0xD83D};
+
+  const perimortem_view_vector_u16 invalid = {unpaired, 1};
+
+  const perimortem_access_bytes short_destination = {bytes, 1};
+
+  bytes[0] = 0xFF;
+
+  const perimortem_option_count invalid_size = perimortem_utf8_size(invalid);
+  const perimortem_utf8_result malformed = perimortem_utf8_from_utf16(invalid, destination);
+  const perimortem_utf8_result refused = perimortem_utf8_from_utf16(words, short_destination);
+  if (invalid_size != PERIMORTEM_OPTION_COUNT_NONE || malformed.kind != PERIMORTEM_UTF8_ERROR ||
+      malformed.error != PERIMORTEM_UTF8_INVALID_UTF16 || refused.kind != PERIMORTEM_UTF8_ERROR ||
+      refused.error != PERIMORTEM_UTF8_INSUFFICIENT_CAPACITY || bytes[0] != 0xFF) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+static U32 check_utf8(perimortem_arena* arena) {
+  const U8 text[] = "A\0¢🐡";
+  const U8 expected_bytes[] = {0x41, 0, 0xC2, 0xA2, 0xF0, 0x9F, 0x90, 0xA1};
+
+  const perimortem_view_bytes input = {text, sizeof(text) - 1};
+
+  const perimortem_view_bytes expected = {expected_bytes, sizeof(expected_bytes)};
+
+  const perimortem_option_view_bytes validated = perimortem_utf8_decode(input);
+  const perimortem_option_count scalars = perimortem_utf8_get_size(input);
+  const perimortem_view_vector_u16 words = perimortem_utf8_to_utf16(arena, input);
+  if (validated.data != text || validated.size != expected.size || scalars != 4 || !words.data ||
+      words.size != 5 || words.data[0] != 0x41 || words.data[1] != 0 || words.data[2] != 0xA2 ||
+      words.data[3] != 0xD83D || words.data[4] != 0xDC21 || words.data[5] != 0) {
+    return __LINE__;
+  }
+
+  const U8 overlong[] = {0xC0, 0x80};
+
+  const perimortem_view_bytes malformed = {overlong, sizeof(overlong)};
+
+  const perimortem_view_bytes empty = {0};
+
+  const perimortem_option_view_bytes rejected = perimortem_utf8_decode(malformed);
+  const perimortem_option_count rejected_size = perimortem_utf8_get_size(malformed);
+  const perimortem_view_vector_u16 absent = perimortem_utf8_to_utf16(arena, malformed);
+  const perimortem_option_view_bytes empty_text = perimortem_utf8_decode(empty);
+  const perimortem_view_vector_u16 empty_words = perimortem_utf8_to_utf16(arena, empty);
+  if (rejected.data || rejected_size != PERIMORTEM_OPTION_COUNT_NONE || absent.data ||
+      absent.size != 1 || !empty_text.data || empty_text.size || empty_words.data ||
+      empty_words.size) {
+    return __LINE__;
+  }
+
+  return check_utf16(words, expected);
+}
+
+U32 perimortem_validation_utf8(void) {
+  perimortem_arena* arena = perimortem_arena_create();
+  const U32 result = check_utf8(arena);
+  perimortem_arena_destroy(arena);
+  return result;
+}
+
+static U32 check_uuid_near_misses(void) {
+  const perimortem_compact_uuid_string truncated = {"cb8c03d8-2b01-4a39-b31d-2c6805e6"};
+
+  const perimortem_hyphenated_uuid_string padded = {"cb8c03d82b014a39b31d2c6805e6503c0000"};
+
+  const U8 hyphenated[] = "cb8c03d8-2b01-4a39-b31d-2c6805e6503c";
+  const perimortem_view_bytes inputs[] = {
+    {padded.data, 31},
+    {padded.data, 33},
+    {hyphenated, 35},
+    {hyphenated, sizeof(hyphenated)},
+    {truncated.data, sizeof(truncated.data)},
+    {padded.data, sizeof(padded.data)},
+  };
+
+  perimortem_uuid result = {7, 11};
+
+  for (Count index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {
+    const U8 valid = perimortem_uuid_text_is_valid(inputs[index]);
+    const U8 parsed = perimortem_uuid_deserialize(inputs[index], &result);
+    if (valid || parsed || result.high != 7 || result.low != 11) {
+      return __LINE__;
+    }
+  }
+
+  const U8 compact = perimortem_uuid_deserialize_compact(&truncated, &result);
+  if (compact || result.high != 7 || result.low != 11) {
+    return __LINE__;
+  }
+
+  const U8 dashed = perimortem_uuid_deserialize_hyphenated(&padded, &result);
+  if (dashed || result.high != 7 || result.low != 11) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+U32 perimortem_validation_uuid_text(void) {
+  static_assert(sizeof(perimortem_compact_uuid_string) == 32);
+  static_assert(sizeof(perimortem_hyphenated_uuid_string) == 36);
+
+  const perimortem_compact_uuid_string uppercase = {"CB8C03D82B014A39B31D2C6805E6503C"};
+
+  const U8 lowercase[] = "cb8c03d8-2b01-4a39-b31d-2c6805e6503c";
+  const perimortem_view_bytes input = {uppercase.data, sizeof(uppercase.data)};
+
+  const perimortem_view_bytes expected = {lowercase, sizeof(lowercase) - 1};
+
+  perimortem_uuid compact = {0};
+
+  perimortem_uuid uuid = {0};
+
+  const U8 valid = perimortem_uuid_deserialize(input, &uuid);
+  const U8 valid_compact = perimortem_uuid_deserialize_compact(&uppercase, &compact);
+  if (!valid || !valid_compact || uuid.high != 0xcb8c03d82b014a39ULL ||
+      uuid.low != 0xb31d2c6805e6503cULL || compact.high != uuid.high || compact.low != uuid.low) {
+    return __LINE__;
+  }
+
+  U8 output[37] = {[36] = 0xFF};
+
+  const perimortem_access_bytes destination = {output, sizeof(output)};
+
+  const perimortem_option_view_bytes serialized = perimortem_uuid_serialize(uuid, destination);
+  const perimortem_view_bytes text = {serialized.data, serialized.size};
+
+  const U8 serialized_match = serialized.data ? perimortem_view_bytes_equal(text, expected) : 0;
+  if (serialized.data != output || output[36] != 0xFF || !serialized_match) {
+    return __LINE__;
+  }
+
+  const perimortem_hyphenated_uuid_string hyphenated = perimortem_uuid_serialize_hyphenated(uuid);
+  const perimortem_view_bytes fixed_text = {hyphenated.data, sizeof(hyphenated.data)};
+
+  perimortem_uuid parsed = {0};
+
+  const U8 parsed_hyphenated = perimortem_uuid_deserialize_hyphenated(&hyphenated, &parsed);
+  const U8 fixed_match = perimortem_view_bytes_equal(fixed_text, expected);
+  if (!parsed_hyphenated || !fixed_match || parsed.high != uuid.high || parsed.low != uuid.low) {
+    return __LINE__;
+  }
+
+  perimortem_hyphenated_uuid_string zero = {"00000000-0000-0000-0000-000000000000"};
+
+  const U8 parsed_zero = perimortem_uuid_deserialize_hyphenated(&zero, &uuid);
+  if (!parsed_zero || uuid.high || uuid.low) {
+    return __LINE__;
+  }
+
+  output[0] = '?';
+  uuid.high = 7;
+
+  const perimortem_view_bytes malformed = {output, 36};
+
+  const perimortem_access_bytes short_destination = {output, 35};
+
+  const U8 lexical = perimortem_uuid_text_is_valid(malformed);
+  const U8 parsed_invalid = perimortem_uuid_deserialize(malformed, &uuid);
+  const perimortem_option_view_bytes refused = perimortem_uuid_serialize(uuid, short_destination);
+  zero.data[8] = '0';
+
+  const U8 parsed_invalid_fixed = perimortem_uuid_deserialize_hyphenated(&zero, &uuid);
+  if (lexical || parsed_invalid || parsed_invalid_fixed || refused.data || uuid.high != 7 ||
+      output[0] != '?') {
+    return __LINE__;
+  }
+
+  return check_uuid_near_misses();
+}

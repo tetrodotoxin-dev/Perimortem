@@ -6,6 +6,7 @@
 #include "toolchain/validation/test.hpp"
 
 #include "perimortem/core/view/null_terminated.hpp"
+#include "validation/tests/serialization/codecs_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Serialization;
@@ -15,6 +16,10 @@ using namespace Toolchain::Validation;
 static Harness SerializationUuid = {
   .name = "Serialization::Formats::Uuid",
 };
+
+VALIDATION_TEST(SerializationUuid, c_abi) {
+  EXPECT_EQ(perimortem_validation_uuid_text(), U32(0));
+}
 
 static_assert(Formats::Uuid::is_valid("0123456789abcdeffedcba9876543210"_view));
 static_assert(Formats::Uuid::is_valid("CB8C03D8-2B01-4A39-B31D-2C6805E6503C"_view));
