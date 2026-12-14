@@ -74,7 +74,7 @@ static auto prior_entry() -> View::Bytes {
 }
 
 static auto contains(View::Bytes haystack, View::Bytes message) -> Bool {
-  return Algorithm::Search::match(haystack, message) != Count(-1);
+  return Bool(Algorithm::Search::match(haystack, message));
 }
 
 static auto has_valid_header(View::Bytes entry) -> Bool {

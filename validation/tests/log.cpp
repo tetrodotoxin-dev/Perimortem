@@ -44,10 +44,10 @@ auto Log::captured_count() -> Count {
 
 auto Log::warning_contains(View::Bytes message) -> bool {
   return captured_level == Diagnostics::Log::Level::Warning &&
-         Algorithm::Search::match(captured_message(), message) != Count(-1);
+         bool(Algorithm::Search::match(captured_message(), message));
 }
 
 auto Log::error_contains(View::Bytes message) -> bool {
   return captured_level == Diagnostics::Log::Level::Error &&
-         Algorithm::Search::match(captured_message(), message) != Count(-1);
+         bool(Algorithm::Search::match(captured_message(), message));
 }

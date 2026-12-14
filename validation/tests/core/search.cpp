@@ -15,6 +15,15 @@ static Harness AlgoSearch = {
   .name = "Core::Algorithm::Search",
 };
 
+static auto expect_index(Storage::Option<Count> actual, Count expected, Test::TestResult& result)
+    -> void {
+  const auto found = [&](Count index) { EXPECT_EQ(index, expected); };
+
+  const auto missing = [&] { EXPECT(False); };
+
+  actual.visit(found, missing);
+}
+
 template <Count size>
 auto place_text(Storage::Bytes<size>& source, View::Bytes text, Count location) -> void {
   Data::copy(source.get_access().get_data() + location, text.get_data(), text.get_size());
@@ -32,11 +41,11 @@ auto make_search_source(View::Bytes text, Count location) -> Storage::Bytes<size
 }
 
 VALIDATION_TEST(AlgoSearch, boundaries) {
-  EXPECT_EQ(Algorithm::Search::match(""_view, ""_view), Count(0));
-  EXPECT_EQ(Algorithm::Search::match("abc"_view, ""_view), Count(0));
-  EXPECT_EQ(Algorithm::Search::match(""_view, "abc"_view), Count(-1));
-  EXPECT_EQ(Algorithm::Search::match("a"_view, "a"_view), Count(0));
-  EXPECT_EQ(Algorithm::Search::match("a"_view, "b"_view), Count(-1));
+  expect_index(Algorithm::Search::match(""_view, ""_view), Count(0), result);
+  expect_index(Algorithm::Search::match("abc"_view, ""_view), Count(0), result);
+  EXPECT_NOT(Algorithm::Search::match(""_view, "abc"_view));
+  expect_index(Algorithm::Search::match("a"_view, "a"_view), Count(0), result);
+  EXPECT_NOT(Algorithm::Search::match("a"_view, "b"_view));
 }
 
 VALIDATION_TEST(AlgoSearch, byte_offset) {
@@ -47,8 +56,8 @@ VALIDATION_TEST(AlgoSearch, byte_offset) {
 
   source[97] = '\\';
 
-  EXPECT_EQ(Algorithm::Search::match(source, U8('\\')), Count(97));
-  EXPECT_EQ(Algorithm::Search::match(source, U8('z')), Count(-1));
+  expect_index(Algorithm::Search::match(source, U8('\\')), Count(97), result);
+  EXPECT_NOT(Algorithm::Search::match(source, U8('z')));
 }
 
 VALIDATION_TEST(AlgoSearch, extrema) {
@@ -63,8 +72,8 @@ VALIDATION_TEST(AlgoSearch, values) {
   const U32 values[] = {4, 2, 7, 2};
 
   const View::Vector<U32> source(values);
-  EXPECT_EQ(Algorithm::Search::match(source, U32(7)), Count(2));
-  EXPECT_EQ(Algorithm::Search::match(source, U32(9)), Count(-1));
+  expect_index(Algorithm::Search::match(source, U32(7)), Count(2), result);
+  EXPECT_NOT(Algorithm::Search::match(source, U32(9)));
 }
 
 VALIDATION_TEST(AlgoSearch, predicate) {
@@ -75,16 +84,22 @@ VALIDATION_TEST(AlgoSearch, predicate) {
 
   const auto above_range = [](U32 value) { return value > 16; };
 
-  EXPECT_EQ(Algorithm::Search::match(source, odd), Count(2));
-  EXPECT_EQ(Algorithm::Search::match(source, above_range), Count(-1));
+  expect_index(Algorithm::Search::candidate(source, odd), Count(2), result);
+  EXPECT_NOT(Algorithm::Search::candidate(source, above_range));
 }
 
 VALIDATION_TEST(AlgoSearch, match) {
   constexpr auto test_word = "world"_view;
-  EXPECT_EQ(Algorithm::Search::match(make_search_source<5>(test_word, 0), test_word), Count(0));
-  EXPECT_EQ(Algorithm::Search::match(make_search_source<70>(test_word, 0), test_word), Count(0));
-  EXPECT_EQ(Algorithm::Search::match(make_search_source<70>(test_word, 40), test_word), Count(40));
-  EXPECT_EQ(Algorithm::Search::match(make_search_source<70>(test_word, 65), test_word), Count(65));
+  expect_index(
+      Algorithm::Search::match(make_search_source<5>(test_word, 0), test_word), Count(0), result);
+  expect_index(
+      Algorithm::Search::match(make_search_source<70>(test_word, 0), test_word), Count(0), result);
+  expect_index(
+      Algorithm::Search::match(make_search_source<70>(test_word, 40), test_word), Count(40),
+      result);
+  expect_index(
+      Algorithm::Search::match(make_search_source<70>(test_word, 65), test_word), Count(65),
+      result);
 }
 
 VALIDATION_TEST(AlgoSearch, vectorized_match) {
@@ -103,10 +118,29 @@ VALIDATION_TEST(AlgoSearch, vectorized_match) {
 
   // False candidates share the first and last bytes used by the AVX2 filter. The valid match
   // crosses a 32 byte boundary, forcing its verification load to span two vector regions.
-  EXPECT_EQ(Algorithm::Search::match(source, test_word), match_location);
+  expect_index(Algorithm::Search::match(source, test_word), match_location, result);
 
   place_text(source, near_match, match_location);
-  EXPECT_EQ(Algorithm::Search::match(source, test_word), Count(-1));
+  EXPECT_NOT(Algorithm::Search::match(source, test_word));
+}
+
+VALIDATION_TEST(AlgoSearch, vector_tail) {
+  constexpr auto word = "first"_view;
+  auto source = make_search_source<101>(word, 96);
+  place_text(source, "frost"_view, 31);
+  place_text(source, word, 58);
+
+  expect_index(Algorithm::Search::match(source.get_view().slice(0, 63), word), Count(58), result);
+  expect_index(Algorithm::Search::match(source, word), Count(58), result);
+  expect_index(Algorithm::Search::match(source.get_view().slice(63), word), Count(33), result);
+
+  place_text(source, word, 31);
+  expect_index(Algorithm::Search::match(source.get_view().slice(0, 63), word), Count(31), result);
+
+  auto bytes = make_search_source<64>("a"_view, 63);
+  expect_index(
+      Algorithm::Search::match(bytes.get_view().slice(32, 32), U8('a')), Count(31), result);
+  EXPECT_NOT(Algorithm::Search::match(bytes.get_view().slice(32, 31), U8('a')));
 }
 
 VALIDATION_TEST(AlgoSearch, multiple_matches) {
@@ -133,7 +167,7 @@ VALIDATION_TEST(AlgoSearch, multiple_matches) {
   }
 
   for (Count i = 0; i < word_locations.get_size(); i++) {
-    EXPECT_EQ(Algorithm::Search::match(test_text, test_word), word_locations[i]);
+    expect_index(Algorithm::Search::match(test_text, test_word), word_locations[i], result);
     place_text(test_text, "deleted"_view, word_locations[i]);
   }
 }
@@ -161,7 +195,7 @@ VALIDATION_TEST(AlgoSearch, very_large_key) {
   }
 
   for (Count i = 0; i < word_locations.get_size(); i++) {
-    EXPECT_EQ(Algorithm::Search::match(test_text, test_word), word_locations[i]);
+    expect_index(Algorithm::Search::match(test_text, test_word), word_locations[i], result);
     place_text(test_text, "deleted"_view, word_locations[i]);
   }
 }

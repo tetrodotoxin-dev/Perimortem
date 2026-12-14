@@ -52,12 +52,15 @@ static auto process_name(Access::Bytes path) -> View::Bytes {
 static auto parse_option(View::Bytes argument) -> Storage::Pair<View::Bytes, View::Bytes> {
   const Count prefix = argument[1] == '-' ? 2 : 1;
   const auto option = argument.slice(prefix);
-  const Count equals = Algorithm::Search::match(option, "="_view);
-  if (equals == Count(-1)) {
-    return {option, "true"_view};
-  }
+  const auto split = [&](Count equals) -> Storage::Pair<View::Bytes, View::Bytes> {
+    return {option.slice(0, equals), option.slice(equals + 1)};
+  };
 
-  return {option.slice(0, equals), option.slice(equals + 1)};
+  const auto flag = [&]() -> Storage::Pair<View::Bytes, View::Bytes> {
+    return {option, "true"_view};
+  };
+
+  return Algorithm::Search::match(option, U8('=')).visit(split, flag);
 }
 
 static auto valid_name(View::Bytes name) -> Bool {

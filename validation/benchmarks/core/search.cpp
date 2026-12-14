@@ -48,10 +48,18 @@ static Harness AlgorithmSearch = {
   .name = "Searching",
 };
 
+static auto accumulate(Count& result, Storage::Option<Count> match) -> void {
+  const auto found = [&](Count index) { result += index; };
+
+  const auto missing = [&] { ++result; };
+
+  match.visit(found, missing);
+}
+
 VALIDATION_BENCHMARK(AlgorithmSearch, 2_byte_x1024) {
   Count result = 0;
   for (Count i = 0; i < search_batch; i++) {
-    result += Algorithm::Search::match(source.get_view(), "if"_view);
+    accumulate(result, Algorithm::Search::match(source.get_view(), "if"_view));
   }
 
   Benchmark::prevent_optimization(result);
@@ -60,7 +68,7 @@ VALIDATION_BENCHMARK(AlgorithmSearch, 2_byte_x1024) {
 VALIDATION_BENCHMARK(AlgorithmSearch, 4_byte_x1024) {
   Count result = 0;
   for (Count i = 0; i < search_batch; i++) {
-    result += Algorithm::Search::match(source.get_view(), "func"_view);
+    accumulate(result, Algorithm::Search::match(source.get_view(), "func"_view));
   }
 
   Benchmark::prevent_optimization(result);
@@ -69,7 +77,7 @@ VALIDATION_BENCHMARK(AlgorithmSearch, 4_byte_x1024) {
 VALIDATION_BENCHMARK(AlgorithmSearch, 6_byte_x1024) {
   Count result = 0;
   for (Count i = 0; i < search_batch; i++) {
-    result += Algorithm::Search::match(source.get_view(), "struct"_view);
+    accumulate(result, Algorithm::Search::match(source.get_view(), "struct"_view));
   }
 
   Benchmark::prevent_optimization(result);
@@ -78,17 +86,17 @@ VALIDATION_BENCHMARK(AlgorithmSearch, 6_byte_x1024) {
 VALIDATION_BENCHMARK(AlgorithmSearch, 12_byte_x1024) {
   Count result = 0;
   for (Count i = 0; i < search_batch; i++) {
-    result += Algorithm::Search::match(source.get_view(), "alias Pipeli"_view);
+    accumulate(result, Algorithm::Search::match(source.get_view(), "alias Pipeli"_view));
   }
 
   Benchmark::prevent_optimization(result);
 }
 
 VALIDATION_BENCHMARK(AlgorithmSearch, 62_byte_x1024) {
+  constexpr auto query = "init pass = RenderPass { width: 1920, height: 1080, depth: 4 }"_view;
   Count result = 0;
   for (Count i = 0; i < search_batch; i++) {
-    result += Algorithm::Search::match(
-        source.get_view(), "init pass = RenderPass { width: 1920, height: 1080, depth: 4 }"_view);
+    accumulate(result, Algorithm::Search::match(source.get_view(), query));
   }
 
   Benchmark::prevent_optimization(result);
@@ -97,7 +105,7 @@ VALIDATION_BENCHMARK(AlgorithmSearch, 62_byte_x1024) {
 VALIDATION_BENCHMARK(AlgorithmSearch, total_miss_x1024) {
   Count result = 0;
   for (Count i = 0; i < search_batch; i++) {
-    result += Algorithm::Search::match(source.get_view(), "zarningz"_view);
+    accumulate(result, Algorithm::Search::match(source.get_view(), "zarningz"_view));
   }
 
   Benchmark::prevent_optimization(result);
@@ -106,17 +114,17 @@ VALIDATION_BENCHMARK(AlgorithmSearch, total_miss_x1024) {
 VALIDATION_BENCHMARK(AlgorithmSearch, near_miss_x1024) {
   Count result = 0;
   for (Count i = 0; i < search_batch; i++) {
-    result += Algorithm::Search::match(source.get_view(), "stract"_view);
+    accumulate(result, Algorithm::Search::match(source.get_view(), "stract"_view));
   }
 
   Benchmark::prevent_optimization(result);
 }
 
 VALIDATION_BENCHMARK(AlgorithmSearch, near_miss_large_x1024) {
+  constexpr auto query = "init pass = RendeaPass { width: 1920, height: 1080, depth: 5 }"_view;
   Count result = 0;
   for (Count i = 0; i < search_batch; i++) {
-    result += Algorithm::Search::match(
-        source.get_view(), "init pass = RendeaPass { width: 1920, height: 1080, depth: 5 }"_view);
+    accumulate(result, Algorithm::Search::match(source.get_view(), query));
   }
 
   Benchmark::prevent_optimization(result);

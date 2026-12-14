@@ -158,7 +158,7 @@ VALIDATION_TEST(SystemArgs, positional) {
   const auto missing = [&] { EXPECT(False); };
 
   args.get_positional(0).visit(found, missing);
-  EXPECT(Algorithm::Search::match(args.get_help(), "<value>  Source number."_view) != Count(-1));
+  EXPECT(Algorithm::Search::match(args.get_help(), "<value>  Source number."_view));
 
   auto too_few = Process::Args::parse(View::Vector<View::Bytes>(raw[0], 2), config);
   auto too_many = Process::Args::parse(raw, config);
@@ -199,9 +199,10 @@ VALIDATION_TEST(SystemArgs, owns_input) {
     EXPECT(args.is_valid());
     EXPECT_TEXT(args["output"_view][0], "out.a"_view);
     const auto help = args.get_help();
-    EXPECT_EQ(Algorithm::Search::match(help, "usage: demo [arguments]"_view), Count(0));
-    EXPECT(Algorithm::Search::match(help, "Test parser."_view) != Count(-1));
-    EXPECT(Algorithm::Search::match(help, "Output file."_view) != Count(-1));
+    constexpr auto usage = "usage: demo [arguments]"_view;
+    EXPECT_EQ(help.slice(0, usage.get_size()), usage);
+    EXPECT(Algorithm::Search::match(help, "Test parser."_view));
+    EXPECT(Algorithm::Search::match(help, "Output file."_view));
     EXPECT_EQ(help.get_data(), args.get_help().get_data());
   }
 
@@ -222,7 +223,7 @@ VALIDATION_TEST(SystemArgs, help) {
   EXPECT(args.is_valid());
   EXPECT_TEXT(args["help"_view][0], "true"_view);
   EXPECT_TEXT(args["help"_view][1], "false"_view);
-  EXPECT(Algorithm::Search::match(args.get_help(), "Show this help."_view) != Count(-1));
+  EXPECT(Algorithm::Search::match(args.get_help(), "Show this help."_view));
 
   auto fallback = Process::Args::parse({}, configuration);
   EXPECT(fallback.is_valid());
@@ -230,8 +231,11 @@ VALIDATION_TEST(SystemArgs, help) {
   constexpr auto prefix = "usage: "_view;
   EXPECT_EQ(text.slice(0, prefix.get_size()), prefix);
   const auto arguments = Algorithm::Search::match(text, " [arguments]\n"_view);
-  EXPECT(arguments != Count(-1));
-  EXPECT(arguments > prefix.get_size());
+  const auto after_program = [prefix](Count index) { return index > prefix.get_size(); };
+
+  const auto missing = [] { return false; };
+
+  EXPECT(arguments.visit(after_program, missing));
   EXPECT_EQ(Log::captured_count(), Count(0));
 }
 
