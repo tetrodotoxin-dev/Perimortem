@@ -169,9 +169,11 @@ VALIDATION_TEST(SerializationStream, managed_textual) {
 VALIDATION_TEST(SerializationStream, invalid_textual_value) {
   Thread::Bytes output("prefix"_view);
   Stream::Textual<Thread::Bytes> writer(output);
+  const Count capacity = output.get_capacity();
 
   writer << R64(__builtin_inf()) << "discarded"_view;
 
   EXPECT_NOT(writer.is_valid());
   EXPECT_TEXT(output, "prefix"_view);
+  EXPECT_EQ(output.get_capacity(), capacity);
 }
