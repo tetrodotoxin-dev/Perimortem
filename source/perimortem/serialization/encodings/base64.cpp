@@ -3,6 +3,9 @@
 
 #include "perimortem/serialization/encodings/base64.hpp"
 
+#include "perimortem/core/diagnostics/log.hpp"
+#include "perimortem/core/view/null_terminated.hpp"
+
 #ifdef __AVX2__
 
 #include <immintrin.h>
@@ -543,18 +546,26 @@ auto Encodings::Base64::decode(Allocator::Arena& arena, View::Bytes source)
   return View::Bytes(text[0], actual_size);
 }
 
+static constexpr auto encoded_size(Count source_size) -> Count {
+  constexpr Count maximum_source = (Count::max / 4) * 3;
+  if (source_size > maximum_source) [[unlikely]] {
+    Diagnostics::Log::fatal("Base64 output size exceeds the Count range."_view);
+  }
+
+  return ((source_size + 2) / 3) * 4;
+}
+
+static_assert(encoded_size((Count::max / 4) * 3) == Count::max - 3);
+
 auto Encodings::Base64::encode(View::Bytes source) -> Thread::Bytes {
   if (source.is_empty()) {
     return Thread::Bytes();
   }
 
-  const Count left_over = source.get_size() % 3;
-  const Count output_size = (source.get_size() / 3) * 4 + (left_over ? 4 : 0);
+  const Count output_size = encoded_size(source.get_size());
   Thread::Bytes bytes;
-  if (output_size != 0) {
-    vectorize_encode(bytes.forgetful_resize(output_size), source);
-  }
 
+  vectorize_encode(bytes.forgetful_resize(output_size), source);
   return bytes;
 }
 
@@ -563,8 +574,7 @@ auto Encodings::Base64::encode(Allocator::Arena& arena, View::Bytes source) -> V
     return View::Bytes();
   }
 
-  const Count left_over = source.get_size() % 3;
-  const Count output_size = (source.get_size() / 3) * 4 + (left_over ? 4 : 0);
+  const Count output_size = encoded_size(source.get_size());
   Access::Bytes output = arena.allocate(output_size);
   vectorize_encode(output, source);
   return output;

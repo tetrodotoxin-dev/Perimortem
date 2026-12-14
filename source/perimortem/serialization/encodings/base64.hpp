@@ -14,8 +14,9 @@ namespace Perimortem::Serialization::Encodings {
 // complete only the final group, and bits hidden by that padding are zero. These rules give each
 // byte sequence one encoded representation.
 //
-// Encoding is total for every byte sequence. Decoding distinguishes valid empty input from
-// malformed text and allocates only after validating the complete source.
+// Encoding terminates with a fatal diagnostic if the padded output exceeds Count or the allocator's
+// capacity. Decoding distinguishes valid empty input from malformed text and allocates only after
+// validating the complete source.
 class Base64 {
  public:
   // Decoding requires complete four character groups and canonical trailing padding. Malformed
