@@ -138,7 +138,10 @@ auto Container::Bytes<allocator_type>::forgetful_resize(Count new_size) -> Acces
 
   if (required > capacity || (new_size <= (capacity >> 1) && capacity > replacement)) {
     reset();
-    ensure_capacity(required);
+
+    const auto allocation = get_allocator().template allocate<U8>(replacement);
+    source_block = allocation.get_data();
+    capacity = allocation.get_capacity();
   }
 
   size = new_size;

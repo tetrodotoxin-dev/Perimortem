@@ -13,6 +13,7 @@ typedef struct test_allocator {
   Count allocations;
   Count releases;
   Count destructions;
+  Count growths;
   U8 invalid_release;
 } test_allocator;
 
@@ -53,6 +54,12 @@ static void destroy_allocator(void* context) {
   ++state->destructions;
 }
 
+static Count grow_bytes(void* context, Count current, Count required, Count initial) {
+  test_allocator* state = context;
+  ++state->growths;
+  return required > initial ? required : initial;
+}
+
 static U32 exercise_allocator(perimortem_allocator allocator) {
   perimortem_bytes bytes;
   const U8 initialized = perimortem_bytes_initialize(&bytes, allocator);
@@ -62,8 +69,10 @@ static U32 exercise_allocator(perimortem_allocator allocator) {
 
   const perimortem_option_access_bytes initial = perimortem_bytes_get_access(&bytes);
   const perimortem_resizable_bytes output = perimortem_bytes_get_resizable(&bytes);
+  const perimortem_option_access_bytes empty = output.forgetful_resize(output.context, 0);
   const perimortem_option_access_bytes selected = output.resize(output.context, 3);
-  if (initial.data || !selected.data || selected.size != 3 || selected.data[0] != 0) {
+  if (initial.data || !empty.data || empty.size || !selected.data || selected.size != 3 ||
+      selected.data[0] != 0) {
     perimortem_bytes_destroy(&bytes);
     return __LINE__;
   }
@@ -106,7 +115,8 @@ static U32 exercise_allocator(perimortem_allocator allocator) {
 U32 perimortem_validation_bytes(void) {
   test_allocator context = {0};
 
-  perimortem_allocator custom = {&context, allocate_bytes, release_bytes, 0, destroy_allocator};
+  perimortem_allocator custom = {
+    &context, allocate_bytes, release_bytes, grow_bytes, destroy_allocator};
 
   const U32 custom_failure = exercise_allocator(custom);
   const Count early_destructions = context.destructions;
@@ -118,7 +128,7 @@ U32 perimortem_validation_bytes(void) {
   }
 
   if (context.allocations != 2 || context.releases != 2 || context.invalid_release ||
-      early_destructions != 0 || context.destructions != 1) {
+      early_destructions != 0 || context.destructions != 1 || context.growths != 3) {
     return __LINE__;
   }
 

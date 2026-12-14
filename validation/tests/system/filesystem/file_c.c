@@ -3,6 +3,7 @@
 
 #include "validation/tests/system/filesystem/file_c.h"
 
+#include "perimortem/memory/abi/container/bytes.h"
 #include "perimortem/system/abi/filesystem/file.h"
 
 typedef struct file_buffer {
@@ -20,6 +21,25 @@ static perimortem_option_access_bytes resize_file_buffer(void* context, Count si
 
   buffer->size = size;
   return perimortem_access_bytes_create(buffer->bytes, size);
+}
+
+static U8 read_into_bytes(perimortem_filesystem_view_path source, perimortem_view_bytes expected) {
+  perimortem_allocator allocator = perimortem_allocator_arena();
+  perimortem_bytes bytes;
+  const U8 initialized = perimortem_bytes_initialize(&bytes, allocator);
+  if (!initialized) {
+    perimortem_allocator_destroy(&allocator);
+    return 0;
+  }
+
+  const perimortem_resizable_bytes output = perimortem_bytes_get_resizable(&bytes);
+  const perimortem_option_view_bytes read = perimortem_filesystem_file_read(source, output);
+  const perimortem_view_bytes stored = perimortem_bytes_get_view(&bytes);
+  const U8 equal = perimortem_view_bytes_equal(stored, expected);
+  const U8 valid = read.data && read.data == stored.data && read.size == stored.size && equal;
+  perimortem_bytes_destroy(&bytes);
+  perimortem_allocator_destroy(&allocator);
+  return valid;
 }
 
 U32 perimortem_validation_file_io(
@@ -52,6 +72,10 @@ U32 perimortem_validation_file_io(
     return 3;
   }
 
+  if (!read_into_bytes(source, contents)) {
+    return 12;
+  }
+
   buffer.capacity = 0;
 
   const perimortem_option_view_bytes refused = perimortem_filesystem_file_read(source, output);
@@ -80,6 +104,10 @@ U32 perimortem_validation_file_io(
   const perimortem_option_view_bytes cleared = perimortem_filesystem_file_read(source, output);
   if (!cleared.data || cleared.size != 0 || buffer.size != 0) {
     return 7;
+  }
+
+  if (!read_into_bytes(source, empty)) {
+    return 13;
   }
 
   if (!perimortem_filesystem_file_remove(source)) {
