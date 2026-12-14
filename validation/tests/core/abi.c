@@ -7,6 +7,7 @@
 #include "perimortem/core/abi/algorithm/search.h"
 #include "perimortem/core/abi/diagnostics/log.h"
 #include "perimortem/core/abi/diagnostics/time.h"
+#include "perimortem/core/abi/reader/textual.h"
 
 C_LINKAGE perimortem_view_bytes perimortem_test_view(const U8* data, Count size) {
   return (perimortem_view_bytes){data, size};
@@ -149,6 +150,63 @@ static U32 test_search_exports(void) {
   return 0;
 }
 
+static_assert(sizeof(perimortem_textual_reader) == 24);
+static_assert(alignof(perimortem_textual_reader) == 8);
+
+static U32 test_textual_reader(void) {
+  const U8 text[] = "? 0 False -12 1.5 -2.25 ffffffffffffffff";
+
+  const perimortem_view_bytes source = {text, sizeof(text) - 1};
+
+  perimortem_textual_reader reader = perimortem_textual_reader_create(source);
+  const perimortem_textual_reader copy = reader;
+  const U8 byte = perimortem_textual_reader_read_byte(&reader);
+  const U64 zero = perimortem_textual_reader_read_unsigned(&reader, 10);
+  const perimortem_option_count location = perimortem_textual_reader_get_location(&reader);
+  const perimortem_option_count copy_location = perimortem_textual_reader_get_location(&copy);
+  if (byte != '?' || zero != 0 || location != 3 || copy_location != 0) {
+    return __LINE__;
+  }
+
+  const U8 flag = perimortem_textual_reader_read_flag(&reader);
+  const S64 signed_value = perimortem_textual_reader_read_signed(&reader);
+  const R32 real = perimortem_textual_reader_read_r32(&reader);
+  const R64 wide = perimortem_textual_reader_read_r64(&reader);
+  const U64 hexadecimal = perimortem_textual_reader_read_unsigned(&reader, 16);
+  const Count size = perimortem_textual_reader_get_size(&reader);
+  const perimortem_option_count end = perimortem_textual_reader_get_location(&reader);
+  const U8 has_content = perimortem_textual_reader_has_content(&reader);
+  const U8 is_valid = perimortem_textual_reader_is_valid(&reader);
+  if (flag || signed_value != -12 || real != 1.5F || wide != -2.25 || hexadecimal != ~(U64)0 ||
+      size != source.size || end != size || has_content || !is_valid) {
+    return __LINE__;
+  }
+
+  const U8 exhausted = perimortem_textual_reader_read_byte(&reader);
+  const perimortem_option_count failure = perimortem_textual_reader_get_location(&reader);
+  const U8 skipped = perimortem_textual_reader_read_flag(&reader);
+  if (exhausted || failure != PERIMORTEM_OPTION_COUNT_NONE || skipped) {
+    return __LINE__;
+  }
+
+  perimortem_textual_reader_set_location(&reader, size + 1);
+
+  const U8 invalid = perimortem_textual_reader_is_valid(&reader);
+  perimortem_textual_reader_set_location(&reader, 2);
+
+  const U64 recovered = perimortem_textual_reader_read_unsigned(&reader, 10);
+  const perimortem_option_count recovered_location =
+      perimortem_textual_reader_get_location(&reader);
+  perimortem_textual_reader_reset(&reader);
+
+  const perimortem_option_count reset = perimortem_textual_reader_get_location(&reader);
+  if (invalid || recovered != 0 || recovered_location != 3 || reset != 0) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
 U32 perimortem_test_time(U64 expected_boot) {
   const U64 boot = perimortem_time_boot();
   const U64 first = perimortem_time_now();
@@ -180,7 +238,12 @@ U32 perimortem_test_core_exports(void) {
     return uuid_failure;
   }
 
-  return test_search_exports();
+  const U32 search_failure = test_search_exports();
+  if (search_failure) {
+    return search_failure;
+  }
+
+  return test_textual_reader();
 }
 
 #define CHECK_VECTOR(type, suffix, value)                                                         \
