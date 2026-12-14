@@ -151,9 +151,9 @@ class Log {
   // temporarily installs another Sink.
   static EXPORTED(PERIMORTEM) const Sink default_sink;
 
-  // Applies the calling thread's threshold, resolves its outermost attributed Source and invokes
-  // its Sink. An empty message becomes `<EMPTY MESSAGE>`. Level::Fatal enters the termination path
-  // after the Sink returns, even when filtering or an empty Sink prevents publication.
+  // Sends the message and supplied Source info to the current thread's Sink when the level meets
+  // its threshold. An empty message becomes `<EMPTY MESSAGE>`. Level::Fatal terminates even when
+  // filtering or an empty Sink prevents publication.
   static EXPORTED(PERIMORTEM) auto
       log(Level level, Core::View::Bytes message, const Source& location) -> void;
 
