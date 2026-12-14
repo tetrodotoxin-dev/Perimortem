@@ -92,30 +92,28 @@ static auto permits_count(Process::Args::Rule rule, Count count) -> Bool {
 
 static auto valid_value(Process::Args::Type type, View::Bytes value) -> Bool {
   Reader::Textual reader(value);
+  Bool decoded;
   switch (type) {
   case Process::Args::Type::Text:
     return True;
   case Process::Args::Type::Flag:
-    reader.read_flag();
+    decoded = Bool(reader.read_flag());
     break;
   case Process::Args::Type::Unsigned:
-    reader.read_unsigned();
+    decoded = Bool(reader.read_unsigned());
     break;
   case Process::Args::Type::Signed:
-    reader.read_signed();
+    decoded = Bool(reader.read_signed());
     break;
   case Process::Args::Type::Real:
-    reader.read_r64();
+    decoded = Bool(reader.read_r64());
     break;
   default:
     return False;
   }
 
-  const auto complete = [&](Count position) { return Bool(position == value.get_size()); };
-
-  const auto missing = [] { return False; };
-
-  return reader.get_location().visit(complete, missing);
+  const Count location = reader.get_location();
+  return decoded && location == value.get_size();
 }
 
 static auto log_argument_error(View::Bytes message, View::Bytes argument) -> void {

@@ -75,33 +75,19 @@ static auto skip_whitespace(View::Bytes source, Count& cursor) -> void {
   }
 }
 
-auto Reader::Textual::get_index() const -> Count {
-  const auto selected = [](Count value) { return value; };
-
-  const auto missing = [this] { return source.get_size(); };
-
-  return cursor.visit(selected, missing);
-}
-
-auto Reader::Textual::read_byte() -> U8 {
-  const Count index = get_index();
-  if (index == source.get_size()) [[unlikely]] {
-    cursor = {};
-
-    return U8(0);
+auto Reader::Textual::read_byte() -> Storage::Option<U8> {
+  if (cursor >= source.get_size()) [[unlikely]] {
+    return {};
   }
 
-  cursor = index + Count(1);
-  return source[index];
+  return source[cursor++];
 }
 
-auto Reader::Textual::read_flag() -> Bool {
-  Count index = get_index();
+auto Reader::Textual::read_flag() -> Storage::Option<Bool> {
+  Count index = cursor;
   skip_whitespace(source, index);
-  if (index == source.get_size()) [[unlikely]] {
-    cursor = {};
-
-    return False;
+  if (index >= source.get_size()) [[unlikely]] {
+    return {};
   }
 
   // Accept either case for the leading byte. The remaining bytes retain the canonical lowercase
@@ -125,37 +111,26 @@ auto Reader::Textual::read_flag() -> Bool {
     break;
   }
 
-  cursor = {};
-
-  return False;
+  return {};
 }
 
-auto Reader::Textual::read_unsigned(U8 radix) -> U64 {
-  Count index = get_index();
+auto Reader::Textual::read_unsigned(U8 radix) -> Storage::Option<U64> {
+  Count index = cursor;
   skip_whitespace(source, index);
 
   const auto number = parse_unsigned(source, index, radix, U64(-1));
-  const auto selected = [&](U64 value) {
+  if (number) {
     cursor = index;
-    return value;
-  };
+  }
 
-  const auto missing = [this] {
-    cursor = {};
-
-    return U64();
-  };
-
-  return number.visit(selected, missing);
+  return number;
 }
 
-auto Reader::Textual::read_signed() -> S64 {
-  Count index = get_index();
+auto Reader::Textual::read_signed() -> Storage::Option<S64> {
+  Count index = cursor;
   skip_whitespace(source, index);
-  if (index == source.get_size()) [[unlikely]] {
-    cursor = {};
-
-    return 0;
+  if (index >= source.get_size()) [[unlikely]] {
+    return {};
   }
 
   Bool negative = source[index] == '-';
@@ -165,7 +140,7 @@ auto Reader::Textual::read_signed() -> S64 {
 
   const U64 limit = negative ? signed_minimum_magnitude : signed_maximum;
   const auto number = parse_unsigned(source, index, 10, limit);
-  const auto selected = [&](U64 magnitude) {
+  const auto selected = [&](U64 magnitude) -> Storage::Option<S64> {
     cursor = index;
     if (magnitude == signed_minimum_magnitude) {
       return signed_minimum;
@@ -174,41 +149,37 @@ auto Reader::Textual::read_signed() -> S64 {
     return negative ? -S64(magnitude) : S64(magnitude);
   };
 
-  const auto missing = [this] {
-    cursor = {};
-
-    return S64();
-  };
+  const auto missing = [] { return Storage::Option<S64>(); };
 
   return number.visit(selected, missing);
 }
 
-auto Reader::Textual::read_r32() -> R32 {
-  R64 wide = read_r64();
-  if (!is_valid()) {
-    return 0;
-  }
+auto Reader::Textual::read_r32() -> Storage::Option<R32> {
+  const Count start = cursor;
+  const auto wide = read_r64();
+  const auto narrow = [&](R64 real) -> Storage::Option<R32> {
+    const R32 value = R32(real);
+    const Bool finite = __builtin_isfinite(value);
+    if (!finite || (real != 0 && value == 0)) [[unlikely]] {
+      cursor = start;
+      return {};
+    }
 
-  R32 value = R32(wide);
-  const Bool finite = __builtin_isfinite(value);
-  if (!finite || (wide != 0 && value == 0)) [[unlikely]] {
-    cursor = {};
+    return value;
+  };
 
-    return 0;
-  }
+  const auto missing = [] { return Storage::Option<R32>(); };
 
-  return value;
+  return wide.visit(narrow, missing);
 }
 
-auto Reader::Textual::read_r64() -> R64 {
-  Count index = get_index();
+auto Reader::Textual::read_r64() -> Storage::Option<R64> {
+  Count index = cursor;
   const Count end = source.get_size();
   const U8* data = source.get_data();
   skip_whitespace(source, index);
-  if (index == end) [[unlikely]] {
-    cursor = {};
-
-    return R64(0);
+  if (index >= end) [[unlikely]] {
+    return {};
   }
 
   Bool negative = False;
@@ -218,16 +189,12 @@ auto Reader::Textual::read_r64() -> R64 {
   }
 
   if (index == end) [[unlikely]] {
-    cursor = {};
-
-    return 0;
+    return {};
   }
 
   const U8 first_digit = get_digit(data[index]);
   if (first_digit > 9) [[unlikely]] {
-    cursor = {};
-
-    return 0;
+    return {};
   }
 
   R64 result = 0;
@@ -241,9 +208,7 @@ auto Reader::Textual::read_r64() -> R64 {
     nonzero |= digit != 0;
     result = result * 10 + digit;
     if (!__builtin_isfinite(result)) [[unlikely]] {
-      cursor = {};
-
-      return 0;
+      return {};
     }
 
     ++index;
@@ -276,9 +241,7 @@ auto Reader::Textual::read_r64() -> R64 {
   }
 
   if (nonzero && result == 0) [[unlikely]] {
-    cursor = {};
-
-    return 0;
+    return {};
   }
 
   cursor = index;

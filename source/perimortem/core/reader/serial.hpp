@@ -12,16 +12,13 @@ namespace Perimortem::Core::Reader {
 // eight byte little endian magnitude. Separate flags distinguish negative integers and blob byte
 // counts.
 //
-// A successful read advances past the complete field. Malformed or truncated input clears the
-// cursor. Later reads return zero initialized values without accessing the source until the caller
-// selects a position. A copy receives the same source and cursor, then advances independently.
+// A successful read advances past the complete field. A failed read returns None and preserves the
+// cursor. A copy receives the same source and cursor, then advances independently.
 class Serial {
  public:
   // Value stores either one decoded integer or a View into the Serial source. A blob View points
   // into the original input, regardless of the reader's current position. `is_blob` distinguishes
-  // an empty blob from integer zero. A default Value has the empty blob representation. The Reader
-  // cursor distinguishes that zero state after decode failure from a successfully decoded empty
-  // blob.
+  // an empty blob from integer zero. A default Value has the empty blob representation.
   class Value {
    public:
     constexpr Value() : type_info(0), value(0) {}
@@ -67,42 +64,30 @@ class Serial {
 
   constexpr Serial(const Serial& rhs) : source(rhs.source), cursor(rhs.cursor) {}
 
-  // Selects the next byte to decode. A location at the source size represents ordinary exhaustion.
-  // A location beyond it causes the next read to report an overrun and enter the invalid state.
+  // Selects the next byte to decode. Reads at or beyond the source size return None.
   constexpr auto set_location(Count location) -> void { cursor = location; }
 
-  constexpr auto get_location() const -> Storage::Option<Count> { return cursor; }
+  constexpr auto get_location() const -> Count { return cursor; }
 
-  // Decodes the next integer or blob and advances past its complete encoding. Malformed or
-  // truncated input invalidates the reader and returns the default Value. That value reports an
-  // empty blob and converts to integer zero.
-  EXPORTED(PERIMORTEM) auto read() -> Value;
+  // Reads either field kind when the caller does not know which comes next.
+  EXPORTED(PERIMORTEM) auto read() -> Storage::Option<Value>;
 
-  // Decodes the next field and returns its integer value. A blob still advances the cursor but
-  // returns zero. Decode failure also returns zero and invalidates the reader.
-  EXPORTED(PERIMORTEM) auto read_value() -> S64;
+  // Reads an integer. A blob leaves the cursor in place so `read_blob` can read that field.
+  EXPORTED(PERIMORTEM) auto read_value() -> Storage::Option<S64>;
 
-  // Decodes the next field and returns a View into its blob bytes. An integer still advances the
-  // cursor but returns an empty View. Decode failure also returns an empty View and invalidates the
-  // reader.
-  EXPORTED(PERIMORTEM) auto read_blob() -> View::Bytes;
+  // Reads a View into the next blob. An integer leaves the cursor in place for `read_value`.
+  EXPORTED(PERIMORTEM) auto read_blob() -> Storage::Option<View::Bytes>;
 
   constexpr auto get_size() const -> Count { return source.get_size(); }
 
-  constexpr auto has_content() const -> Bool {
-    const auto selected = [this](Count index) { return Bool(index < source.get_size()); };
-
-    const auto missing = [] { return False; };
-
-    return cursor.visit(selected, missing);
-  }
+  constexpr auto has_content() const -> Bool { return cursor < source.get_size(); }
 
   constexpr auto reset() -> void { cursor = Count(0); }
 
  private:
   View::Bytes source = View::Bytes();
 
-  Storage::Option<Count> cursor = Count();
+  Count cursor = 0;
 };
 
 }  // namespace Perimortem::Core::Reader

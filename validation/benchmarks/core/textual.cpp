@@ -89,8 +89,11 @@ VALIDATION_BENCHMARK(TextualReadBench, read_flags_x1024) {
   Count accumulator = 0;
   for (Count i = 0; i < text_batch; i++) {
     Reader::Textual reader(values[i & 0xF]);
-    Bool flag = reader.read_flag();
-    accumulator += reader.has_content() ? flag ? 1 : 2 : 3;
+    const auto selected = [](Bool flag) -> Count { return flag ? 1 : 2; };
+
+    const auto missing = [] { return Count(3); };
+
+    accumulator += reader.read_flag().visit(selected, missing);
   }
 
   Benchmark::prevent_optimization(accumulator);
@@ -105,12 +108,11 @@ VALIDATION_BENCHMARK(TextualReadBench, read_ints_x1024) {
   S64 accumulator = 0;
   for (Count i = 0; i < text_batch; i++) {
     Reader::Textual reader(values[i & 0xF]);
-    S64 long_value = reader.read_signed();
-    if (reader.has_content()) {
-      accumulator += long_value;
-    } else {
-      accumulator -= 1;
-    }
+    const auto selected = [](S64 value) { return value; };
+
+    const auto missing = [] { return S64(-1); };
+
+    accumulator += reader.read_signed().visit(selected, missing);
   }
 
   Benchmark::prevent_optimization(accumulator);
@@ -125,12 +127,11 @@ VALIDATION_BENCHMARK(TextualReadBench, read_floats_x1024) {
   R64 accumulator = 0.0;
   for (Count i = 0; i < text_batch; i++) {
     Reader::Textual reader(values[i & 0xF]);
-    R64 real_value = reader.read_r64();
-    if (reader.has_content()) {
-      accumulator += real_value;
-    } else {
-      accumulator -= 1;
-    }
+    const auto selected = [](R64 value) { return value; };
+
+    const auto missing = [] { return R64(-1); };
+
+    accumulator += reader.read_r64().visit(selected, missing);
   }
 
   Benchmark::prevent_optimization(accumulator);
