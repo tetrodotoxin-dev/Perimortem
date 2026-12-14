@@ -218,3 +218,17 @@ VALIDATION_TEST(MemoryMatrix, bad_projection_dimensions) {
   EXPECT_EQ(values.get_access().get_data(), data);
   EXPECT_EQ(values.get_size(), 1);
 }
+
+VALIDATION_TEST(MemoryMatrix, wide_projection) {
+  Thread::Vector<U8> values;
+  const auto accepted = [&](Matrix<U8>&) { EXPECT(False); };
+
+  const auto rejected = [&](Matrix<U8>::Failure failure) {
+    EXPECT(failure == Matrix<U8>::Failure::BadDimensions);
+  };
+
+  auto projected = Matrix<U8>::project(
+      Math::Domain<2>(Math::Size<U32, 2>({{65536, 65536}})), Data::take(values));
+  projected.visit(accepted, rejected);
+  EXPECT(values.is_empty());
+}

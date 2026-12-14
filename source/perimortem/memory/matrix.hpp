@@ -58,11 +58,12 @@ class Matrix {
       Core::View::Vector<type> source) -> Matrix
     requires(__is_constructible(type, const type&) && __is_constructible(type))
   {
-    Count count = source_domain.get_extent(0) * source_domain.get_extent(1);
-    if (count > Count::max) [[unlikely]] {
+    const U64 area = get_area(source_domain);
+    if (area > Count::max) [[unlikely]] {
       Core::Diagnostics::Log::fatal("Matrix area exceeds the range of Count."_view);
     }
 
+    const Count count = area;
     Thread::Vector<type> copied(count);
     for (Count index = 0; index < count && index < source.get_size(); index++) {
       copied.insert(source.get_data()[index]);
@@ -87,9 +88,8 @@ class Matrix {
   static auto project(
       Core::Math::Domain<2, boundaries...> source_domain,
       Thread::Vector<type>&& source) -> Core::Storage::Result<Matrix, Failure> {
-    Count count = source_domain.get_extent(0);
-    count *= source_domain.get_extent(1);
-    if (source.get_size() != count) {
+    const U64 area = get_area(source_domain);
+    if (source.get_size() != area) {
       return Failure::BadDimensions;
     }
 
@@ -145,6 +145,10 @@ class Matrix {
   }
 
  private:
+  static constexpr auto get_area(const Core::Math::Domain<2, boundaries...>& source_domain) -> U64 {
+    return U64(source_domain.get_extent(0)) * source_domain.get_extent(1);
+  }
+
   constexpr auto get_index(Core::Math::Point<U32, 2> point) const -> Count {
     Count index = point[1];
     index *= get_column_count();
