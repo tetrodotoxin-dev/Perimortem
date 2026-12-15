@@ -39,13 +39,16 @@ static U32 check_base64(perimortem_arena* arena) {
   const U8 noncanonical[] = "AP9=";
   const perimortem_view_bytes malformed = {noncanonical, sizeof(noncanonical) - 1};
 
+  const perimortem_view_bytes oversized = {padded, (U64)1 << 63};
+
   const perimortem_view_bytes empty = {0};
 
   const perimortem_option_view_bytes rejected = perimortem_base64_decode(arena, malformed);
+  const perimortem_option_view_bytes rejected_size = perimortem_base64_decode(arena, oversized);
   const perimortem_option_view_bytes empty_decoded = perimortem_base64_decode(arena, empty);
   const perimortem_option_view_bytes empty_encoded = perimortem_base64_encode(arena, empty);
-  if (rejected.data || !empty_decoded.data || empty_decoded.size || !empty_encoded.data ||
-      empty_encoded.size) {
+  if (rejected.data || rejected_size.data || !empty_decoded.data || empty_decoded.size ||
+      !empty_encoded.data || empty_encoded.size) {
     return __LINE__;
   }
 
@@ -91,6 +94,22 @@ static U32 check_utf16(perimortem_view_vector_u16 words, perimortem_view_bytes e
     return __LINE__;
   }
 
+  const perimortem_view_vector_u16 oversized = {words.data, (U64)1 << 63};
+
+  const perimortem_access_bytes oversized_destination = {bytes, (U64)1 << 63};
+
+  const perimortem_option_count oversized_size = perimortem_utf8_size(oversized);
+  const perimortem_utf8_result rejected_source = perimortem_utf8_from_utf16(oversized, destination);
+  const perimortem_utf8_result rejected_destination =
+      perimortem_utf8_from_utf16(words, oversized_destination);
+  if (oversized_size != PERIMORTEM_OPTION_COUNT_NONE ||
+      rejected_source.kind != PERIMORTEM_UTF8_ERROR ||
+      rejected_source.error != PERIMORTEM_UTF8_INVALID_UTF16 ||
+      rejected_destination.kind != PERIMORTEM_UTF8_ERROR ||
+      rejected_destination.error != PERIMORTEM_UTF8_INSUFFICIENT_CAPACITY || bytes[0] != 0xFF) {
+    return __LINE__;
+  }
+
   return 0;
 }
 
@@ -125,6 +144,16 @@ static U32 check_utf8(perimortem_arena* arena) {
   if (rejected.data || rejected_size != PERIMORTEM_OPTION_COUNT_NONE || absent.data ||
       absent.size != 1 || !empty_text.data || empty_text.size || empty_words.data ||
       empty_words.size) {
+    return __LINE__;
+  }
+
+  const perimortem_view_bytes oversized = {text, (U64)1 << 63};
+
+  const perimortem_option_view_bytes oversized_text = perimortem_utf8_decode(oversized);
+  const perimortem_option_count oversized_size = perimortem_utf8_get_size(oversized);
+  const perimortem_view_vector_u16 oversized_words = perimortem_utf8_to_utf16(arena, oversized);
+  if (oversized_text.data || oversized_size != PERIMORTEM_OPTION_COUNT_NONE ||
+      oversized_words.data || oversized_words.size != 1) {
     return __LINE__;
   }
 

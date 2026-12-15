@@ -31,7 +31,7 @@ auto perimortem_base64_encode(perimortem_arena* arena, perimortem_view_bytes sou
 
 auto perimortem_base64_decode(perimortem_arena* arena, perimortem_view_bytes source)
     -> perimortem_option_view_bytes {
-  if (!arena || (!source.data && source.size != 0)) {
+  if (!arena || (!source.data && source.size != 0) || source.size > Count::max) {
     return {};
   }
 

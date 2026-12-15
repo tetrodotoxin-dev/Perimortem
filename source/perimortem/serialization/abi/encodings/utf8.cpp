@@ -19,7 +19,7 @@ static auto decode(perimortem_view_bytes source) -> Storage::Option<Encodings::U
     return Encodings::Utf8::decode(View::Bytes());
   }
 
-  if (!source.data) {
+  if (!source.data || source.size > Count::max) {
     return {};
   }
 
@@ -74,7 +74,7 @@ auto perimortem_utf8_to_utf16(perimortem_arena* arena, perimortem_view_bytes sou
 }
 
 auto perimortem_utf8_size(perimortem_view_vector_u16 source) -> perimortem_option_count {
-  if (!source.data && source.size != 0) {
+  if ((!source.data && source.size != 0) || source.size > Count::max) {
     return count_missing();
   }
 
@@ -88,11 +88,11 @@ auto perimortem_utf8_from_utf16(
     return perimortem_utf8_result{.error = U8(failure), .kind = PERIMORTEM_UTF8_ERROR};
   };
 
-  if (!source.data && source.size != 0) {
+  if ((!source.data && source.size != 0) || source.size > Count::max) {
     return failed(Encodings::Utf8::Failure::InvalidUtf16);
   }
 
-  if (!destination.data) {
+  if (!destination.data || destination.size > Count::max) {
     return failed(Encodings::Utf8::Failure::InsufficientCapacity);
   }
 
