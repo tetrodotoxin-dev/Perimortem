@@ -147,7 +147,7 @@ auto Filesystem::Directory::list(
   static_assert(__is_trivially_destructible(Entry));
 
   const auto clear = [&](Error error) -> Storage::Result<Entry, Error> {
-    output.resize(0);
+    output.clear();
     return error;
   };
 
@@ -167,18 +167,9 @@ auto Filesystem::Directory::list(
   };
 
   const auto populate = [&]() -> Storage::Result<Entry, Error> {
-    const auto unavailable = []() -> Storage::Result<Entry, Error> { return Error::OutputStorage; };
-
     if (paths == 0) {
-      const auto empty = [](Access::Bytes buffer) -> Storage::Result<Entry, Error> {
-        if (!buffer.is_empty()) {
-          return Error::OutputStorage;
-        }
-
-        return Entry();
-      };
-
-      return output.resize(0).visit(empty, unavailable);
+      output.clear();
+      return Entry();
     }
 
     const Count total_size = slots + paths;

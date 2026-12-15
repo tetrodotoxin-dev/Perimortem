@@ -206,7 +206,9 @@ VALIDATION_TEST(SystemFile, short_read) {
       return Data::cast<ReadStorage>(context)->bytes.get_size();
     };
 
-    const Container::Resizable<Access::Bytes> output(&storage, resize, resize, get_size);
+    const auto clear = [](void* context) { Data::cast<ReadStorage>(context)->bytes.clear(); };
+
+    const Container::Resizable<Access::Bytes> output(&storage, resize, resize, get_size, clear);
     EXPECT_NOT(Filesystem::File::read(file, output));
     EXPECT(storage.truncated);
     EXPECT(storage.bytes.is_empty());

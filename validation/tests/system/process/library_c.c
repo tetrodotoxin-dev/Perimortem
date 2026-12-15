@@ -12,6 +12,11 @@ typedef struct ErrorStorage {
   Count requests;
 } ErrorStorage;
 
+static void clear_storage(void* context) {
+  ErrorStorage* storage = context;
+  storage->size = 0;
+}
+
 static Count get_size(const void* context) {
   const ErrorStorage* storage = context;
   return storage->size;
@@ -33,7 +38,7 @@ U32 perimortem_validation_library(
     perimortem_view_bytes symbol) {
   ErrorStorage storage = {.capacity = sizeof(storage.bytes)};
 
-  const perimortem_resizable_bytes output = {&storage, resize, resize, get_size};
+  const perimortem_resizable_bytes output = {&storage, resize, resize, get_size, clear_storage};
 
   perimortem_process_library_result opened = perimortem_process_library_open(path, output);
   if (opened.kind != PERIMORTEM_PROCESS_LIBRARY_VALUE) {
@@ -63,7 +68,7 @@ U32 perimortem_validation_library(
 U32 perimortem_validation_library_missing(perimortem_filesystem_view_path path) {
   ErrorStorage storage = {.capacity = sizeof(storage.bytes)};
 
-  const perimortem_resizable_bytes output = {&storage, resize, resize, get_size};
+  const perimortem_resizable_bytes output = {&storage, resize, resize, get_size, clear_storage};
 
   const perimortem_process_library_result missing = perimortem_process_library_open(path, output);
   if (missing.kind != PERIMORTEM_PROCESS_LIBRARY_ERROR || missing.error.data != storage.bytes ||

@@ -36,7 +36,7 @@ auto perimortem_process_library_open(
     perimortem_filesystem_view_path path,
     perimortem_resizable_bytes error_output) -> perimortem_process_library_result {
   if (!path.native.data || path.native.size == 0 || !error_output.resize ||
-      !error_output.forgetful_resize || !error_output.get_size) {
+      !error_output.forgetful_resize || !error_output.get_size || !error_output.clear) {
     return {.error = {}, .kind = PERIMORTEM_PROCESS_LIBRARY_INVALID_ARGUMENT};
   }
 
@@ -58,7 +58,7 @@ auto perimortem_process_library_symbol(
     perimortem_view_bytes name,
     perimortem_resizable_bytes error_output) -> perimortem_process_library_symbol_result {
   if ((name.size != 0 && !name.data) || !error_output.resize || !error_output.forgetful_resize ||
-      !error_output.get_size) {
+      !error_output.get_size || !error_output.clear) {
     return {.error = {}, .kind = PERIMORTEM_PROCESS_LIBRARY_INVALID_ARGUMENT};
   }
 

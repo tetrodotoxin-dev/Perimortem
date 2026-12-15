@@ -9,6 +9,11 @@ using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Perimortem::Serialization;
 
+static auto clear(void* context) -> void {
+  const auto& output = *Data::cast<perimortem_resizable_bytes>(context);
+  output.clear(output.context);
+}
+
 static auto get_size(const void* context) -> Count {
   const auto& output = *Data::cast<perimortem_resizable_bytes>(context);
   return output.get_size(output.context);
@@ -41,7 +46,7 @@ static auto write(perimortem_binary_stream& stream, value_type value) -> U8 {
   }
 
   const Container::Resizable<Access::Bytes> output(
-      &stream.output, resize, forgetful_resize, get_size);
+      &stream.output, resize, forgetful_resize, get_size, clear);
   const auto order = stream.order == PERIMORTEM_BYTE_ORDER_BIG      ? Data::ByteOrder::Big
                      : stream.order == PERIMORTEM_BYTE_ORDER_LITTLE ? Data::ByteOrder::Little
                                                                     : Data::ByteOrder::Native;
@@ -72,7 +77,7 @@ static auto write_range(perimortem_binary_stream& stream, record_type value) -> 
 
 auto perimortem_binary_stream_create(perimortem_resizable_bytes output, U8 order)
     -> perimortem_binary_stream {
-  const U8 valid = output.resize && output.forgetful_resize && output.get_size &&
+  const U8 valid = output.resize && output.forgetful_resize && output.get_size && output.clear &&
                            order <= PERIMORTEM_BYTE_ORDER_NATIVE
                        ? 1
                        : 0;

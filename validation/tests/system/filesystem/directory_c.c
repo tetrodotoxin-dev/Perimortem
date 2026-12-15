@@ -16,6 +16,11 @@ typedef struct ListStorage {
   U8 refuse_empty;
 } ListStorage;
 
+static void clear_storage(void* context) {
+  ListStorage* storage = context;
+  storage->size = 0;
+}
+
 static Count get_size(const void* context) {
   const ListStorage* storage = context;
   return storage->size;
@@ -85,7 +90,7 @@ U32 perimortem_validation_directory_list(perimortem_filesystem_view_path path) {
 
   storage.remaining = 1;
 
-  const perimortem_resizable_bytes output = {&storage, resize, resize, get_size};
+  const perimortem_resizable_bytes output = {&storage, resize, resize, get_size, clear_storage};
 
   if (!perimortem_filesystem_directory_open_or_create(path)) {
     return 1;
@@ -178,7 +183,7 @@ U32 perimortem_validation_directory_list(perimortem_filesystem_view_path path) {
   }
 
   const perimortem_resizable_bytes unaligned = {
-    &storage, resize_unaligned, resize_unaligned, get_size};
+    &storage, resize_unaligned, resize_unaligned, get_size, clear_storage};
 
   const perimortem_filesystem_directory_result rejected =
       perimortem_filesystem_directory_list(path, unaligned);
@@ -195,7 +200,7 @@ U32 perimortem_validation_directory_null(perimortem_filesystem_view_path path) {
 
   storage.remaining = 1;
 
-  const perimortem_resizable_bytes incomplete = {&storage, resize, resize, 0};
+  const perimortem_resizable_bytes incomplete = {&storage, resize, resize, get_size, 0};
 
   const perimortem_filesystem_directory_result invalid =
       perimortem_filesystem_directory_list(path, incomplete);
@@ -204,7 +209,7 @@ U32 perimortem_validation_directory_null(perimortem_filesystem_view_path path) {
     return 4;
   }
 
-  const perimortem_resizable_bytes output = {&storage, resize, resize, get_size};
+  const perimortem_resizable_bytes output = {&storage, resize, resize, get_size, clear_storage};
 
   const perimortem_filesystem_directory_result listing =
       perimortem_filesystem_directory_list(path, output);
@@ -220,11 +225,12 @@ U32 perimortem_validation_directory_null(perimortem_filesystem_view_path path) {
   }
 
   storage.refuse_empty = 1;
+  storage.size = 10;
 
-  const perimortem_filesystem_directory_result refused =
+  const perimortem_filesystem_directory_result cleared =
       perimortem_filesystem_directory_list(path, output);
-  if (refused.kind != PERIMORTEM_FILESYSTEM_DIRECTORY_ERROR ||
-      refused.error != PERIMORTEM_FILESYSTEM_DIRECTORY_OUTPUT_STORAGE) {
+  const U8 empty = perimortem_filesystem_entry_is_null(cleared.value);
+  if (cleared.kind != PERIMORTEM_FILESYSTEM_DIRECTORY_VALUE || !empty || storage.size) {
     return 3;
   }
 

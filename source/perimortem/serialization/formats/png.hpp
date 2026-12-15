@@ -3,22 +3,22 @@
 
 #pragma once
 
+#include "perimortem/core/access/bytes.hpp"
+#include "perimortem/core/view/bytes.hpp"
 #include "perimortem/core/view/matrix.hpp"
-#include "perimortem/memory/matrix.hpp"
-#include "perimortem/memory/thread/bytes.hpp"
+#include "perimortem/memory/container/resizable.hpp"
 #include "perimortem/serialization/formats/rgba8.hpp"
 
 namespace Perimortem::Serialization::Formats {
-// Png decodes chunks into an owning Matrix of four byte Rgba8 samples and encodes any exact two
-// dimensional View of those samples. The codec expands source channels and reverses filters on
-// decode, then selects filters and compresses on encode. Sample bytes retain their decoded values,
-// and absent alpha becomes opaque. No transfer conversion occurs here.
+// Png decodes and encodes row major matrices of four byte Rgba8 samples using storage selected by
+// the caller. The codec expands source channels and reverses filters on decode, then selects
+// filters and compresses on encode. Sample bytes retain their decoded values, and absent alpha
+// becomes opaque. No transfer conversion occurs here.
 class Png {
  public:
-  // Decodes a PNG byte stream into a row major matrix of Rgba8 samples. Other supported source
-  // channel layouts are expanded before the Matrix is returned.
-  //
-  // Returns an empty matrix on malformed or unsupported input.
+  // Decodes a PNG byte stream and returns a Matrix View over the supplied output. Use separate
+  // storage for the input. A failure after acquiring writable pixels clears the output. Earlier
+  // failures and refused storage preserve the destination.
   //
   // CRC 32 validation is skipped in release builds to improve throughput.
   //
@@ -33,12 +33,16 @@ class Png {
   //   mandelbrot       43 MB/s        	30 MB/s
   //   zoneplate       143 MB/s        105 MB/s
   //
-  static EXPORTED(PERIMORTEM) auto decode(Core::View::Bytes source) -> Memory::Matrix<Rgba8>;
+  static EXPORTED(PERIMORTEM) auto decode(
+      Core::View::Bytes source,
+      Memory::Container::Resizable<Core::Access::Bytes> output)
+      -> Core::Storage::Option<Core::View::Matrix<Rgba8, 2>>;
 
   // Encodes a two dimensional Rgba8 View to a PNG byte stream. The first row compares None and Sub.
   // Later rows score all five filters and write the residual with the lowest score.
   //
-  // Returns empty bytes for an invalid or empty View.
+  // Once compression succeeds, replaces the destination with the complete PNG and returns its byte
+  // range. Invalid input, compression failure or refused storage leaves the output unchanged.
   //
   // For compression Level::Default is used for all PNGs as it produces the most well rounded
   // results.
@@ -54,8 +58,10 @@ class Png {
   //   mandelbrot       16 MB/s          3 MB/s       1.04 (much bigger)
   //   zoneplate        33 MB/s          7 MB/s       1.40 (much bigger)
   //
-  static EXPORTED(PERIMORTEM) auto encode(Core::View::Matrix<Rgba8, 2> image)
-      -> Memory::Thread::Bytes;
+  static EXPORTED(PERIMORTEM) auto encode(
+      Core::View::Matrix<Rgba8, 2> image,
+      Memory::Container::Resizable<Core::Access::Bytes> output)
+      -> Core::Storage::Option<Core::View::Bytes>;
 };
 
 }  // namespace Perimortem::Serialization::Formats

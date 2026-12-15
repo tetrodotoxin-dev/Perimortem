@@ -48,6 +48,11 @@ static auto read_range(perimortem_view_bytes bytes) -> Storage::Option<View::Byt
   return View::Bytes(bytes.data[0], bytes.size);
 }
 
+static auto clear(void* context) -> void {
+  const auto& output = *Data::cast<perimortem_resizable_bytes>(context);
+  output.clear(output.context);
+}
+
 static auto get_size(const void* context) -> Count {
   const auto& output = *Data::cast<perimortem_resizable_bytes>(context);
   return output.get_size(output.context);
@@ -74,11 +79,12 @@ static auto forgetful_resize(void* context, Count size) -> Storage::Option<Acces
 
 auto perimortem_json_compile(perimortem_view_bytes source, perimortem_resizable_bytes output)
     -> perimortem_option_view_bytes {
-  if (!output.resize || !output.forgetful_resize || !output.get_size) {
+  if (!output.resize || !output.forgetful_resize || !output.get_size || !output.clear) {
     return {};
   }
 
-  const Container::Resizable<Access::Bytes> buffer(&output, resize, forgetful_resize, get_size);
+  const Container::Resizable<Access::Bytes> buffer(
+      &output, resize, forgetful_resize, get_size, clear);
   const auto compile = [&](View::Bytes bytes) {
     return Formats::Json::Compiled::compile(bytes, buffer).visit(as_optional_bytes, empty_view);
   };
@@ -96,7 +102,7 @@ auto perimortem_json_open(perimortem_view_bytes source) -> perimortem_json_value
 
 auto perimortem_json_format(perimortem_json_value root, perimortem_resizable_bytes output)
     -> perimortem_option_view_bytes {
-  if (!output.resize || !output.forgetful_resize || !output.get_size) {
+  if (!output.resize || !output.forgetful_resize || !output.get_size || !output.clear) {
     return {};
   }
 
@@ -104,7 +110,8 @@ auto perimortem_json_format(perimortem_json_value root, perimortem_resizable_byt
     return {};
   }
 
-  const Container::Resizable<Access::Bytes> buffer(&output, resize, forgetful_resize, get_size);
+  const Container::Resizable<Access::Bytes> buffer(
+      &output, resize, forgetful_resize, get_size, clear);
   return JsonAbiValue(root).format(buffer).visit(as_optional_bytes, empty_view);
 }
 

@@ -11,9 +11,11 @@
 #include "perimortem/memory/allocator/bibliotheca.hpp"
 #include "perimortem/memory/global/bytes.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
+#include "perimortem/memory/thread/vector.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
 #include "validation/tests/log.hpp"
+#include "validation/tests/serialization/codecs_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Serialization;
@@ -27,6 +29,18 @@ static Harness SerializationPng = {
   .setup = Log::begin,
   .teardown = Log::end,
 };
+
+VALIDATION_TEST(SerializationPng, buffers_c) {
+  EXPECT_EQ(perimortem_validation_png(), U32(0));
+}
+
+static auto keep_image(View::Matrix<Formats::Rgba8, 2> image) -> View::Matrix<Formats::Rgba8, 2> {
+  return image;
+}
+
+static auto empty_image() -> View::Matrix<Formats::Rgba8, 2> {
+  return {};
+}
 
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
 
@@ -52,14 +66,18 @@ VALIDATION_TEST(SerializationPng, red_1x1_dimensions) {
   auto source = read_fixture("validation/data/pngs/red_1x1.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  auto image = Formats::Png::decode(source);
+  Thread::Bytes image_storage;
+  const auto parsed_image = Formats::Png::decode(source, image_storage);
+  ASSERT(parsed_image);
+  const auto image = parsed_image.visit(keep_image, empty_image);
 
-  EXPECT_EQ(image.get_column_count(), U32(1));
-  EXPECT_EQ(image.get_row_count(), U32(1));
+  EXPECT_EQ(image.get_extent(0), U32(1));
+  EXPECT_EQ(image.get_extent(1), U32(1));
   EXPECT_EQ(Formats::Rgba8::get_bit_depth(), U8(8));
 
-  auto pixels = image.get_view().get_values();
+  auto pixels = image.get_values();
   ASSERT_EQ(pixels.get_size(), Count(1));
+  EXPECT_EQ(Data::cast<U8>(pixels.get_data()), image_storage.get_view().get_data());
   EXPECT_EQ(pixels.get_data()[0].red, U8(0xFF));
   EXPECT_EQ(pixels.get_data()[0].green, U8(0x00));
   EXPECT_EQ(pixels.get_data()[0].blue, U8(0x00));
@@ -70,8 +88,11 @@ VALIDATION_TEST(SerializationPng, checkerboard_2x2) {
   auto source = read_fixture("validation/data/pngs/checkerboard_2x2.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  auto image = Formats::Png::decode(source);
-  auto pixels = image.get_view().get_values();
+  Thread::Bytes image_storage;
+  const auto parsed_image = Formats::Png::decode(source, image_storage);
+  ASSERT(parsed_image);
+  const auto image = parsed_image.visit(keep_image, empty_image);
+  auto pixels = image.get_values();
 
   ASSERT_EQ(pixels.get_size(), Count(4));
   EXPECT_EQ(pixels.get_data()[0].red, U8(0xFF));
@@ -104,8 +125,11 @@ VALIDATION_TEST(SerializationPng, unaligned_input) {
   Data::copy(storage.get_access().get_data() + 1, source.get_view().get_data(), source.get_size());
 
   const View::Bytes shifted(storage.get_access().get_data()[1], source.get_size());
-  auto image = Formats::Png::decode(shifted);
-  const auto pixels = image.get_view().get_values();
+  Thread::Bytes image_storage;
+  const auto parsed_image = Formats::Png::decode(shifted, image_storage);
+  ASSERT(parsed_image);
+  const auto image = parsed_image.visit(keep_image, empty_image);
+  const auto pixels = image.get_values();
 
   ASSERT_EQ(pixels.get_size(), Count(1));
   EXPECT_EQ(pixels[0].red, U8(0xFF));
@@ -118,8 +142,11 @@ VALIDATION_TEST(SerializationPng, decode_rgb_to_rgba) {
   auto source = read_fixture("validation/data/pngs/rgb_3x1.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  auto image = Formats::Png::decode(source);
-  auto pixels = image.get_view().get_values();
+  Thread::Bytes image_storage;
+  const auto parsed_image = Formats::Png::decode(source, image_storage);
+  ASSERT(parsed_image);
+  const auto image = parsed_image.visit(keep_image, empty_image);
+  auto pixels = image.get_values();
 
   // RGB source: alpha must be synthesized as fully opaque.
   ASSERT_EQ(pixels.get_size(), Count(3));
@@ -135,8 +162,11 @@ VALIDATION_TEST(SerializationPng, gray_to_rgba) {
   auto source = read_fixture("validation/data/pngs/gray_2x2.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  auto image = Formats::Png::decode(source);
-  auto pixels = image.get_view().get_values();
+  Thread::Bytes image_storage;
+  const auto parsed_image = Formats::Png::decode(source, image_storage);
+  ASSERT(parsed_image);
+  const auto image = parsed_image.visit(keep_image, empty_image);
+  auto pixels = image.get_values();
 
   // Greyscale source: gray value replicates to all three color channels.
   ASSERT_EQ(pixels.get_size(), Count(4));
@@ -165,8 +195,11 @@ VALIDATION_TEST(SerializationPng, decode_gradient_4x4) {
   auto source = read_fixture("validation/data/pngs/gradient_4x4.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  auto image = Formats::Png::decode(source);
-  auto pixels = image.get_view().get_values();
+  Thread::Bytes image_storage;
+  const auto parsed_image = Formats::Png::decode(source, image_storage);
+  ASSERT(parsed_image);
+  const auto image = parsed_image.visit(keep_image, empty_image);
+  auto pixels = image.get_values();
 
   ASSERT_EQ(pixels.get_size(), Count(16));
   EXPECT_EQ(pixels.get_data()[0].red, U8(0));
@@ -181,8 +214,11 @@ VALIDATION_TEST(SerializationPng, decode_pattern_8x1) {
   auto source = read_fixture("validation/data/pngs/pattern_8x1.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  auto image = Formats::Png::decode(source);
-  auto pixels = image.get_view().get_values();
+  Thread::Bytes image_storage;
+  const auto parsed_image = Formats::Png::decode(source, image_storage);
+  ASSERT(parsed_image);
+  const auto image = parsed_image.visit(keep_image, empty_image);
+  auto pixels = image.get_values();
 
   ASSERT_EQ(pixels.get_size(), Count(8));
   EXPECT_EQ(pixels.get_data()[0].red, U8(100));
@@ -198,9 +234,9 @@ VALIDATION_TEST(SerializationPng, decode_pattern_8x1) {
 VALIDATION_TEST(SerializationPng, decode_invalid) {
   constexpr Storage::Bytes<8> garbage = {{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}};
 
-  auto image = Formats::Png::decode(garbage);
-  EXPECT_EQ(image.get_column_count(), U32(0));
-  EXPECT_EQ(image.get_row_count(), U32(0));
+  Thread::Bytes output("previous"_view);
+  EXPECT_NOT(Formats::Png::decode(garbage, output));
+  EXPECT_TEXT(output.get_view(), "previous"_view);
 }
 
 VALIDATION_TEST(SerializationPng, ihdr_length) {
@@ -219,7 +255,8 @@ VALIDATION_TEST(SerializationPng, ihdr_length) {
     source.concat(tail);
 
     const Count requests = Allocator::Bibliotheca::check_out_requests();
-    EXPECT(Formats::Png::decode(source.get_view()).is_empty());
+    Thread::Bytes output;
+    EXPECT_NOT(Formats::Png::decode(source.get_view(), output));
     EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
     EXPECT(Log::error_contains("Png: IHDR must contain 13 bytes"_view));
   };
@@ -249,8 +286,8 @@ VALIDATION_TEST(SerializationPng, decoded_extent_overflow) {
   bytes.get_data()[31] = 0x2E;
   bytes.get_data()[32] = 0x3E;
 
-  auto decoded = Formats::Png::decode(source.get_view());
-  EXPECT(decoded.is_empty());
+  Thread::Bytes output;
+  EXPECT_NOT(Formats::Png::decode(source.get_view(), output));
   EXPECT(Log::error_contains("Png: Decoded extent exceeds address space"_view));
 }
 
@@ -275,7 +312,9 @@ VALIDATION_TEST(SerializationPng, decoded_extent_limit) {
     source.concat(header);
     source.concat(suffix);
 
-    EXPECT(Formats::Png::decode(source.get_view()).is_empty());
+    Thread::Bytes output;
+
+    EXPECT_NOT(Formats::Png::decode(source.get_view(), output));
     EXPECT(Log::error_contains("Png: Decoded extent exceeds allocator limit"_view));
   };
 
@@ -294,8 +333,11 @@ VALIDATION_TEST(SerializationPng, split_idat) {
       "\0\0\0\x07IDAT\x34\x56\x78\x02\x0d\x01\x15\xd0\x18\x94\xf3"
       "\0\0\0\0IEND\xae\x42\x60\x82"_view;
 
-  const auto image = Formats::Png::decode(source);
-  const auto pixels = image.get_view().get_values();
+  Thread::Bytes image_storage;
+  const auto parsed_image = Formats::Png::decode(source, image_storage);
+  ASSERT(parsed_image);
+  const auto image = parsed_image.visit(keep_image, empty_image);
+  const auto pixels = image.get_values();
   ASSERT_EQ(pixels.get_size(), Count(1));
   EXPECT_EQ(pixels.get_data()[0].red, U8(0x12));
   EXPECT_EQ(pixels.get_data()[0].green, U8(0x34));
@@ -314,7 +356,8 @@ VALIDATION_TEST(SerializationPng, split_idat) {
   corrupted.get_access().visit(corrupt, missing);
 
   const Count requests = Allocator::Bibliotheca::check_out_requests();
-  EXPECT(Formats::Png::decode(corrupted.get_view()).is_empty());
+  Thread::Bytes output;
+  EXPECT_NOT(Formats::Png::decode(corrupted.get_view(), output));
   EXPECT_EQ(Allocator::Bibliotheca::check_out_requests(), requests);
   EXPECT(Log::error_contains("Png: CRC-32 mismatch for chunk 'IDAT'"_view));
 
@@ -346,7 +389,9 @@ VALIDATION_TEST(SerializationPng, scanline_size) {
     source.concat(chunk);
     source.concat(end);
 
-    EXPECT(Formats::Png::decode(source.get_view()).is_empty());
+    Thread::Bytes output;
+
+    EXPECT_NOT(Formats::Png::decode(source.get_view(), output));
     EXPECT(Log::error_contains(failure));
   };
 
@@ -360,17 +405,20 @@ VALIDATION_TEST(SerializationPng, roundtrip_1x1) {
   Thread::Vector<Formats::Rgba8> source_pixels;
   source_pixels.insert(Formats::Rgba8::from_rgba(0x12, 0x34, 0x56, 0x78));
 
-  auto source_image = Matrix<Formats::Rgba8>::create(
-      Math::Domain<2>(Math::Size<U32, 2>({{1, 1}})), source_pixels.get_view());
+  const View::Matrix<Formats::Rgba8, 2> source_image(
+      Math::Size<U32, 2>({{1, 1}}), source_pixels.get_view());
 
-  auto encoded = Formats::Png::encode(source_image);
-  ASSERT(encoded.get_size() > 0);
+  Thread::Bytes encoded;
+  ASSERT(Formats::Png::encode(source_image, encoded));
 
-  auto decoded = Formats::Png::decode(encoded.get_view());
-  EXPECT_EQ(decoded.get_column_count(), U32(1));
-  EXPECT_EQ(decoded.get_row_count(), U32(1));
+  Thread::Bytes decoded_storage;
+  const auto parsed_decoded = Formats::Png::decode(encoded.get_view(), decoded_storage);
+  ASSERT(parsed_decoded);
+  const auto decoded = parsed_decoded.visit(keep_image, empty_image);
+  EXPECT_EQ(decoded.get_extent(0), U32(1));
+  EXPECT_EQ(decoded.get_extent(1), U32(1));
 
-  auto decoded_pixels = decoded.get_view().get_values();
+  auto decoded_pixels = decoded.get_values();
   ASSERT_EQ(decoded_pixels.get_size(), Count(1));
   EXPECT_EQ(decoded_pixels.get_data()[0].red, U8(0x12));
   EXPECT_EQ(decoded_pixels.get_data()[0].green, U8(0x34));
@@ -387,11 +435,15 @@ VALIDATION_TEST(SerializationPng, encode_borrowed_matrix) {
   View::Matrix<Formats::Rgba8, 2> image(
       Math::Size<U32, 2>({{2, 1}}), View::Vector<Formats::Rgba8>(pixels));
 
-  auto encoded = Formats::Png::encode(image);
+  Thread::Bytes encoded;
+  ASSERT(Formats::Png::encode(image, encoded));
   ASSERT_NOT(encoded.is_empty());
 
-  auto decoded = Formats::Png::decode(encoded);
-  auto decoded_pixels = decoded.get_view().get_values();
+  Thread::Bytes decoded_storage;
+  const auto parsed_decoded = Formats::Png::decode(encoded, decoded_storage);
+  ASSERT(parsed_decoded);
+  const auto decoded = parsed_decoded.visit(keep_image, empty_image);
+  auto decoded_pixels = decoded.get_values();
   ASSERT_EQ(decoded_pixels.get_size(), Count(2));
   EXPECT_EQ(decoded_pixels[0].red, U8(1));
   EXPECT_EQ(decoded_pixels[0].alpha, U8(4));
@@ -406,17 +458,20 @@ VALIDATION_TEST(SerializationPng, roundtrip_checker) {
   source_pixels.insert(Formats::Rgba8::from_rgba(0x00, 0x00, 0xFF, 0xFF));
   source_pixels.insert(Formats::Rgba8::from_rgba(0xFF, 0xFF, 0xFF, 0xFF));
 
-  auto source_image = Matrix<Formats::Rgba8>::create(
-      Math::Domain<2>(Math::Size<U32, 2>({{2, 2}})), source_pixels.get_view());
+  const View::Matrix<Formats::Rgba8, 2> source_image(
+      Math::Size<U32, 2>({{2, 2}}), source_pixels.get_view());
 
-  auto encoded = Formats::Png::encode(source_image);
-  ASSERT(encoded.get_size() > 0);
+  Thread::Bytes encoded;
+  ASSERT(Formats::Png::encode(source_image, encoded));
 
-  auto decoded = Formats::Png::decode(encoded.get_view());
-  EXPECT_EQ(decoded.get_column_count(), U32(2));
-  EXPECT_EQ(decoded.get_row_count(), U32(2));
+  Thread::Bytes decoded_storage;
+  const auto parsed_decoded = Formats::Png::decode(encoded.get_view(), decoded_storage);
+  ASSERT(parsed_decoded);
+  const auto decoded = parsed_decoded.visit(keep_image, empty_image);
+  EXPECT_EQ(decoded.get_extent(0), U32(2));
+  EXPECT_EQ(decoded.get_extent(1), U32(2));
 
-  auto decoded_pixels = decoded.get_view().get_values();
+  auto decoded_pixels = decoded.get_values();
   ASSERT_EQ(decoded_pixels.get_size(), Count(4));
   EXPECT_EQ(decoded_pixels.get_data()[0].red, U8(0xFF));
   EXPECT_EQ(decoded_pixels.get_data()[1].green, U8(0xFF));
@@ -436,15 +491,18 @@ VALIDATION_TEST(SerializationPng, roundtrip_64x64) {
     }
   }
 
-  auto source_image = Matrix<Formats::Rgba8>::create(
-      Math::Domain<2>(Math::Size<U32, 2>({{width, height}})), source_pixels.get_view());
+  const View::Matrix<Formats::Rgba8, 2> source_image(
+      Math::Size<U32, 2>({{width, height}}), source_pixels.get_view());
 
-  auto encoded = Formats::Png::encode(source_image);
-  ASSERT(encoded.get_size() > 0);
+  Thread::Bytes encoded;
+  ASSERT(Formats::Png::encode(source_image, encoded));
 
-  auto decoded = Formats::Png::decode(encoded.get_view());
-  auto source_view = source_image.get_view().get_values();
-  auto decoded_pixels = decoded.get_view().get_values();
+  Thread::Bytes decoded_storage;
+  const auto parsed_decoded = Formats::Png::decode(encoded.get_view(), decoded_storage);
+  ASSERT(parsed_decoded);
+  const auto decoded = parsed_decoded.visit(keep_image, empty_image);
+  auto source_view = source_image.get_values();
+  auto decoded_pixels = decoded.get_values();
   const auto* source_data = source_view.get_data();
   const auto* decoded_data = decoded_pixels.get_data();
   ASSERT_EQ(decoded_pixels.get_size(), Count(width * height));
@@ -457,8 +515,9 @@ VALIDATION_TEST(SerializationPng, roundtrip_64x64) {
 }
 
 VALIDATION_TEST(SerializationPng, empty_image) {
-  auto encoded = Formats::Png::encode(Matrix<Formats::Rgba8>());
-  EXPECT(encoded.is_empty());
+  Thread::Bytes encoded("previous"_view);
+  EXPECT_NOT(Formats::Png::encode(View::Matrix<Formats::Rgba8, 2>(), encoded));
+  EXPECT_TEXT(encoded.get_view(), "previous"_view);
 }
 
 #if defined(TOOLCHAIN_LINUX) || defined(TOOLCHAIN_WINDOWS)
@@ -469,9 +528,9 @@ VALIDATION_TEST(SerializationPng, chunk_header_trunc) {
   auto source = read_fixture("validation/data/pngs/error_truncated_header.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  auto image = Formats::Png::decode(source);
+  Thread::Bytes output;
+  EXPECT_NOT(Formats::Png::decode(source, output));
 
-  EXPECT_EQ(image.get_column_count(), 0);
   EXPECT(Log::error_contains("Png: Chunk at offset 33 truncated before header end"_view));
 }
 
@@ -479,9 +538,9 @@ VALIDATION_TEST(SerializationPng, chunk_length_overrun) {
   auto source = read_fixture("validation/data/pngs/error_overrun.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  auto image = Formats::Png::decode(source);
+  Thread::Bytes output;
+  EXPECT_NOT(Formats::Png::decode(source, output));
 
-  EXPECT_EQ(image.get_column_count(), 0);
   EXPECT(
       Log::error_contains(
           "Png: Chunk at offset 33 with length 100 extends past end of stream"_view));
@@ -491,18 +550,24 @@ VALIDATION_TEST(SerializationPng, roundtrip_mandelbrot) {
   const auto source = read_fixture("validation/data/pngs/mandelbrot_1920x1080.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  const auto image = Formats::Png::decode(source.get_view());
+  Thread::Bytes image_storage;
+  const auto parsed_image = Formats::Png::decode(source.get_view(), image_storage);
+  ASSERT(parsed_image);
+  const auto image = parsed_image.visit(keep_image, empty_image);
   ASSERT_NOT(image.is_empty());
 
-  const auto encoded = Formats::Png::encode(image.get_view());
-  ASSERT_NOT(encoded.is_empty());
+  Thread::Bytes encoded;
+  ASSERT(Formats::Png::encode(image, encoded));
 
-  const auto decoded = Formats::Png::decode(encoded.get_view());
-  ASSERT_EQ(decoded.get_column_count(), image.get_column_count());
-  ASSERT_EQ(decoded.get_row_count(), image.get_row_count());
+  Thread::Bytes decoded_storage;
+  const auto parsed_decoded = Formats::Png::decode(encoded.get_view(), decoded_storage);
+  ASSERT(parsed_decoded);
+  const auto decoded = parsed_decoded.visit(keep_image, empty_image);
+  ASSERT_EQ(decoded.get_extent(0), image.get_extent(0));
+  ASSERT_EQ(decoded.get_extent(1), image.get_extent(1));
 
-  const auto expected = image.get_view().get_values();
-  const auto actual = decoded.get_view().get_values();
+  const auto expected = image.get_values();
+  const auto actual = decoded.get_values();
   const Count size = expected.get_size() * sizeof(Formats::Rgba8);
   const View::Bytes expected_bytes(Data::cast<const U8>(expected.get_data())[0], size);
   const View::Bytes actual_bytes(Data::cast<const U8>(actual.get_data())[0], size);
@@ -513,21 +578,27 @@ VALIDATION_TEST(SerializationPng, roundtrip_icon) {
   auto source = read_fixture("validation/data/pngs/perimortem_icon.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  auto original = Formats::Png::decode(source);
-  ASSERT_EQ(original.get_column_count(), 128);
-  ASSERT_EQ(original.get_row_count(), 128);
+  Thread::Bytes original_storage;
+  const auto parsed_original = Formats::Png::decode(source, original_storage);
+  ASSERT(parsed_original);
+  const auto original = parsed_original.visit(keep_image, empty_image);
+  ASSERT_EQ(original.get_extent(0), 128);
+  ASSERT_EQ(original.get_extent(1), 128);
 
-  auto original_pixels = original.get_view().get_values();
+  auto original_pixels = original.get_values();
   ASSERT_EQ(original_pixels.get_size(), Count(128 * 128));
 
-  auto encoded = Formats::Png::encode(original);
-  ASSERT(encoded.get_size() > 0);
+  Thread::Bytes encoded;
+  ASSERT(Formats::Png::encode(original, encoded));
 
-  auto decoded = Formats::Png::decode(encoded.get_view());
-  ASSERT_EQ(decoded.get_column_count(), 128);
-  ASSERT_EQ(decoded.get_row_count(), 128);
+  Thread::Bytes decoded_storage;
+  const auto parsed_decoded = Formats::Png::decode(encoded.get_view(), decoded_storage);
+  ASSERT(parsed_decoded);
+  const auto decoded = parsed_decoded.visit(keep_image, empty_image);
+  ASSERT_EQ(decoded.get_extent(0), 128);
+  ASSERT_EQ(decoded.get_extent(1), 128);
 
-  auto decoded_pixels = decoded.get_view().get_values();
+  auto decoded_pixels = decoded.get_values();
   const auto* decoded_data = decoded_pixels.get_data();
   const auto* original_data = original_pixels.get_data();
   ASSERT_EQ(decoded_pixels.get_size(), Count(128 * 128));
@@ -547,9 +618,9 @@ VALIDATION_TEST(SerializationPng, crc_mismatch) {
   auto source = read_fixture("validation/data/pngs/error_crc_mismatch.png"_view);
   ASSERT_NOT(source.is_empty());
 
-  auto image = Formats::Png::decode(source);
+  Thread::Bytes output;
+  EXPECT_NOT(Formats::Png::decode(source, output));
 
-  EXPECT_EQ(image.get_column_count(), 0);
   EXPECT(Log::error_contains("Png: CRC-32 mismatch for chunk 'IHDR' at offset 8"_view));
 }
 

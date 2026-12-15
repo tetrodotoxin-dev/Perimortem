@@ -6,6 +6,7 @@
 #include "perimortem/serialization/abi/encodings/base64.h"
 #include "perimortem/serialization/abi/encodings/utf8.h"
 #include "perimortem/serialization/abi/formats/json.h"
+#include "perimortem/serialization/abi/formats/png.h"
 #include "perimortem/serialization/abi/formats/uuid.h"
 #include "perimortem/serialization/abi/formats/version.h"
 #include "perimortem/serialization/abi/stream/binary.h"
@@ -309,6 +310,11 @@ typedef struct stream_buffer {
   U32 requests;
 } stream_buffer;
 
+static void clear_stream(void* context) {
+  stream_buffer* storage = context;
+  storage->size = 0;
+}
+
 static Count stream_size(const void* context) {
   const stream_buffer* buffer = context;
   return buffer->size;
@@ -328,7 +334,8 @@ static perimortem_option_access_bytes resize_stream(void* context, Count size) {
 U32 perimortem_validation_streams(void) {
   stream_buffer buffer = {.data = {'a', 'b'}, .size = 2};
 
-  const perimortem_resizable_bytes incomplete = {&buffer, resize_stream, 0, stream_size};
+  const perimortem_resizable_bytes incomplete = {
+    &buffer, resize_stream, 0, stream_size, clear_stream};
 
   const perimortem_binary_stream rejected_binary =
       perimortem_binary_stream_create(incomplete, PERIMORTEM_BYTE_ORDER_BIG);
@@ -337,7 +344,8 @@ U32 perimortem_validation_streams(void) {
     return __LINE__;
   }
 
-  const perimortem_resizable_bytes output = {&buffer, resize_stream, resize_stream, stream_size};
+  const perimortem_resizable_bytes output = {
+    &buffer, resize_stream, resize_stream, stream_size, clear_stream};
 
   perimortem_binary_stream binary =
       perimortem_binary_stream_create(output, PERIMORTEM_BYTE_ORDER_BIG);
@@ -381,20 +389,27 @@ U32 perimortem_validation_streams(void) {
   return 0;
 }
 
-typedef struct json_buffer {
+typedef struct codec_buffer {
   U8 bytes[256];
   Count size;
   U32 requests;
+  U32 clears;
   U8 refuse;
-} json_buffer;
+} codec_buffer;
 
-static Count json_size(const void* context) {
-  const json_buffer* buffer = context;
+static void clear_codec(void* context) {
+  codec_buffer* storage = context;
+  storage->size = 0;
+  storage->clears++;
+}
+
+static Count codec_size(const void* context) {
+  const codec_buffer* buffer = context;
   return buffer->size;
 }
 
-static perimortem_option_access_bytes resize_json(void* context, Count size) {
-  json_buffer* buffer = context;
+static perimortem_option_access_bytes resize_codec(void* context, Count size) {
+  codec_buffer* buffer = context;
   buffer->requests++;
   if (buffer->refuse || size > sizeof(buffer->bytes)) {
     return (perimortem_option_access_bytes){0};
@@ -411,11 +426,13 @@ U32 perimortem_validation_json(void) {
 
   const perimortem_view_bytes name = {key, 1};
 
-  json_buffer compiled = {0};
+  codec_buffer compiled = {0};
 
-  const perimortem_resizable_bytes output = {&compiled, resize_json, resize_json, json_size};
+  const perimortem_resizable_bytes output = {
+    &compiled, resize_codec, resize_codec, codec_size, clear_codec};
 
-  const perimortem_resizable_bytes incomplete = {&compiled, resize_json, resize_json, 0};
+  const perimortem_resizable_bytes incomplete = {
+    &compiled, resize_codec, resize_codec, codec_size, 0};
 
   const perimortem_option_view_bytes rejected = perimortem_json_compile(source, incomplete);
   if (rejected.data || compiled.requests != 0) {
@@ -461,9 +478,10 @@ U32 perimortem_validation_json(void) {
     return __LINE__;
   }
 
-  json_buffer formatted = {.bytes = {'x'}, .size = 1, .refuse = 1};
+  codec_buffer formatted = {.bytes = {'x'}, .size = 1, .refuse = 1};
 
-  const perimortem_resizable_bytes destination = {&formatted, resize_json, resize_json, json_size};
+  const perimortem_resizable_bytes destination = {
+    &formatted, resize_codec, resize_codec, codec_size, clear_codec};
 
   const perimortem_option_view_bytes refused = perimortem_json_format(object, destination);
   if (refused.data || formatted.size != 1 || formatted.bytes[0] != 'x' || formatted.requests != 1) {
@@ -484,6 +502,81 @@ U32 perimortem_validation_json(void) {
 
   const perimortem_json_value bad = perimortem_json_open(bytes);
   if (perimortem_json_get_kind(bad) != PERIMORTEM_JSON_MISSING) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+U32 perimortem_validation_png(void) {
+  const U8 samples[] = {1, 2, 3, 4, 9, 10, 11, 12};
+
+  const perimortem_view_bytes pixels = {samples, sizeof(samples)};
+
+  const perimortem_matrix_size_2d dimensions = {{1, 2}};
+
+  codec_buffer encoded = {.bytes = {'x'}, .size = 1};
+
+  const perimortem_resizable_bytes output = {
+    &encoded, resize_codec, resize_codec, codec_size, clear_codec};
+
+  const perimortem_view_bytes short_pixels = {samples, sizeof(samples) - 1};
+
+  const perimortem_option_view_bytes rejected =
+      perimortem_png_encode(dimensions, short_pixels, output);
+  if (rejected.data || encoded.requests || encoded.size != 1 || encoded.bytes[0] != 'x') {
+    return __LINE__;
+  }
+
+  const perimortem_matrix_size_2d wrong_shape = {{1, 1}};
+
+  const perimortem_option_view_bytes mismatched =
+      perimortem_png_encode(wrong_shape, pixels, output);
+  if (mismatched.data || encoded.requests || encoded.size != 1 || encoded.bytes[0] != 'x') {
+    return __LINE__;
+  }
+
+  const perimortem_option_view_bytes png = perimortem_png_encode(dimensions, pixels, output);
+  if (!png.data || png.data != encoded.bytes || png.size != encoded.size || encoded.requests != 1 ||
+      encoded.clears) {
+    return __LINE__;
+  }
+
+  codec_buffer decoded = {.bytes = {'y'}, .size = 1, .refuse = 1};
+
+  const perimortem_resizable_bytes destination = {
+    &decoded, resize_codec, resize_codec, codec_size, clear_codec};
+
+  const perimortem_view_bytes source = {png.data, png.size};
+
+  const perimortem_matrix_size_2d refused = perimortem_png_decode(source, destination);
+  if (refused.axes[0] || refused.axes[1] || decoded.size != 1 || decoded.bytes[0] != 'y' ||
+      decoded.requests != 1 || decoded.clears) {
+    return __LINE__;
+  }
+
+  decoded.refuse = 0;
+
+  const perimortem_matrix_size_2d shape = perimortem_png_decode(source, destination);
+  const perimortem_view_bytes stored = {decoded.bytes, decoded.size};
+
+  const U8 same_pixels = perimortem_view_bytes_equal(stored, pixels);
+  if (shape.axes[0] != 1 || shape.axes[1] != 2 || !same_pixels || decoded.requests != 2) {
+    return __LINE__;
+  }
+
+  // The second scanline uses filter 5. The CRC and zlib checksum cover the invalid scanline.
+  const U8 bad_filter[] =
+      "\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x01\0\0\0\x02"
+      "\x08\x06\0\0\0\x99\x81\xb6\x27"
+      "\0\0\0\x15IDAT\x78\x01\x01\x0a\0\xf5\xff\0\x01\x02\x03\x04"
+      "\x05\x09\x0a\x0b\x0c\0\xcd\0\x3a\xdd\xf7\xdd\x3c"
+      "\0\0\0\0IEND\xae\x42\x60\x82";
+  const perimortem_view_bytes malformed = {bad_filter, sizeof(bad_filter) - 1};
+
+  const perimortem_matrix_size_2d failure = perimortem_png_decode(malformed, destination);
+  if (failure.axes[0] || failure.axes[1] || decoded.size || decoded.clears != 1 ||
+      decoded.requests != 3) {
     return __LINE__;
   }
 

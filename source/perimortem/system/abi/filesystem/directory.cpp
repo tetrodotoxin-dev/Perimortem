@@ -51,6 +51,11 @@ static auto forgetful_resize(void* context, Count size) -> Storage::Option<Acces
   return Access::Bytes(*bytes.data, bytes.size);
 }
 
+static auto clear(void* context) -> void {
+  const auto& output = *Data::cast<perimortem_resizable_bytes>(context);
+  output.clear(output.context);
+}
+
 static auto get_size(const void* context) -> Count {
   const auto& output = *Data::cast<perimortem_resizable_bytes>(context);
   return output.get_size(output.context);
@@ -89,11 +94,12 @@ auto perimortem_filesystem_directory_list(
   };
 
   if (!path.native.data || path.native.size == 0 || !output.resize || !output.forgetful_resize ||
-      !output.get_size) {
+      !output.get_size || !output.clear) {
     return failed(Filesystem::Directory::Error::InvalidArgument);
   }
 
-  const Container::Resizable<Access::Bytes> storage(&output, resize, forgetful_resize, get_size);
+  const Container::Resizable<Access::Bytes> storage(
+      &output, resize, forgetful_resize, get_size, clear);
   const auto listed = [](const Filesystem::Entry& entry) {
     return perimortem_filesystem_directory_result{
       .value = Data::bit_cast<perimortem_filesystem_entry>(entry),

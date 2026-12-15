@@ -27,6 +27,9 @@ VALIDATION_TEST(Resizable, bytes) {
   const Container::Resizable<Access::Bytes> output = bytes;
   const auto missing = [&] { EXPECT(false); };
 
+  output.clear();
+  EXPECT_EQ(bytes.get_capacity(), Count(0));
+
   const auto first = [](Access::Bytes selected) { selected.get_data()[0] = 7; };
 
   output.resize(1).visit(first, missing);
@@ -47,6 +50,9 @@ VALIDATION_TEST(Resizable, bytes) {
     EXPECT(bytes.get_capacity() > 0);
   };
 
+  const Count capacity = bytes.get_capacity();
+  output.clear();
+  EXPECT_EQ(bytes.get_capacity(), capacity);
   output.forgetful_resize(0).visit(empty, missing);
   EXPECT_EQ(output.get_size(), Count(0));
 }
@@ -72,4 +78,9 @@ VALIDATION_TEST(Resizable, vector) {
   };
 
   output.resize(1).visit(retained, missing);
+
+  const Count capacity = values.get_capacity();
+  output.clear();
+  EXPECT_EQ(output.get_size(), Count(0));
+  EXPECT_EQ(values.get_capacity(), capacity);
 }

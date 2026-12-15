@@ -9,6 +9,11 @@ using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Perimortem::Serialization;
 
+static auto clear(void* context) -> void {
+  const auto& output = *Data::cast<perimortem_resizable_bytes>(context);
+  output.clear(output.context);
+}
+
 static auto get_size(const void* context) -> Count {
   const auto& output = *Data::cast<perimortem_resizable_bytes>(context);
   return output.get_size(output.context);
@@ -41,7 +46,7 @@ static auto write(perimortem_textual_stream& stream, value_type value) -> U8 {
   }
 
   const Container::Resizable<Access::Bytes> output(
-      &stream.output, resize, forgetful_resize, get_size);
+      &stream.output, resize, forgetful_resize, get_size, clear);
   Stream::Textual writer(output);
 
   writer << value;
@@ -69,7 +74,8 @@ static auto write_range(perimortem_textual_stream& stream, record_type value) ->
 
 auto perimortem_textual_stream_create(perimortem_resizable_bytes output)
     -> perimortem_textual_stream {
-  const U8 valid = output.resize && output.forgetful_resize && output.get_size ? 1 : 0;
+  const U8 valid =
+      output.resize && output.forgetful_resize && output.get_size && output.clear ? 1 : 0;
   return perimortem_textual_stream(output, valid);
 }
 

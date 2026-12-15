@@ -196,13 +196,14 @@ auto Filesystem::File::read(View::Path path, Container::Resizable<Access::Bytes>
 
   const auto transfer = [&](Access::Bytes data) -> Storage::Option<Perimortem::Core::View::Bytes> {
     if (data.get_size() != size) [[unlikely]] {
+      output.clear();
       return failed();
     }
 
     const Bool complete = read_file(file, path, data);
     const Bool closed = close_file(file, path, "read"_view);
     if (!complete || !closed) {
-      output.forgetful_resize(0);
+      output.clear();
       return {};
     }
 

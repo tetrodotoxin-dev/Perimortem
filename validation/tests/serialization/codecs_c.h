@@ -12,5 +12,6 @@ C_LINKAGE U32 perimortem_validation_uuid_text(void);
 C_LINKAGE U32 perimortem_validation_version(void);
 C_LINKAGE U32 perimortem_validation_streams(void);
 C_LINKAGE U32 perimortem_validation_json(void);
+C_LINKAGE U32 perimortem_validation_png(void);
 
 #endif
