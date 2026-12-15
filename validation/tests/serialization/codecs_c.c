@@ -7,6 +7,8 @@
 #include "perimortem/serialization/abi/encodings/utf8.h"
 #include "perimortem/serialization/abi/formats/uuid.h"
 #include "perimortem/serialization/abi/formats/version.h"
+#include "perimortem/serialization/abi/stream/binary.h"
+#include "perimortem/serialization/abi/stream/textual.h"
 
 static U32 check_base64(perimortem_arena* arena) {
   const U8 data[] = {0, 255};
@@ -294,6 +296,84 @@ U32 perimortem_validation_version(void) {
 
   const U8 matches = perimortem_view_bytes_equal(text, release_text);
   if (serialized.data != output || !matches || output[6] != 'y') {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+typedef struct stream_buffer {
+  U8 data[6];
+  Count size;
+  U32 requests;
+} stream_buffer;
+
+static Count stream_size(const void* context) {
+  const stream_buffer* buffer = context;
+  return buffer->size;
+}
+
+static perimortem_option_access_bytes resize_stream(void* context, Count size) {
+  stream_buffer* buffer = context;
+  buffer->requests++;
+  if (size > sizeof(buffer->data)) {
+    return (perimortem_option_access_bytes){0};
+  }
+
+  buffer->size = size;
+  return (perimortem_option_access_bytes){buffer->data, size};
+}
+
+U32 perimortem_validation_streams(void) {
+  stream_buffer buffer = {.data = {'a', 'b'}, .size = 2};
+
+  const perimortem_resizable_bytes incomplete = {&buffer, resize_stream, 0, stream_size};
+
+  const perimortem_binary_stream rejected_binary =
+      perimortem_binary_stream_create(incomplete, PERIMORTEM_BYTE_ORDER_BIG);
+  const perimortem_textual_stream rejected_textual = perimortem_textual_stream_create(incomplete);
+  if (rejected_binary.valid || rejected_textual.valid) {
+    return __LINE__;
+  }
+
+  const perimortem_resizable_bytes output = {&buffer, resize_stream, resize_stream, stream_size};
+
+  perimortem_binary_stream binary =
+      perimortem_binary_stream_create(output, PERIMORTEM_BYTE_ORDER_BIG);
+
+  perimortem_textual_stream textual = perimortem_textual_stream_create(output);
+
+  const U16 words[] = {0x1234};
+
+  const perimortem_view_vector_u16 vector = {words, 1};
+
+  const U8 written = perimortem_binary_stream_write_vector_u16(&binary, vector);
+  const U8 number_written = perimortem_textual_stream_write_u8(&textual, 7);
+  const U8 byte_written = perimortem_binary_stream_write_u8(&binary, '!');
+  const U8 overflow = perimortem_binary_stream_write_u8(&binary, 1);
+  const U8 invalid = perimortem_binary_stream_write_u8(&binary, 2);
+  if (!written || !number_written || !byte_written || overflow || invalid || binary.valid ||
+      buffer.size != 6 || buffer.requests != 4 || buffer.data[0] != 'a' || buffer.data[1] != 'b' ||
+      buffer.data[2] != 0x12 || buffer.data[3] != 0x34 || buffer.data[4] != '7' ||
+      buffer.data[5] != '!') {
+    return __LINE__;
+  }
+
+  buffer.size = 2;
+  buffer.requests = 0;
+
+  const U8 flag_written = perimortem_textual_stream_write_flag(&textual, 1);
+  const U8 invalid_real = perimortem_textual_stream_write_r64(&textual, __builtin_inf());
+  if (!flag_written || invalid_real || textual.valid || buffer.size != 6 || buffer.requests != 1) {
+    return __LINE__;
+  }
+
+  const U8 expected[] = "abtrue";
+  const perimortem_view_bytes expected_text = {expected, sizeof(expected) - 1};
+
+  const perimortem_view_bytes text = {buffer.data, buffer.size};
+
+  if (!perimortem_view_bytes_equal(text, expected_text)) {
     return __LINE__;
   }
 

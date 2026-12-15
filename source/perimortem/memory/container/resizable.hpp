@@ -9,25 +9,30 @@
 #include "perimortem/core/storage/option.hpp"
 
 namespace Perimortem::Memory::Container {
-// Resizable lets an algorithm change a container's size and write into the resulting range. The
-// caller can pass a writable container directly. The Access type preserves the distinction between
-// byte storage and typed values, and the container keeps its allocation policy. Keep the container
-// alive at the same address while the interface is in use. Resizing can invalidate earlier ranges.
+// Resizable lets an algorithm read or change a container's size and write into the resulting range.
+// The caller can pass a writable container directly. The Access type preserves the distinction
+// between byte storage and typed values, and the container keeps its allocation policy. Keep the
+// container alive at the same address while the interface is in use. Resizing can invalidate
+// earlier ranges.
 template <typename access_type>
 class Resizable {
  public:
-  // Adapts storage supplied through function pointers. Both callbacks use the same context and
-  // return the requested extent on success. A failed request returns None and leaves the container
-  // unchanged.
+  // Supply all three callbacks for the same container. Resizes report the requested extent on
+  // success and preserve the container on failure.
   constexpr Resizable(
       void* context,
       Core::Storage::Option<access_type> (*resize)(void* context, Count size),
-      Core::Storage::Option<access_type> (*forgetful_resize)(void* context, Count size))
-      : context(context), resize_callback(resize), forgetful_resize_callback(forgetful_resize) {}
+      Core::Storage::Option<access_type> (*forgetful_resize)(void* context, Count size),
+      Count (*get_size)(const void* context))
+      : context(context),
+        resize_callback(resize),
+        forgetful_resize_callback(forgetful_resize),
+        get_size_callback(get_size) {}
 
   template <typename container_type>
-    requires requires(container_type& container, Count size) {
+    requires requires(container_type& container, const container_type& readable, Count size) {
       requires __is_convertible(container_type*, void*);
+      requires __is_same(Count, decltype(readable.get_size()));
       requires(__is_same(access_type, decltype(container.resize(size))) &&
                __is_same(access_type, decltype(container.forgetful_resize(size)))) ||
                   (__is_same(void, decltype(container.resize(size))) &&
@@ -37,7 +42,10 @@ class Resizable {
   Resizable(container_type& container)
       : context(&container),
         resize_callback(resize_container<container_type>),
-        forgetful_resize_callback(forgetful_resize_container<container_type>) {}
+        forgetful_resize_callback(forgetful_resize_container<container_type>),
+        get_size_callback(get_container_size<container_type>) {}
+
+  auto get_size() const -> Count { return get_size_callback(context); }
 
   // Preserves retained values and initializes new values according to the container's resize rule.
   auto resize(Count size) const -> Core::Storage::Option<access_type> {
@@ -50,6 +58,11 @@ class Resizable {
   }
 
  private:
+  template <typename container_type>
+  static auto get_container_size(const void* context) -> Count {
+    return Core::Data::cast<container_type>(context)->get_size();
+  }
+
   template <typename container_type>
   static auto resize_container(void* context, Count size) -> Core::Storage::Option<access_type> {
     auto& container = *Core::Data::cast<container_type>(context);
@@ -76,6 +89,7 @@ class Resizable {
   void* context;
   Core::Storage::Option<access_type> (*resize_callback)(void* context, Count size);
   Core::Storage::Option<access_type> (*forgetful_resize_callback)(void* context, Count size);
+  Count (*get_size_callback)(const void* context);
 };
 
 }  // namespace Perimortem::Memory::Container

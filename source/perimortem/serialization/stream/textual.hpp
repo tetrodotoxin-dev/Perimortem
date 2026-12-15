@@ -3,20 +3,22 @@
 
 #pragma once
 
+#include "perimortem/core/access/bytes.hpp"
 #include "perimortem/core/view/bytes.hpp"
+#include "perimortem/memory/container/resizable.hpp"
 
 namespace Perimortem::Serialization::Stream {
-// Textual appends primitive representations and raw byte Views to Thread or Managed Bytes.
-// Booleans, integers and Reals use the same representation as Core::Writer::Textual. Raw bytes
-// append unchanged.
+// Textual appends formatted values and raw bytes at the buffer's current end. Streams can share a
+// destination when writes run in sequence.
 //
-// Every append begins at the current size and can replace the destination allocation, invalidating
-// earlier Views and Accesses into it. A nonfinite Real or one whose integer portion cannot fit S64
-// leaves its values and size unchanged and invalidates the stream. Later appends do no work.
-template <typename storage_type>
+// Each append can move the buffer, so a source View must refer to separate storage. A failed append
+// preserves the prefix and size, and later appends leave the buffer alone.
 class Textual {
  public:
-  constexpr Textual(storage_type& storage) : storage(storage) {}
+  constexpr Textual(Memory::Container::Resizable<Core::Access::Bytes> output) : output(output) {}
+
+  Textual(const Textual&) = delete;
+  auto operator=(const Textual&) -> Textual& = delete;
 
   EXPORTED(PERIMORTEM) auto operator<<(Bool flag) -> Textual&;
   EXPORTED(PERIMORTEM) auto operator<<(U8 byte) -> Textual&;
@@ -32,10 +34,12 @@ class Textual {
   EXPORTED(PERIMORTEM) auto operator<<(Perimortem::Core::View::Bytes raw) -> Textual&;
   auto operator<<(const char* raw) -> Textual& = delete;
 
+  auto get_size() const -> Count { return output.get_size(); }
+
   constexpr auto is_valid() const -> Bool { return valid_state; }
 
  private:
-  storage_type& storage;
+  Memory::Container::Resizable<Core::Access::Bytes> output;
   Bool valid_state = True;
 };
 

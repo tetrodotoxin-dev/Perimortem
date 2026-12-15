@@ -39,6 +39,7 @@ VALIDATION_TEST(Resizable, bytes) {
   };
 
   output.resize(2).visit(grown, missing);
+  EXPECT_EQ(output.get_size(), Count(2));
 
   const auto empty = [&](Access::Bytes selected) {
     EXPECT(selected.is_empty());
@@ -47,6 +48,7 @@ VALIDATION_TEST(Resizable, bytes) {
   };
 
   output.forgetful_resize(0).visit(empty, missing);
+  EXPECT_EQ(output.get_size(), Count(0));
 }
 
 VALIDATION_TEST(Resizable, vector) {

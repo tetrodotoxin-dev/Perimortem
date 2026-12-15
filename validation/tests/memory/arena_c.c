@@ -84,7 +84,7 @@ static U32 exercise_allocator(perimortem_allocator allocator) {
 
   const perimortem_access_bytes grown = perimortem_bytes_resize(&bytes, 40);
   const Count capacity = perimortem_bytes_get_capacity(&bytes);
-  const Count size = perimortem_bytes_get_size(&bytes);
+  const Count size = output.get_size(output.context);
   if (grown.data[0] != 42 || grown.data[3] != 42 || grown.data[39] != 0 || capacity < 40 ||
       size != 40) {
     perimortem_bytes_destroy(&bytes);

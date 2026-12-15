@@ -16,6 +16,11 @@ typedef struct ListStorage {
   U8 refuse_empty;
 } ListStorage;
 
+static Count get_size(const void* context) {
+  const ListStorage* storage = context;
+  return storage->size;
+}
+
 static perimortem_option_access_bytes resize(void* context, Count size) {
   ListStorage* storage = context;
   if (size > sizeof(storage->bytes) || (size && storage->remaining == 0) ||
@@ -80,7 +85,7 @@ U32 perimortem_validation_directory_list(perimortem_filesystem_view_path path) {
 
   storage.remaining = 1;
 
-  const perimortem_resizable_bytes output = {&storage, resize, resize};
+  const perimortem_resizable_bytes output = {&storage, resize, resize, get_size};
 
   if (!perimortem_filesystem_directory_open_or_create(path)) {
     return 1;
@@ -172,7 +177,8 @@ U32 perimortem_validation_directory_list(perimortem_filesystem_view_path path) {
     return 9;
   }
 
-  const perimortem_resizable_bytes unaligned = {&storage, resize_unaligned, resize_unaligned};
+  const perimortem_resizable_bytes unaligned = {
+    &storage, resize_unaligned, resize_unaligned, get_size};
 
   const perimortem_filesystem_directory_result rejected =
       perimortem_filesystem_directory_list(path, unaligned);
@@ -189,7 +195,16 @@ U32 perimortem_validation_directory_null(perimortem_filesystem_view_path path) {
 
   storage.remaining = 1;
 
-  const perimortem_resizable_bytes output = {&storage, resize, resize};
+  const perimortem_resizable_bytes incomplete = {&storage, resize, resize, 0};
+
+  const perimortem_filesystem_directory_result invalid =
+      perimortem_filesystem_directory_list(path, incomplete);
+  if (invalid.kind != PERIMORTEM_FILESYSTEM_DIRECTORY_ERROR ||
+      invalid.error != PERIMORTEM_FILESYSTEM_DIRECTORY_INVALID_ARGUMENT) {
+    return 4;
+  }
+
+  const perimortem_resizable_bytes output = {&storage, resize, resize, get_size};
 
   const perimortem_filesystem_directory_result listing =
       perimortem_filesystem_directory_list(path, output);

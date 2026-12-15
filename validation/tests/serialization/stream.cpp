@@ -12,6 +12,7 @@
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/serialization/stream/binary.hpp"
 #include "perimortem/serialization/stream/textual.hpp"
+#include "validation/tests/serialization/codecs_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -22,10 +23,14 @@ static Harness SerializationStream = {
   .name = "Serialization::Stream",
 };
 
+VALIDATION_TEST(SerializationStream, c_abi) {
+  EXPECT_EQ(perimortem_validation_streams(), U32(0));
+}
+
 VALIDATION_TEST(SerializationStream, binary_endian) {
   Thread::Bytes output = Thread::Bytes();
 
-  Stream::Binary<Data::ByteOrder::Little, Thread::Bytes> writer(output);
+  Stream::Binary writer(output, Data::ByteOrder::Little);
 
   writer << U16(0x1234) << U32(0xAABBCCDD) << "OK"_view;
 
@@ -43,7 +48,7 @@ VALIDATION_TEST(SerializationStream, binary_endian) {
 VALIDATION_TEST(SerializationStream, big_endian) {
   Thread::Bytes output = Thread::Bytes();
 
-  Stream::Binary<Data::ByteOrder::Big, Thread::Bytes> writer(output);
+  Stream::Binary writer(output, Data::ByteOrder::Big);
 
   writer << U16(0x1234) << U32(0xAABBCCDD);
 
@@ -63,7 +68,7 @@ VALIDATION_TEST(SerializationStream, binary_reals) {
 
   Thread::Bytes output = Thread::Bytes();
 
-  Stream::Binary<Data::ByteOrder::Little, Thread::Bytes> writer(output);
+  Stream::Binary writer(output, Data::ByteOrder::Little);
   writer << R32(12.5) << R64(-0.125);
 
   EXPECT(output.get_view() == expected.get_view());
@@ -71,7 +76,7 @@ VALIDATION_TEST(SerializationStream, binary_reals) {
 
 VALIDATION_TEST(SerializationStream, binary_appends) {
   Thread::Bytes output("prefix"_view);
-  Stream::Binary<Data::ByteOrder::Little, Thread::Bytes> writer(output);
+  Stream::Binary writer(output, Data::ByteOrder::Little);
 
   writer << View::Bytes() << U16(0x1234);
 
@@ -79,13 +84,18 @@ VALIDATION_TEST(SerializationStream, binary_appends) {
   EXPECT_TEXT(output.slice(0, 6), "prefix"_view);
   EXPECT_EQ(output.get_view().get_data()[6], U8(0x34));
   EXPECT_EQ(output.get_view().get_data()[7], U8(0x12));
+
+  output.resize(3);
+  writer << U8('!');
+
+  EXPECT_TEXT(output.get_view(), "pre!"_view);
 }
 
 VALIDATION_TEST(SerializationStream, managed_write) {
   Allocator::Arena arena;
   Managed::Bytes output(arena);
 
-  Stream::Binary<Data::ByteOrder::Little, Managed::Bytes> writer(output);
+  Stream::Binary writer(output, Data::ByteOrder::Little);
 
   writer << U8(0x7F) << U16(0x1234);
 
@@ -104,7 +114,7 @@ VALIDATION_TEST(SerializationStream, vector_write) {
 
   Thread::Bytes output = Thread::Bytes();
 
-  Stream::Binary<Data::ByteOrder::Big, Thread::Bytes> writer(output);
+  Stream::Binary writer(output, Data::ByteOrder::Big);
 
   writer << values.get_view();
 
@@ -126,7 +136,7 @@ VALIDATION_TEST(SerializationStream, native_vector) {
 
   Thread::Bytes output = Thread::Bytes();
 
-  Stream::Binary<Data::ByteOrder::Native, Thread::Bytes> writer(output);
+  Stream::Binary writer(output, Data::ByteOrder::Native);
 
   writer << values.get_view();
 
@@ -139,7 +149,7 @@ VALIDATION_TEST(SerializationStream, native_vector) {
 VALIDATION_TEST(SerializationStream, textual_api) {
   Thread::Bytes output = Thread::Bytes();
 
-  Stream::Textual<Thread::Bytes> writer(output);
+  Stream::Textual writer(output);
 
   writer << "value="_view << U32(120000) << ","_view << S32(-31) << " "_view << True;
 
@@ -148,18 +158,36 @@ VALIDATION_TEST(SerializationStream, textual_api) {
 
 VALIDATION_TEST(SerializationStream, textual_appends) {
   Thread::Bytes output("prefix="_view);
-  Stream::Textual<Thread::Bytes> writer(output);
+  Stream::Textual writer(output);
 
   writer << U8(42) << ";payload"_view;
 
   EXPECT_TEXT(output, "prefix=42;payload"_view);
+
+  output.resize(7);
+  writer << U8(9);
+
+  EXPECT_TEXT(output, "prefix=9"_view);
+}
+
+VALIDATION_TEST(SerializationStream, interleaved) {
+  Thread::Bytes output(128);
+  Stream::Binary binary(output, Data::ByteOrder::Little);
+  Stream::Textual textual(output);
+
+  textual << "a"_view;
+  binary << U16(0x6362);
+  textual << U8(4);
+  binary << U8('d');
+
+  EXPECT_TEXT(output, "abc4d"_view);
 }
 
 VALIDATION_TEST(SerializationStream, managed_textual) {
   Allocator::Arena arena;
   Managed::Bytes output(arena);
 
-  Stream::Textual<Managed::Bytes> writer(output);
+  Stream::Textual writer(output);
 
   writer << R32(12.5) << " "_view << False;
 
@@ -168,7 +196,7 @@ VALIDATION_TEST(SerializationStream, managed_textual) {
 
 VALIDATION_TEST(SerializationStream, invalid_textual_value) {
   Thread::Bytes output("prefix"_view);
-  Stream::Textual<Thread::Bytes> writer(output);
+  Stream::Textual writer(output);
   const Count capacity = output.get_capacity();
 
   writer << R64(__builtin_inf()) << "discarded"_view;

@@ -3,106 +3,119 @@
 
 #include "perimortem/serialization/stream/textual.hpp"
 
+#include "perimortem/core/data.hpp"
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/writer/textual.hpp"
-#include "perimortem/memory/managed/bytes.hpp"
-#include "perimortem/memory/thread/bytes.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Perimortem::Serialization;
 
-template <typename storage_type, typename value_type>
-static auto write(storage_type& storage, value_type value) -> Bool {
+static auto append(Container::Resizable<Access::Bytes> output, View::Bytes text) -> Bool {
+  const Count length = text.get_size();
+  if (length == 0) {
+    return True;
+  }
+
+  const Count size = output.get_size();
+  if (size > Count::max || length > Count::max - size) {
+    return False;
+  }
+
+  const Count required_size = size + length;
+  const auto write = [&](Access::Bytes storage) {
+    if (storage.get_size() != required_size) {
+      return False;
+    }
+
+    Data::copy(storage.get_data() + size, text.get_data(), length);
+    return True;
+  };
+
+  const auto unavailable = [] { return False; };
+
+  return output.resize(required_size).visit(write, unavailable);
+}
+
+template <typename value_type>
+static auto write(Container::Resizable<Access::Bytes> output, Bool& valid, value_type value)
+    -> void {
+  if (!valid) {
+    return;
+  }
+
   // Format in scratch storage so a rejected Real leaves the destination allocation alone.
   Storage::Bytes<32> scratch;
   Writer::Textual writer(scratch.get_access());
 
   writer << value;
   if (!writer.is_valid()) {
-    return False;
+    valid = False;
+    return;
   }
 
-  storage.concat(writer);
-  return True;
+  valid = append(output, writer);
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(Bool flag) -> Textual& {
-  valid_state = valid_state && write(storage, flag);
+auto Stream::Textual::operator<<(Bool flag) -> Textual& {
+  write(output, valid_state, flag);
   return *this;
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(U8 value) -> Textual& {
-  valid_state = valid_state && write(storage, value);
+auto Stream::Textual::operator<<(U8 value) -> Textual& {
+  write(output, valid_state, value);
   return *this;
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(U16 value) -> Textual& {
-  valid_state = valid_state && write(storage, value);
+auto Stream::Textual::operator<<(U16 value) -> Textual& {
+  write(output, valid_state, value);
   return *this;
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(U32 value) -> Textual& {
-  valid_state = valid_state && write(storage, value);
+auto Stream::Textual::operator<<(U32 value) -> Textual& {
+  write(output, valid_state, value);
   return *this;
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(U64 value) -> Textual& {
-  valid_state = valid_state && write(storage, value);
+auto Stream::Textual::operator<<(U64 value) -> Textual& {
+  write(output, valid_state, value);
   return *this;
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(S8 value) -> Textual& {
-  valid_state = valid_state && write(storage, value);
+auto Stream::Textual::operator<<(S8 value) -> Textual& {
+  write(output, valid_state, value);
   return *this;
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(S16 value) -> Textual& {
-  valid_state = valid_state && write(storage, value);
+auto Stream::Textual::operator<<(S16 value) -> Textual& {
+  write(output, valid_state, value);
   return *this;
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(S32 value) -> Textual& {
-  valid_state = valid_state && write(storage, value);
+auto Stream::Textual::operator<<(S32 value) -> Textual& {
+  write(output, valid_state, value);
   return *this;
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(S64 value) -> Textual& {
-  valid_state = valid_state && write(storage, value);
+auto Stream::Textual::operator<<(S64 value) -> Textual& {
+  write(output, valid_state, value);
   return *this;
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(R32 value) -> Textual& {
-  valid_state = valid_state && write(storage, value);
+auto Stream::Textual::operator<<(R32 value) -> Textual& {
+  write(output, valid_state, value);
   return *this;
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(R64 value) -> Textual& {
-  valid_state = valid_state && write(storage, value);
+auto Stream::Textual::operator<<(R64 value) -> Textual& {
+  write(output, valid_state, value);
   return *this;
 }
 
-template <typename storage_type>
-auto Stream::Textual<storage_type>::operator<<(View::Bytes raw) -> Textual& {
+auto Stream::Textual::operator<<(View::Bytes raw) -> Textual& {
   if (valid_state) {
-    storage.concat(raw);
+    valid_state = append(output, raw);
   }
 
   return *this;
 }
-
-// The operator definitions live here. Each supported storage variant needs an exported
-// instantiation for consumers that link the shared library.
-template class EXPORTED(PERIMORTEM) Stream::Textual<Thread::Bytes>;
-template class EXPORTED(PERIMORTEM) Stream::Textual<Managed::Bytes>;

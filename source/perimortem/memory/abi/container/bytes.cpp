@@ -91,7 +91,11 @@ auto perimortem_bytes_get_resizable(perimortem_bytes* bytes) -> perimortem_resiz
     return perimortem_option_access_bytes(access.data, access.size);
   };
 
-  return perimortem_resizable_bytes(bytes, resize, forgetful_resize);
+  const auto get_size = [](const void* context) {
+    return perimortem_bytes_get_size(Data::cast<perimortem_bytes>(context));
+  };
+
+  return perimortem_resizable_bytes(bytes, resize, forgetful_resize, get_size);
 }
 
 auto perimortem_bytes_resize(perimortem_bytes* bytes, U64 size) -> perimortem_access_bytes {

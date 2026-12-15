@@ -202,7 +202,11 @@ VALIDATION_TEST(SystemFile, short_read) {
       return output.bytes.get_access();
     };
 
-    const Container::Resizable<Access::Bytes> output(&storage, resize, resize);
+    const auto get_size = [](const void* context) {
+      return Data::cast<ReadStorage>(context)->bytes.get_size();
+    };
+
+    const Container::Resizable<Access::Bytes> output(&storage, resize, resize, get_size);
     EXPECT_NOT(Filesystem::File::read(file, output));
     EXPECT(storage.truncated);
     EXPECT(storage.bytes.is_empty());

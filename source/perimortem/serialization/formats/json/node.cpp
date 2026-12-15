@@ -633,7 +633,7 @@ auto Formats::Json::Node::parse(Managed::Bytes&& source) -> Storage::Option<Node
 // Common control bytes use their short JSON escapes. Remaining C0 bytes use `\u00XX`, while every
 // other byte except quote and backslash is copied without interpretation. This preserves arbitrary
 // byte strings through formatting.
-static auto write_json_string(Stream::Textual<Managed::Bytes>& stream, View::Bytes string) -> void {
+static auto write_json_string(Stream::Textual& stream, View::Bytes string) -> void {
   stream << "\""_view;
 
   constexpr auto hex_digits = "0123456789ABCDEF"_view;
@@ -693,9 +693,9 @@ static auto write_json_string(Stream::Textual<Managed::Bytes>& stream, View::Byt
 auto Formats::Json::Node::format(Allocator::Arena& arena) const -> View::Bytes {
   Managed::Bytes output(arena);
 
-  Stream::Textual<Managed::Bytes> stream(output);
+  Stream::Textual stream(output);
 
-  auto inplace_format = [](this auto&& self, Stream::Textual<Managed::Bytes>& stream,
+  auto inplace_format = [](this auto&& self, Stream::Textual& stream,
                            const Formats::Json::Node& node, Count depth) -> Bool {
     switch (State(node.data.state)) {
     case State::Null: {

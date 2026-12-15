@@ -13,6 +13,11 @@ typedef struct file_buffer {
   U8 refuse_empty;
 } file_buffer;
 
+static Count file_buffer_size(const void* context) {
+  const file_buffer* buffer = context;
+  return buffer->size;
+}
+
 static perimortem_option_access_bytes resize_file_buffer(void* context, Count size) {
   file_buffer* buffer = context;
   if (size > buffer->capacity || (size == 0 && buffer->refuse_empty)) {
@@ -62,7 +67,10 @@ U32 perimortem_validation_file_io(
   file_buffer buffer = {.capacity = sizeof(buffer.bytes)};
 
   const perimortem_resizable_bytes output = {
-    .context = &buffer, .resize = resize_file_buffer, .forgetful_resize = resize_file_buffer};
+    .context = &buffer,
+    .resize = resize_file_buffer,
+    .forgetful_resize = resize_file_buffer,
+    .get_size = file_buffer_size};
 
   const perimortem_option_view_bytes first = perimortem_filesystem_file_read(source, output);
   const perimortem_view_bytes received = {first.data, first.size};

@@ -4,156 +4,156 @@
 #include "perimortem/serialization/stream/binary.hpp"
 
 #include "perimortem/core/writer/binary.hpp"
-#include "perimortem/memory/managed/bytes.hpp"
-#include "perimortem/memory/thread/bytes.hpp"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
 using namespace Perimortem::Serialization;
 
-template <Data::ByteOrder endian, typename storage_type, typename value_type>
-static auto write(storage_type& storage, value_type value) -> void {
-  const Count start = storage.get_size();
-  const auto output = storage.resize(start + sizeof(value));
-
-  Writer::Binary<endian> writer(output.slice(start, sizeof(value)));
-  writer << value;
-}
-
-template <Data::ByteOrder endian, typename storage_type, typename value_type>
-static auto write_blob(storage_type& storage, View::Vector<value_type> value) -> void {
-  if (value.is_empty()) {
+template <typename value_type>
+static auto write(
+    Container::Resizable<Access::Bytes> output,
+    Data::ByteOrder order,
+    Bool& valid,
+    value_type value) -> void {
+  if (!valid) {
     return;
   }
 
-  const Count bytes = value.get_size() * sizeof(value_type);
-  const Count start = storage.get_size();
-  const auto output = storage.resize(start + bytes);
-
-  Writer::Binary<endian> writer(output.slice(start, bytes));
-  writer << value;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(U8 value) -> Binary& {
-  write<stream_endian>(storage, value);
-  return *this;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(U16 value) -> Binary& {
-  write<stream_endian>(storage, value);
-  return *this;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(U32 value) -> Binary& {
-  write<stream_endian>(storage, value);
-  return *this;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(U64 value) -> Binary& {
-  write<stream_endian>(storage, value);
-  return *this;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(S8 value) -> Binary& {
-  write<stream_endian>(storage, value);
-  return *this;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(S16 value) -> Binary& {
-  write<stream_endian>(storage, value);
-  return *this;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(S32 value) -> Binary& {
-  write<stream_endian>(storage, value);
-  return *this;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(S64 value) -> Binary& {
-  write<stream_endian>(storage, value);
-  return *this;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(R32 value) -> Binary& {
-  write<stream_endian>(storage, value);
-  return *this;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(R64 value) -> Binary& {
-  write<stream_endian>(storage, value);
-  return *this;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(View::Bytes blob) -> Binary& {
-  storage.concat(blob);
-  return *this;
-}
-
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(View::Vector<U8> blob) -> Binary& {
-  if (!blob.is_empty()) {
-    storage.concat(View::Bytes(blob.get_data()[0], blob.get_size()));
+  Count count = 1;
+  Count width = sizeof(value_type);
+  if constexpr (requires { typename value_type::data_type; }) {
+    count = value.get_size();
+    width = sizeof(typename value_type::data_type);
   }
 
+  if (count == 0) {
+    return;
+  }
+
+  const Count size = output.get_size();
+  if (size > Count::max || count > (Count::max - size) / width) {
+    valid = False;
+    return;
+  }
+
+  const Count length = count * width;
+  const Count required_size = size + length;
+  const auto append = [&](Access::Bytes storage) {
+    if (storage.get_size() != required_size) {
+      return False;
+    }
+
+    const auto tail = storage.slice(size, length);
+    if (order == Data::ByteOrder::Native) {
+      Writer::Binary<Data::ByteOrder::Native> writer(tail);
+      writer << value;
+    } else if constexpr (Data::ByteOrder::Native == Data::ByteOrder::Little) {
+      Writer::Binary<Data::ByteOrder::Big> writer(tail);
+      writer << value;
+    } else {
+      Writer::Binary<Data::ByteOrder::Little> writer(tail);
+      writer << value;
+    }
+
+    return True;
+  };
+
+  const auto unavailable = [] { return False; };
+
+  valid = output.resize(required_size).visit(append, unavailable);
+}
+
+auto Stream::Binary::operator<<(U8 value) -> Binary& {
+  write(output, order, valid_state, value);
   return *this;
 }
 
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(View::Vector<U16> blob) -> Binary& {
-  write_blob<stream_endian>(storage, blob);
+auto Stream::Binary::operator<<(U16 value) -> Binary& {
+  write(output, order, valid_state, value);
   return *this;
 }
 
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(View::Vector<U32> blob) -> Binary& {
-  write_blob<stream_endian>(storage, blob);
+auto Stream::Binary::operator<<(U32 value) -> Binary& {
+  write(output, order, valid_state, value);
   return *this;
 }
 
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(View::Vector<U64> blob) -> Binary& {
-  write_blob<stream_endian>(storage, blob);
+auto Stream::Binary::operator<<(U64 value) -> Binary& {
+  write(output, order, valid_state, value);
   return *this;
 }
 
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(View::Vector<S8> blob) -> Binary& {
-  write_blob<stream_endian>(storage, blob);
+auto Stream::Binary::operator<<(S8 value) -> Binary& {
+  write(output, order, valid_state, value);
   return *this;
 }
 
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(View::Vector<S16> blob) -> Binary& {
-  write_blob<stream_endian>(storage, blob);
+auto Stream::Binary::operator<<(S16 value) -> Binary& {
+  write(output, order, valid_state, value);
   return *this;
 }
 
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(View::Vector<S32> blob) -> Binary& {
-  write_blob<stream_endian>(storage, blob);
+auto Stream::Binary::operator<<(S32 value) -> Binary& {
+  write(output, order, valid_state, value);
   return *this;
 }
 
-template <Data::ByteOrder stream_endian, typename storage_type>
-auto Stream::Binary<stream_endian, storage_type>::operator<<(View::Vector<S64> blob) -> Binary& {
-  write_blob<stream_endian>(storage, blob);
+auto Stream::Binary::operator<<(S64 value) -> Binary& {
+  write(output, order, valid_state, value);
   return *this;
 }
 
-// The operator definitions live here. Each supported storage variant needs an exported
-// instantiation for consumers that link the shared library.
-template class EXPORTED(PERIMORTEM) Stream::Binary<Data::ByteOrder::Little, Thread::Bytes>;
-template class EXPORTED(PERIMORTEM) Stream::Binary<Data::ByteOrder::Big, Thread::Bytes>;
-template class EXPORTED(PERIMORTEM) Stream::Binary<Data::ByteOrder::Little, Managed::Bytes>;
-template class EXPORTED(PERIMORTEM) Stream::Binary<Data::ByteOrder::Big, Managed::Bytes>;
+auto Stream::Binary::operator<<(R32 value) -> Binary& {
+  write(output, order, valid_state, value);
+  return *this;
+}
+
+auto Stream::Binary::operator<<(R64 value) -> Binary& {
+  write(output, order, valid_state, value);
+  return *this;
+}
+
+auto Stream::Binary::operator<<(View::Bytes blob) -> Binary& {
+  write(output, order, valid_state, blob);
+  return *this;
+}
+
+auto Stream::Binary::operator<<(View::Vector<U8> blob) -> Binary& {
+  write(output, order, valid_state, blob);
+  return *this;
+}
+
+auto Stream::Binary::operator<<(View::Vector<U16> blob) -> Binary& {
+  write(output, order, valid_state, blob);
+  return *this;
+}
+
+auto Stream::Binary::operator<<(View::Vector<U32> blob) -> Binary& {
+  write(output, order, valid_state, blob);
+  return *this;
+}
+
+auto Stream::Binary::operator<<(View::Vector<U64> blob) -> Binary& {
+  write(output, order, valid_state, blob);
+  return *this;
+}
+
+auto Stream::Binary::operator<<(View::Vector<S8> blob) -> Binary& {
+  write(output, order, valid_state, blob);
+  return *this;
+}
+
+auto Stream::Binary::operator<<(View::Vector<S16> blob) -> Binary& {
+  write(output, order, valid_state, blob);
+  return *this;
+}
+
+auto Stream::Binary::operator<<(View::Vector<S32> blob) -> Binary& {
+  write(output, order, valid_state, blob);
+  return *this;
+}
+
+auto Stream::Binary::operator<<(View::Vector<S64> blob) -> Binary& {
+  write(output, order, valid_state, blob);
+  return *this;
+}

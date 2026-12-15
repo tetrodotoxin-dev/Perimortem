@@ -26,7 +26,7 @@ auto perimortem_filesystem_file_read(
 
   const Bool valid_path = has_path(path);
 
-  if (!valid_path || !output.resize || !output.forgetful_resize) {
+  if (!valid_path || !output.resize || !output.forgetful_resize || !output.get_size) {
     return failed();
   }
 
@@ -50,11 +50,16 @@ auto perimortem_filesystem_file_read(
     return Access::Bytes(*bytes.data, bytes.size);
   };
 
+  const auto get_size = [](const void* context) -> Count {
+    const auto& storage = *Data::cast<perimortem_resizable_bytes>(context);
+    return storage.get_size(storage.context);
+  };
+
   const auto read = [](View::Bytes bytes) {
     return perimortem_option_view_bytes(bytes.get_data(), bytes.get_size());
   };
 
-  const Container::Resizable<Access::Bytes> storage(&output, resize, forgetful_resize);
+  const Container::Resizable<Access::Bytes> storage(&output, resize, forgetful_resize, get_size);
   return Filesystem::File::read(FileInputPath(path), storage).visit(read, failed);
 }
 
