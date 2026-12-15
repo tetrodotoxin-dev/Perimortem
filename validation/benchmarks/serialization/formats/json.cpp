@@ -10,6 +10,7 @@
 #include "perimortem/memory/allocator/arena.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/serialization/formats/json/blueprint.hpp"
+#include "perimortem/serialization/formats/json/compiled.hpp"
 #include "perimortem/serialization/formats/json/node.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
@@ -103,9 +104,28 @@ VALIDATION_BENCHMARK(JsonSmall, small_x1024) {
   Benchmark::prevent_optimization(size);
 }
 
+static Thread::Bytes compiled_rpc;
+static Storage::Option<Formats::Json::Compiled> opened_rpc;
+static Allocator::Arena rpc_arena;
+static Formats::Json::Node arena_rpc;
+
 static Harness JsonTokenizeRpc = {
   .name = "Json",
-  .init = []() { load_json("validation/data/json/tokenize_rpc.json"_view); },
+  .init =
+      []() {
+        load_json("validation/data/json/tokenize_rpc.json"_view);
+        if (!Formats::Json::Compiled::compile(json_text, compiled_rpc)) {
+          reject_json();
+        }
+
+        const auto store = [](Formats::Json::Compiled root) { opened_rpc = root; };
+
+        Formats::Json::Compiled::open(compiled_rpc.get_view()).visit(store, reject_json);
+
+        const auto keep = [](const Formats::Json::Node& root) { arena_rpc = root; };
+
+        Formats::Json::Node::parse(rpc_arena, json_text).visit(keep, reject_json);
+      },
 };
 
 VALIDATION_BENCHMARK(JsonTokenizeRpc, tokenize_rpc_x1024) {
@@ -119,6 +139,57 @@ VALIDATION_BENCHMARK(JsonTokenizeRpc, tokenize_rpc_x1024) {
   }
 
   Benchmark::prevent_optimization(size);
+}
+
+static auto compile_rpc(Thread::Bytes& output) -> void {
+  if (!Formats::Json::Compiled::compile(json_text, output)) {
+    reject_json();
+  }
+}
+
+VALIDATION_BENCHMARK(JsonTokenizeRpc, compile_rpc_x1024) {
+  Thread::Bytes output;
+  for (Count i = 0; i < json_batch; i++) {
+    compile_rpc(output);
+
+    Count size = output.get_size();
+    Benchmark::prevent_optimization(size);
+  }
+}
+
+VALIDATION_BENCHMARK(JsonTokenizeRpc, open_rpc_x1024) {
+  Count size = 0;
+  const auto consume = [&](Formats::Json::Compiled root) { size += root.get_size(); };
+
+  for (Count i = 0; i < json_batch; i++) {
+    Formats::Json::Compiled::open(compiled_rpc.get_view()).visit(consume, reject_json);
+  }
+
+  Benchmark::prevent_optimization(size);
+}
+
+VALIDATION_BENCHMARK(JsonTokenizeRpc, arena_lookup_x1024) {
+  Count size = 0;
+  for (Count i = 0; i < json_batch; i++) {
+    size += arena_rpc["jsonrpc"_view].get_string().get_size();
+  }
+
+  Benchmark::prevent_optimization(size);
+}
+
+VALIDATION_BENCHMARK(JsonTokenizeRpc, compiled_lookup_x1024) {
+  const auto lookup = [](Formats::Json::Compiled root) {
+    Count size = 0;
+    const auto read = [&](Formats::Json::Compiled value) { size += value.get_string().get_size(); };
+
+    for (Count i = 0; i < json_batch; i++) {
+      root.get_member("jsonrpc"_view).visit(read, reject_json);
+    }
+
+    Benchmark::prevent_optimization(size);
+  };
+
+  opened_rpc.visit(lookup, reject_json);
 }
 
 static Harness JsonInitRpc = {

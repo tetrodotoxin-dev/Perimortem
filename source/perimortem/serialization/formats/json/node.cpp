@@ -7,6 +7,7 @@
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/managed/bytes.hpp"
 #include "perimortem/memory/managed/vector.hpp"
+#include "perimortem/serialization/formats/json/text.hpp"
 #include "perimortem/serialization/stream/textual.hpp"
 
 using namespace Perimortem::Core;
@@ -630,66 +631,6 @@ auto Formats::Json::Node::parse(Managed::Bytes&& source) -> Storage::Option<Node
   return parsed;
 }
 
-// Common control bytes use their short JSON escapes. Remaining C0 bytes use `\u00XX`, while every
-// other byte except quote and backslash is copied without interpretation. This preserves arbitrary
-// byte strings through formatting.
-static auto write_json_string(Stream::Textual& stream, View::Bytes string) -> void {
-  stream << "\""_view;
-
-  constexpr auto hex_digits = "0123456789ABCDEF"_view;
-  Count start = 0;
-  for (Count i = 0; i < string.get_size(); i++) {
-    View::Bytes escaped;
-    switch (string[i]) {
-    case '"':
-      escaped = "\\\""_view;
-      break;
-
-    case '\\':
-      escaped = "\\\\"_view;
-      break;
-
-    case '\b':
-      escaped = "\\b"_view;
-      break;
-
-    case '\f':
-      escaped = "\\f"_view;
-      break;
-
-    case '\n':
-      escaped = "\\n"_view;
-      break;
-
-    case '\r':
-      escaped = "\\r"_view;
-      break;
-
-    case '\t':
-      escaped = "\\t"_view;
-      break;
-
-    default:
-      if (string[i] < 0x20) {
-        stream << string.slice(start, i - start);
-        stream << "\\u00"_view;
-        stream << hex_digits.slice(string[i] >> 4, 1);
-        stream << hex_digits.slice(string[i] & 0x0F, 1);
-        start = i + 1;
-      }
-
-      continue;
-    }
-
-    stream << string.slice(start, i - start);
-    stream << escaped;
-    start = i + 1;
-  }
-
-  stream << string.slice(start);
-  stream << "\""_view;
-}
-
 auto Formats::Json::Node::format(Allocator::Arena& arena) const -> View::Bytes {
   Managed::Bytes output(arena);
 
@@ -735,7 +676,7 @@ auto Formats::Json::Node::format(Allocator::Arena& arena) const -> View::Bytes {
       View::Vector<Member> members = node.get_object();
       for (U32 i = 0; i < members.get_size(); i++) {
         const auto& member = members.get_data()[i];
-        write_json_string(stream, member.name);
+        Text::write_string(stream, member.name);
         stream << ":"_view;
         if (!self(stream, member.node, depth + 1)) {
           return False;
@@ -751,7 +692,7 @@ auto Formats::Json::Node::format(Allocator::Arena& arena) const -> View::Bytes {
     }
 
     case State::String: {
-      write_json_string(stream, node.get_string());
+      Text::write_string(stream, node.get_string());
       return True;
     }
 

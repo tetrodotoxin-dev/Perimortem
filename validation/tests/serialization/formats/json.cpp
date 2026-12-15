@@ -8,10 +8,12 @@
 #include "perimortem/memory/managed/bytes.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
 #include "perimortem/serialization/formats/json/blueprint.hpp"
+#include "perimortem/serialization/formats/json/compiled.hpp"
 #include "perimortem/serialization/formats/json/node.hpp"
 #include "perimortem/serialization/stream/textual.hpp"
 #include "perimortem/system/filesystem/file.hpp"
 #include "perimortem/system/filesystem/path.hpp"
+#include "validation/tests/serialization/codecs_c.h"
 
 using namespace Perimortem::Core;
 using namespace Perimortem::Memory;
@@ -28,6 +30,175 @@ static_assert(__is_constructible(Formats::Json::Blueprint, S64));
 static_assert(__is_constructible(Formats::Json::Blueprint, U32));
 static_assert(!__is_constructible(Formats::Json::Blueprint, U64));
 static_assert(!__is_constructible(Formats::Json::Blueprint, View::Bytes, U64));
+
+VALIDATION_TEST(SerializationJson, c_abi) {
+  EXPECT_EQ(perimortem_validation_json(), U32(0));
+}
+
+VALIDATION_TEST(SerializationJson, relocate) {
+  constexpr auto input = R"({"a":[null,{"x":"a\u0000b"},[]],"b":{},"a":5})"_view;
+  Thread::Bytes bytes;
+  ASSERT(Formats::Json::Compiled::compile(input, bytes));
+
+  // Deliberately unalign the copy and discard the compiled output before opening it.
+  Thread::Bytes relocated("x"_view);
+  relocated.concat(bytes.get_view());
+  bytes.reset();
+
+  const auto inspect_object = [&](Formats::Json::Compiled root) {
+    constexpr auto missing = [] {};
+
+    EXPECT_EQ(root.get_size(), 3);
+    EXPECT_NOT(root.get_member("absent"_view));
+    const auto inspect_array = [&](Formats::Json::Compiled array) {
+      EXPECT_EQ(array.get_size(), 3);
+      EXPECT_NOT(array.get_element(3));
+      const auto inspect_null = [&](Formats::Json::Compiled value) {
+        EXPECT(value.get_kind() == Formats::Json::Compiled::Kind::Null);
+      };
+
+      const auto inspect_object_value = [&](Formats::Json::Compiled object) {
+        const auto inspect_string = [&](Formats::Json::Compiled string) {
+          constexpr U8 expected[] = {'a', 0, 'b'};
+
+          EXPECT_TEXT(string.get_string(), View::Bytes(expected));
+        };
+
+        const auto text = object.get_member("x"_view);
+        ASSERT(text);
+        text.visit(inspect_string, missing);
+
+        Thread::Bytes formatted;
+        ASSERT(object.format(formatted));
+        EXPECT_TEXT(formatted.get_view(), R"({"x":"a\u0000b"})"_view);
+      };
+
+      const auto first = array.get_element(0);
+      const auto second = array.get_element(1);
+      ASSERT(first);
+      ASSERT(second);
+      first.visit(inspect_null, missing);
+      second.visit(inspect_object_value, missing);
+    };
+
+    const auto array = root.get_member("a"_view);
+    ASSERT(array);
+    array.visit(inspect_array, missing);
+
+    Thread::Bytes formatted("old"_view);
+    ASSERT(root.format(formatted));
+    EXPECT_TEXT(formatted.get_view(), input);
+  };
+
+  const auto fail = [&] { EXPECT(False); };
+
+  Formats::Json::Compiled::open(relocated.get_view().slice(1)).visit(inspect_object, fail);
+}
+
+VALIDATION_TEST(SerializationJson, relative_offsets) {
+  constexpr auto packed =
+      "PMJSON\x02\x00"
+      "\x10\0\0\0\0\0\0\0"
+      "\x02\0\0\0"
+      "\x05\0\0\0"
+      "\x20\0\0\0\0\0\0\0"
+      "\x01\0\0\0"
+      "\x04\0\0\0"
+      "\x11\0\0\0\0\0\0\0"
+      "\x01\0\0\0"
+      "\x04\0\0\0"
+      "ab"_view;
+
+  Thread::Bytes bytes;
+  ASSERT(Formats::Json::Compiled::compile(R"(["a","b"])"_view, bytes));
+  EXPECT_TEXT(bytes.get_view(), packed);
+
+  const auto inspect = [&](Formats::Json::Compiled root) {
+    const auto check = [&](Formats::Json::Compiled child) {
+      EXPECT_TEXT(child.get_string(), "b"_view);
+    };
+
+    const auto fail = [&] { EXPECT(False); };
+
+    root.get_element(1).visit(check, fail);
+  };
+
+  const auto fail = [&] { EXPECT(False); };
+
+  Formats::Json::Compiled::open(packed).visit(inspect, fail);
+}
+
+VALIDATION_TEST(SerializationJson, reject_compiled) {
+  Thread::Bytes bytes;
+  ASSERT(Formats::Json::Compiled::compile("[true,\"x\"]"_view, bytes));
+  const auto source = bytes.get_view();
+  for (Count size = 0; size < source.get_size(); size++) {
+    EXPECT_NOT(Formats::Json::Compiled::open(source.slice(0, size)));
+  }
+
+  const auto corrupt = [&](Count offset, U8 value) {
+    Thread::Bytes changed(source);
+    const auto write = [&](Access::Bytes storage) { storage.get_data()[offset] = value; };
+
+    const auto missing = [] {};
+
+    changed.get_access().visit(write, missing);
+    EXPECT_NOT(Formats::Json::Compiled::open(changed.get_view()));
+  };
+
+  constexpr Count version = 6;
+  constexpr Count root_payload = 8;
+  constexpr Count root_size = 16;
+  constexpr Count root_kind = 20;
+  constexpr Count boolean_payload = 24;
+  constexpr Count string_payload = 40;
+  corrupt(version, 1);
+  corrupt(root_payload, 0);
+  corrupt(root_payload, 24);
+  corrupt(root_size, 3);
+  corrupt(root_kind, 7);
+  corrupt(boolean_payload, 2);
+  corrupt(string_payload, 0);
+  corrupt(string_payload + 7, 0xFF);
+
+  Thread::Bytes output("keep"_view);
+  EXPECT_NOT(Formats::Json::Compiled::compile("[\"\\u1234\"]"_view, output));
+  EXPECT_TEXT(output.get_view(), "keep"_view);
+
+  ASSERT(Formats::Json::Compiled::compile("9223372036854775807.0"_view, bytes));
+  const auto format = [&](Formats::Json::Compiled root) { EXPECT_NOT(root.format(output)); };
+
+  const auto fail = [&] { EXPECT(False); };
+
+  Formats::Json::Compiled::open(bytes.get_view()).visit(format, fail);
+  EXPECT_TEXT(output.get_view(), "keep"_view);
+}
+
+VALIDATION_TEST(SerializationJson, many_tables) {
+  Thread::Bytes source("["_view);
+  for (Count i = 0; i < 40; i++) {
+    source.concat("[[]],"_view);
+  }
+
+  source.concat("]"_view);
+
+  Thread::Bytes compiled;
+  ASSERT(Formats::Json::Compiled::compile(source.get_view(), compiled));
+  const auto inspect = [&](Formats::Json::Compiled root) {
+    EXPECT_EQ(root.get_size(), 40);
+    const auto inspect_array = [&](Formats::Json::Compiled array) {
+      EXPECT_EQ(array.get_size(), 1);
+    };
+
+    const auto fail = [&] { EXPECT(False); };
+
+    root.get_element(39).visit(inspect_array, fail);
+  };
+
+  const auto fail = [&] { EXPECT(False); };
+
+  Formats::Json::Compiled::open(compiled.get_view()).visit(inspect, fail);
+}
 
 static auto parse_into(Allocator::Arena& arena, View::Bytes source, Formats::Json::Node& output)
     -> Bool {

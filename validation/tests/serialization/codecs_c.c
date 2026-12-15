@@ -5,6 +5,7 @@
 
 #include "perimortem/serialization/abi/encodings/base64.h"
 #include "perimortem/serialization/abi/encodings/utf8.h"
+#include "perimortem/serialization/abi/formats/json.h"
 #include "perimortem/serialization/abi/formats/uuid.h"
 #include "perimortem/serialization/abi/formats/version.h"
 #include "perimortem/serialization/abi/stream/binary.h"
@@ -374,6 +375,115 @@ U32 perimortem_validation_streams(void) {
   const perimortem_view_bytes text = {buffer.data, buffer.size};
 
   if (!perimortem_view_bytes_equal(text, expected_text)) {
+    return __LINE__;
+  }
+
+  return 0;
+}
+
+typedef struct json_buffer {
+  U8 bytes[256];
+  Count size;
+  U32 requests;
+  U8 refuse;
+} json_buffer;
+
+static Count json_size(const void* context) {
+  const json_buffer* buffer = context;
+  return buffer->size;
+}
+
+static perimortem_option_access_bytes resize_json(void* context, Count size) {
+  json_buffer* buffer = context;
+  buffer->requests++;
+  if (buffer->refuse || size > sizeof(buffer->bytes)) {
+    return (perimortem_option_access_bytes){0};
+  }
+
+  buffer->size = size;
+  return (perimortem_option_access_bytes){buffer->bytes, size};
+}
+
+U32 perimortem_validation_json(void) {
+  const U8 input[] = "{\"a\":[null,true,-7,2.5,\"\"]}";
+  const U8 key[] = "a";
+  const perimortem_view_bytes source = {input, sizeof(input) - 1};
+
+  const perimortem_view_bytes name = {key, 1};
+
+  json_buffer compiled = {0};
+
+  const perimortem_resizable_bytes output = {&compiled, resize_json, resize_json, json_size};
+
+  const perimortem_resizable_bytes incomplete = {&compiled, resize_json, resize_json, 0};
+
+  const perimortem_option_view_bytes rejected = perimortem_json_compile(source, incomplete);
+  if (rejected.data || compiled.requests != 0) {
+    return __LINE__;
+  }
+
+  const perimortem_option_view_bytes result = perimortem_json_compile(source, output);
+  if (result.data != compiled.bytes || compiled.requests != 1 || result.size != compiled.size) {
+    return __LINE__;
+  }
+
+  const perimortem_view_bytes bytes = {result.data, result.size};
+
+  const perimortem_json_value object = perimortem_json_open(bytes);
+  const perimortem_json_value array = perimortem_json_get_member(object, name);
+  const perimortem_json_value first_member = perimortem_json_get_member_at(object, 0);
+  const perimortem_option_view_bytes first_name = perimortem_json_get_name(object, 0);
+  const U8 object_kind = perimortem_json_get_kind(object);
+  const U8 array_kind = perimortem_json_get_kind(array);
+  const Count array_size = perimortem_json_get_size(array);
+  if (object_kind != PERIMORTEM_JSON_OBJECT || array_kind != PERIMORTEM_JSON_ARRAY ||
+      array_size != 5 || !array || array != first_member || !first_name.data ||
+      first_name.size != 1 || first_name.data[0] != 'a') {
+    return __LINE__;
+  }
+
+  const perimortem_json_value null_value = perimortem_json_get_element(array, 0);
+  const perimortem_json_value flag = perimortem_json_get_element(array, 1);
+  const perimortem_json_value integer = perimortem_json_get_element(array, 2);
+  const perimortem_json_value real = perimortem_json_get_element(array, 3);
+  const perimortem_json_value string = perimortem_json_get_element(array, 4);
+  const perimortem_json_value missing = perimortem_json_get_element(array, 5);
+  const perimortem_view_bytes text = perimortem_json_get_string(string);
+  const U8 null_kind = perimortem_json_get_kind(null_value);
+  const U8 missing_kind = perimortem_json_get_kind(missing);
+  const U8 string_kind = perimortem_json_get_kind(string);
+  const U8 flag_value = perimortem_json_get_boolean(flag);
+  const S64 integer_value = perimortem_json_get_integer(integer);
+  const R64 real_value = perimortem_json_get_real(real);
+  if (null_kind != PERIMORTEM_JSON_NULL || missing_kind != PERIMORTEM_JSON_MISSING ||
+      string_kind != PERIMORTEM_JSON_STRING || !text.data || text.size || !flag_value ||
+      integer_value != -7 || real_value != 2.5) {
+    return __LINE__;
+  }
+
+  json_buffer formatted = {.bytes = {'x'}, .size = 1, .refuse = 1};
+
+  const perimortem_resizable_bytes destination = {&formatted, resize_json, resize_json, json_size};
+
+  const perimortem_option_view_bytes refused = perimortem_json_format(object, destination);
+  if (refused.data || formatted.size != 1 || formatted.bytes[0] != 'x' || formatted.requests != 1) {
+    return __LINE__;
+  }
+
+  formatted.refuse = 0;
+
+  const perimortem_option_view_bytes published = perimortem_json_format(object, destination);
+  const perimortem_view_bytes rendered = {published.data, published.size};
+
+  const U8 matches = perimortem_view_bytes_equal(rendered, source);
+  if (!published.data || !matches || formatted.requests != 2) {
+    return __LINE__;
+  }
+
+  compiled.bytes[0] = 0;
+
+  const perimortem_json_value bad = perimortem_json_open(bytes);
+  if (perimortem_json_get_kind(bad) != PERIMORTEM_JSON_MISSING) {
     return __LINE__;
   }
 
