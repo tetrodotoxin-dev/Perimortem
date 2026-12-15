@@ -8,6 +8,7 @@
 #include "perimortem/core/storage/bytes.hpp"
 #include "perimortem/core/view/null_terminated.hpp"
 #include "perimortem/memory/thread/bytes.hpp"
+#include "validation/tests/compression_c.h"
 #include "validation/tests/log.hpp"
 
 using namespace Perimortem::Core;
@@ -22,6 +23,10 @@ static Harness CompressionTests = {
   .setup = Log::begin,
   .teardown = Log::end,
 };
+
+VALIDATION_TEST(CompressionTests, c_abi) {
+  EXPECT_EQ(perimortem_validation_compression(), U32(0));
+}
 
 // Known test blobs produced by zlib
 
